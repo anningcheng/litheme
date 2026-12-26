@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Litheme Studio — Clean Blue & White Design Tokens
+   Palette: Pure White (#ffffff) · Soft Ice (#f5f7fb) · Brand Blue (#2563eb)
+            Neutral Slate Ink (#1e293b) · Hairline Border (#e5eaf2)
+   ========================================================================== */
+
+#lt-admin-app {
+	--lt-ui-primary: #2563eb;
+	--lt-ui-primary-hover: #1d4ed8;
+	--lt-ui-primary-soft: #eff6ff;
+	--lt-ui-primary-border: #bfdbfe;
+	--lt-ui-primary-ring: rgba(37, 99, 235, 0.14);
+	--lt-ui-ink: #1e293b;
+	--lt-ui-slate: #475569;
+	--lt-ui-muted: #64748b;
+	--lt-ui-border: #e5eaf2;
+	--lt-ui-surface: #ffffff;
+	--lt-ui-soft: #f8fafc;
+	--lt-ui-bg: #f5f7fb;
+	height: calc(100vh - 32px);
+	min-height: 620px;
+	overflow: hidden;
+	color: var(--lt-ui-ink);
+	font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	font-size: 13px;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+
+#lt-admin-app > .n-config-provider {
+	height: 100%;
+}
+
+#lt-admin-app *,
+#lt-admin-app *::before,
+#lt-admin-app *::after {
+	box-sizing: border-box;
+}
+
+@media (max-width: 782px) {
+	#lt-admin-app {
+		height: calc(100vh - 46px);
+	}
+}
+
+.lt-ui-icon {
+	display: inline-block;
+	flex: 0 0 auto;
+	vertical-align: middle;
+}
+
+.n-message-container.n-message-container--top {
+	top: 64px !important;
+}
+
+.lt-builder,
+.lt-settings {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	background: var(--lt-ui-bg);
+	position: relative;
+}

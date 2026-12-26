@@ -1,0 +1,654 @@
+<script setup lang="ts">
+/**
+ * Litheme Studio — Visual Page Builder View
+ *
+ * Minimalist Blue & White workbench:
+ *  - Spacious 56px borderless-group topbar (no nested box-in-box clutter)
+ *  - Litheme logo + clean page title + semantic primary actions
+ *  - Slide-out Left Drawers (Module Library / Section Presets / Page Outline)
+ *  - Slide-out Right Drawers (Module Inspector / Page Settings)
+ *  - Zero-reload Clean Preview, 0ms Move/Delete, Incremental Subtree Insert
+ */
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { NButton, NTabs, NTab, NTooltip, NDivider, useMessage } from 'naive-ui'
+import ToolButton from './ToolButton.vue'
+import CommandPalette from './CommandPalette.vue'
+import StudioDrawer from './StudioDrawer.vue'
+import AddPanel from './AddPanel.vue'
+import OutlinePanel from './OutlinePanel.vue'
+import InspectorPanel from './InspectorPanel.vue'
+import PageSettingsDrawer from './PageSettingsDrawer.vue'
+import ChromePanel from './ChromePanel.vue'
+import LtIcon from '@/components/LtIcon.vue'
+import {cleanForApi} from '@/lib/tree'
+import { useBuilderStore } from '@/stores/builder'
+import { useSettingsStore } from '@/stores/settings'
+import { usePreviewBridge } from '@/composables/usePreviewBridge'
+import { useCanvasDrag } from '@/composables/useCanvasDrag'
+import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SectionPreset } from '@/types'
+import '@/styles/builder/index.css'
+
+const HistoryModal = defineAsyncComponent(() => import('./HistoryModal.vue'))
+const ImportExportModal = defineAsyncComponent(() => import('./ImportExportModal.vue'))
+
+const config = window.LithemeStudio!
+const logoUrl = config.logoUrl || ''
+const brandUrl = config.brandUrl || 'https://litheme.cn'
+
+const store = useBuilderStore()
+const message = useMessage()
+
+const iframe = ref<HTMLIFrameElement | null>(null)
+const ghostEl = ref<HTMLElement | null>(null)
+
+const loading = ref(true)
+const loadError = ref('')
+const device = computed({get:()=>store.device,set:value=>{store.device=value}})
+const leftDock = ref<'none' | 'add' | 'outline'>('none')
+const cleanPreview = ref(false)
+const showPageSettings = ref(false)
+const chromeArea = ref<ChromeArea | null>(null)
+const settingsStore = useSettingsStore()
+const showHistory = ref(false)
+const showImportExport = ref(false)
+const insertAfterNodeId = ref<string | null>(null)
+
+const bridge = usePreviewBridge(iframe, store, {
+  onInsertAfter(nodeId: string) {
+    if (cleanPreview.value) setCleanPreviewMode(false)
+    if (store.selectedId) store.selectNode(null)
+    insertAfterNodeId.value = nodeId
+    leftDock.value = 'add'
+  },
+  onEditChrome: (area) => openChrome(area),
+})
+const { ready, previewing, publishing } = bridge
+
+const insertAfterLabel = computed(() => {
+  if (!insertAfterNodeId.value) return ''
+  const loc = store.findNodeLocation(insertAfterNodeId.value)
+  if (!loc) return ''
+  const node = store.modules.length ? (store.selectedId === insertAfterNodeId.value ? store.selectedNode : null) : null
+  if (node) {
+    const def = store.schema.find((d) => d.id === node.type)
+    return def?.label || node.type
+  }
+  // Walk to find node type label
+  const findType = (list: ModuleNode[]): string => {
+    for (const item of list) {
+      if (item.id === insertAfterNodeId.value) {
+        return store.schema.find((d) => d.id === item.type)?.label || item.type
+      }
+      const s = item.settings || {}
+      if (Array.isArray(s.modules)) {
+        const hit = findType(s.modules)
+        if (hit) return hit
+      }
+      if (Array.isArray(s.grids)) {
+        for (const col of s.grids) {
+          if (Array.isArray(col)) {
+            const hit = findType(col)
+            if (hit) return hit
+          }
+        }
+      }
+      if (Array.isArray(s.tabs)) {
+        for (const panel of s.tabs) {
+          if (Array.isArray(panel)) {
+            const hit = findType(panel)
+            if (hit) return hit
+          }
+        }
+      }
+    }
+    return ''
+  }
+  return findType(store.modules)
+})
+
+const displayPageTitle = computed(() => {
+  const raw = (store.pageSettings.title || '').trim()
+  if (!raw) return ''
+  const cleaned = raw.replace(/^Litheme\s*[·•\-—]\s*/i, '').trim()
+  return cleaned || raw
+})
+
+const savedDefinitions = computed<ModuleDefinition[]>(() =>
+  store.savedModules.map((saved) => ({
+    id: 'saved:' + saved.id,
+    label: saved.label,
+    group: 'saved',
+    groupLabel: '我的模块',
+    icon: saved.icon || 'bookmark',
+    description: '',
+    isContainer: false,
+    fields: {},
+    defaults: saved.settings,
+    source: 'saved',
+  })),
+)
+
+const allDefinitions = computed<ModuleDefinition[]>(() => [...savedDefinitions.value, ...store.schema])
+
+function resolveInsertTarget(): { target?: { parentId: string; slot: string }; index?: number } {
+  if (!insertAfterNodeId.value) return {}
+  const loc = store.findNodeLocation(insertAfterNodeId.value)
+  if (!loc) return {}
+  return {
+    target: { parentId: loc.parentId, slot: loc.slot },
+    index: loc.index + 1,
+  }
+}
+
+async function addByType(type: string, target?: { parentId: string; slot: string }, index?: number): Promise<void> {
+  if (type.startsWith('saved:')) {
+    const id = store.addSavedModule(type.slice(6), target, index)
+    if (!id) {
+      message.error('未能添加已保存模块，请重试。')
+      return
+    }
+    await bridge.insertAndPreviewNode(id)
+    return
+  }
+  await bridge.addModule(type, target, index)
+}
+
+const canvasDrag = useCanvasDrag({
+  iframe,
+  ghostEl,
+  ready,
+  loading,
+  async onDrop(def, target) {
+    insertAfterNodeId.value = null
+    leftDock.value = 'none'
+    await addByType(def.id, { parentId: target.parentId, slot: target.slot }, target.index)
+  },
+  iconOf: (type) => store.schema.find((def) => def.id === type)?.icon || 'box',
+  onMove: (nodeId, target) => bridge.relocateNode(nodeId, target),
+})
+
+async function load(): Promise<void> {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const payload = await bridge.loadBuilder(config.pageId)
+    store.hydrate(payload)
+    readDraft()
+  } catch (error) {
+    loadError.value = (error as Error).message || '页面加载失败，请稍后重试。'
+  } finally {
+    loading.value = false
+  }
+}
+
+function toggleLeftDock(target: 'add' | 'outline'): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  if (leftDock.value === target) {
+    leftDock.value = 'none'
+    insertAfterNodeId.value = null
+  } else {
+    leftDock.value = target
+    if (target !== 'add') insertAfterNodeId.value = null
+  }
+  if (leftDock.value === 'add' && store.selectedId) {
+    store.selectNode(null)
+  }
+}
+
+function closeLeftDock(): void {
+  leftDock.value = 'none'
+  insertAfterNodeId.value = null
+}
+
+function openChrome(area: ChromeArea, scroll = false): void {
+  if (!config.canEditTheme) {
+    message.info('页眉页脚属于全站设置，当前账号没有修改权限。')
+    return
+  }
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  if (store.selectedId) store.selectNode(null)
+  showPageSettings.value = false
+  chromeArea.value = area
+  if (scroll) bridge.highlightChrome(area, true)
+}
+watch(chromeArea, (area) => bridge.highlightChrome(area))
+
+function togglePageSettings(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  const next = !showPageSettings.value
+  if (next && store.selectedId) {
+    store.selectNode(null)
+  }
+  if (next) chromeArea.value = null
+  showPageSettings.value = next
+}
+
+function setCleanPreviewMode(next: boolean): void {
+  cleanPreview.value = next
+  if (next) {
+    closeLeftDock()
+    showPageSettings.value = false
+    chromeArea.value = null
+    if (store.selectedId) store.selectNode(null)
+  }
+  bridge.setCleanPreview(next)
+}
+
+watch(
+  () => store.selectedId,
+  (id) => {
+    if (id) {
+      if (leftDock.value === 'add') closeLeftDock()
+      if (showPageSettings.value) showPageSettings.value = false
+      chromeArea.value = null
+    }
+    bridge.focusNodeInCanvas(id, false)
+  },
+)
+
+watch(ready, (isReady) => {
+  if (isReady && cleanPreview.value) {
+    bridge.setCleanPreview(true)
+  }
+})
+
+async function onAddFromClick(type: string): Promise<void> {
+  if (canvasDrag.suppressClick.value) return
+  const { target, index } = resolveInsertTarget()
+  insertAfterNodeId.value = null
+  await addByType(type, target, index)
+  leftDock.value = 'none'
+}
+
+async function onInsertPreset(preset: SectionPreset): Promise<void> {
+  const { target, index } = resolveInsertTarget()
+  insertAfterNodeId.value = null
+  const id = store.insertPreset(preset.nodes, preset.name, target, index)
+  if (!id) return
+  leftDock.value = 'none'
+  if (preset.nodes.length === 1) {
+    await bridge.insertAndPreviewNode(id)
+  } else {
+    await bridge.runPreview(null, id).catch(() => {})
+  }
+  message.success(`已插入区块模板：${preset.name}`, { duration: 1800 })
+}
+
+function onOutlineSelect(nodeId: string): void {
+  store.selectNode(nodeId)
+  bridge.focusNodeInCanvas(nodeId, true)
+}
+
+async function onDeleteSaved(savedId: string): Promise<void> {
+  try {
+    const ok = await store.deleteSavedModule(savedId)
+    if (ok) message.success('已移除该模块', { duration: 1800 })
+  } catch (error) {
+    message.error((error as Error).message || '移除失败，请重试。')
+  }
+}
+
+async function onRestoreHistory(modules: ModuleNode[], rev: number): Promise<void> {
+  store.restoreHistoryModules(modules, rev)
+  try { await bridge.runPreview(null) } catch { return }
+  message.success(`已回滚画布至历史版本 v${rev}（未发布前可用 Ctrl+Z 撤销）`, { duration: 2600 })
+}
+
+async function applyImport(nodes:ModuleNode[],mode:'append'|'replace') {
+  await bridge.importContent(nodes,mode)
+  closeLeftDock()
+  showPageSettings.value=false
+  if(cleanPreview.value) setCleanPreviewMode(false)
+}
+
+function onPageSettingsSave(next: Partial<PageSettings>): void {
+  store.updatePageSettings(next)
+  showPageSettings.value = false
+  message.success('页面设置已应用，发布页面后生效。', { duration: 1800 })
+}
+
+async function onPublish(): Promise<void> {
+  // The canvas shows unsaved header/footer edits, so publishing includes them.
+  if (settingsStore.dirty) {
+    try {
+      await settingsStore.save()
+    } catch (error) {
+      message.error('页眉页脚保存失败，页面未发布：' + (error as Error).message)
+      return
+    }
+  }
+  if (await bridge.publish()) discardDraft()
+}
+
+const commandOpen = ref(false)
+const devices = [
+  {id:'pc',label:'桌面',icon:'monitor'},
+  {id:'tablet',label:'平板',icon:'tablet'},
+  {id:'mobile',label:'手机',icon:'smartphone'},
+]
+
+function openCommands() {
+  if (!showHistory.value && !showImportExport.value) commandOpen.value = !commandOpen.value
+}
+function commandAction(key: 'preview' | 'publish' | 'transfer' | 'history' | 'settings' | 'outline' | 'header' | 'footer') {
+  switch (key) {
+    case 'preview': setCleanPreviewMode(!cleanPreview.value); break
+    case 'publish': void onPublish(); break
+    case 'history': showHistory.value = true; break
+    case 'transfer': showImportExport.value = true; break
+    case 'settings': if (!showPageSettings.value) togglePageSettings(); break
+    case 'header': case 'footer': openChrome(key, true); break
+    case 'outline': if (leftDock.value !== 'outline') toggleLeftDock('outline'); break
+  }
+}
+function commandLocate(id:string) {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  closeLeftDock()
+  onOutlineSelect(id)
+}
+function commandInsert(type:string) {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  void onAddFromClick(type)
+}
+
+function commandFromCanvas(event:MessageEvent){
+  if(event.source===iframe.value?.contentWindow && event.origin===location.origin && event.data?.type==='lt:commands')openCommands()
+}
+
+const draftKey='litheme:draft:'+config.userId+':'+config.pageId
+const draft=ref<{modules:ModuleNode[];pageSettings:PageSettings;revision:number}|null>(null)
+let timer:number
+let storageFailed=false
+function readDraft(){
+  try {
+    const data=JSON.parse(sessionStorage.getItem(draftKey)||'null')
+    if(data && Array.isArray(data.modules) && data.pageSettings)draft.value=data
+  } catch {message.warning('此浏览器无法读取暂存草稿')}
+}
+function discardDraft(){
+  draft.value=null
+  try {sessionStorage.removeItem(draftKey)} catch {storageFailed=true}
+}
+function saveDraft(){
+  if(!store.hydrated || storageFailed || draft.value)return
+  if(!store.dirty){discardDraft();return}
+  try {
+    sessionStorage.setItem(draftKey,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.revision})))
+  } catch {
+    storageFailed=true
+    message.warning('浏览器暂存空间不足，请导出页面备份。')
+  }
+}
+async function restoreDraft(){
+  const data=draft.value
+  if(!data || !ready.value)return
+  store.commit(()=>{store.modules=data.modules;store.pageSettings=data.pageSettings},'恢复草稿')
+  draft.value=null
+  await bridge.runPreview(null)
+}
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+  saveDraft()
+  if (store.dirty || settingsStore.dirty) {
+    event.preventDefault()
+    event.returnValue = ''
+  }
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el) return false
+  const tag = el.tagName ? el.tagName.toLowerCase() : ''
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const key = event.key.toLowerCase()
+  if(key==='k' && (event.ctrlKey||event.metaKey)) {event.preventDefault();openCommands();return}
+  if(commandOpen.value || showImportExport.value || showHistory.value || event.isComposing || event.defaultPrevented)return
+  const typing = isTypingTarget(event.target)
+
+  if (key === 'escape') {
+    if (cleanPreview.value) {
+      setCleanPreviewMode(false)
+      return
+    }
+    if (showPageSettings.value) {
+      showPageSettings.value = false
+      return
+    }
+    if (chromeArea.value && !typing) {
+      chromeArea.value = null
+      return
+    }
+    if (leftDock.value !== 'none') {
+      closeLeftDock()
+      return
+    }
+    if (store.selectedId && !typing) store.selectNode(null)
+    return
+  }
+
+  if (typing) return
+
+  if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (key === 'p' && !showHistory.value && !showImportExport.value) {
+      event.preventDefault()
+      setCleanPreviewMode(!cleanPreview.value)
+      return
+    }
+    return
+  }
+
+  if (!(event.ctrlKey || event.metaKey)) return
+  if (key === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) void bridge.redo()
+    else void bridge.undo()
+  } else if (key === 'y') {
+    event.preventDefault()
+    void bridge.redo()
+  } else if (key === 's') {
+    event.preventDefault()
+    if (!loading.value && ready.value && !publishing.value) void onPublish()
+  } else if (key === 'd' && store.selectedId && !cleanPreview.value) {
+    event.preventDefault()
+    void bridge.duplicateNode(store.selectedId)
+  }
+}
+
+function locateSource(e:Event) {
+  const id=String((e as CustomEvent).detail)
+  store.selectNode(null)
+  leftDock.value='add'
+  requestAnimationFrame(()=>{
+    const card=document.querySelector<HTMLElement>('[data-library-id="saved:db_'+CSS.escape(id)+'"]')
+    card?.scrollIntoView({block:'center'})
+    card?.focus()
+  })
+}
+onMounted(() => {
+  timer=window.setInterval(saveDraft,5000)
+  window.addEventListener('message',commandFromCanvas)
+  window.addEventListener('lt:library',locateSource)
+  document.body.classList.add('lt-builder-active')
+  void load()
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('beforeunload', onBeforeUnload)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.removeEventListener('message',commandFromCanvas)
+  window.removeEventListener('lt:library',locateSource)
+  document.body.classList.remove('lt-builder-active')
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  canvasDrag.cleanup()
+})
+</script>
+
+<template>
+  <div class="lt-ve" :class="{ 'is-syncing': previewing, 'is-publishing': publishing, 'is-clean-preview': cleanPreview }">
+    <CommandPalette v-model:show="commandOpen" :preview="cleanPreview" :busy="loading || !ready || publishing"
+      @action="commandAction" @locate="commandLocate" @insert="commandInsert"/>
+    <div v-if="draft" class="lt-draft">
+      {{draft.revision===store.revision?'发现未发布的草稿':'页面版本已更新，发现旧版草稿'}}
+      <n-button size="small" type="primary" :disabled="!ready" @click="restoreDraft">恢复草稿</n-button>
+      <n-button size="small" @click="discardDraft">放弃</n-button>
+    </div>
+    <header class="lt-ve__header">
+      <div class="lt-ve__left">
+        <a v-if="logoUrl" :href="brandUrl" class="lt-ve__logo-link" target="_blank" rel="noopener noreferrer">
+          <img :src="logoUrl" alt="Litheme" class="lt-ve__logo">
+        </a>
+        <ToolButton icon="arrow-left" label="退出到页面列表" tag="a" :href="config.pagesUrl"/>
+        <n-divider vertical/>
+        <n-button type="primary" class="lt-ve__add-btn" aria-label="添加模块" :aria-expanded="leftDock==='add'" @click="toggleLeftDock('add')">
+          <template #icon><LtIcon name="plus" :size="16"/></template><span class="lt-wide-label">添加模块</span>
+        </n-button>
+        <n-button :secondary="leftDock==='outline'" :quaternary="leftDock!=='outline'" class="lt-ve__outline-btn"
+          :type="leftDock==='outline'?'primary':'default'" aria-label="页面大纲" @click="toggleLeftDock('outline')">
+          <template #icon><LtIcon name="list-tree" :size="16"/></template><span class="lt-wide-label">大纲</span>
+        </n-button>
+        <ToolButton label="撤销" icon="undo" :hint="store.canUndo ? '撤销 '+store.undoLabel+' (Ctrl+Z)' : '暂无可撤销操作'"
+          :disabled="!store.canUndo || previewing" @click="bridge.undo()"/>
+        <ToolButton label="重做" icon="redo" :hint="store.canRedo ? '重做 '+store.redoLabel+' (Ctrl+Y)' : '暂无可重做操作'"
+          :disabled="!store.canRedo || previewing" @click="bridge.redo()"/>
+        <n-button v-if="displayPageTitle" quaternary class="lt-page-name" :title="store.pageSettings.title" @click="togglePageSettings">
+          <span>{{displayPageTitle}}</span>
+        </n-button>
+      </div>
+      <n-tabs v-model:value="device" type="segment" class="lt-ve__devices" aria-label="预览设备" size="small">
+        <n-tab v-for="d in devices" :key="d.id" :name="d.id" class="lt-ve__device-btn" :aria-label="d.label">
+          <LtIcon :name="d.icon" :size="15"/><span class="lt-device-name">{{d.label}}</span>
+        </n-tab>
+      </n-tabs>
+      <div class="lt-ve__right">
+        <n-tooltip placement="bottom" :delay="300">
+          <template #trigger>
+            <n-button tertiary class="lt-search-command" aria-label="全局搜索" @click="openCommands">
+              <template #icon><LtIcon name="search" :size="16"/></template>
+              <span class="lt-wide-label">搜索</span><kbd>Ctrl K</kbd>
+            </n-button>
+          </template>
+          查找模块、定位页面内容或执行操作
+        </n-tooltip>
+        <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
+        <n-button quaternary aria-label="导入导出" class="lt-transfer-trigger" @click="showImportExport=true">
+          <template #icon><LtIcon name="download" :size="16"/></template><span class="lt-wide-label">导入导出</span>
+        </n-button>
+        <ToolButton label="打开前台" icon="external" tag="a" :href="store.pageSettings.permalink || config.siteUrl" target="_blank" rel="noopener"/>
+        <ToolButton label="页面设置" icon="settings" :active="showPageSettings" @click="togglePageSettings"/>
+        <n-divider vertical/>
+        <n-button secondary type="primary" aria-label="切换预览" @click="setCleanPreviewMode(!cleanPreview)">
+          <template #icon><LtIcon name="eye" :size="16"/></template>{{cleanPreview?'返回编辑':'预览'}}
+        </n-button>
+        <n-button type="primary" class="lt-ve__publish" :loading="publishing" :disabled="loading || !ready || publishing" @click="onPublish">
+          <template #icon><LtIcon :name="store.dirty?'upload':'check'" :size="16"/></template>
+          {{publishing?'发布中':'发布页面'}}
+        </n-button>
+      </div>
+    </header>
+
+    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || chromeArea}">
+      <div
+        class="lt-ve__stage"
+        :class="{
+          'is-tablet': device === 'tablet',
+          'is-mobile': device === 'mobile',
+          'is-loading': loading || !ready,
+        }"
+      >
+        <div v-if="loading" class="lt-ve__state">
+          <span class="lt-ve__spinner"></span>
+          <p>正在初始化画布…</p>
+        </div>
+        <div v-else-if="loadError" class="lt-ve__state lt-ve__state--error">
+          <p>{{ loadError }}</p>
+          <n-button type="primary" @click="load">重新加载</n-button>
+        </div>
+        <iframe
+          v-else
+          ref="iframe"
+          class="lt-ve__iframe"
+          :src="config.previewUrl"
+          title="页面可视化预览"
+        ></iframe>
+        <div v-if="!loading && !loadError && !ready" class="lt-ve__state lt-ve__state--soft">
+          <span class="lt-ve__spinner"></span>
+          <p>正在同步页面模块…</p>
+        </div>
+      </div>
+
+      <StudioDrawer :show="leftDock!=='none'" placement="left" :width="344" panel-class="lt-library"
+        :title="leftDock==='outline'?'页面大纲':'添加内容'" @close="closeLeftDock">
+        <AddPanel
+          v-if="leftDock === 'add'"
+          key="add"
+          :schema="allDefinitions"
+          :insert-after-label="insertAfterLabel"
+          @add="onAddFromClick"
+          @insert-preset="onInsertPreset"
+          @drag-start="canvasDrag.startDrag"
+          @delete-saved="onDeleteSaved"
+          @clear-insert-target="insertAfterNodeId = null"
+          @close="closeLeftDock"
+        />
+
+        <OutlinePanel
+          v-else-if="leftDock === 'outline'"
+          key="outline"
+          :modules="store.modules"
+          :schema="store.schema"
+          :selected-id="store.selectedId"
+          :total-count="store.totalNodeCount"
+          @select="onOutlineSelect"
+          @move="(id, dir) => bridge.moveNode(id, dir)"
+          @duplicate="(id) => bridge.duplicateNode(id)"
+          @remove="(id) => bridge.deleteNode(id)"
+          @chrome="(area) => openChrome(area, true)"
+          @open-add="leftDock = 'add'"
+          @close="closeLeftDock"
+        />
+      </StudioDrawer>
+
+      <InspectorPanel
+        @preview="(id) => bridge.schedulePreview(id)"
+        @preview-full="(id) => bridge.runPreview(null, id)"
+      />
+
+      <ChromePanel v-model:area="chromeArea" @preview="bridge.previewChrome"/>
+
+      <PageSettingsDrawer
+        v-model:show="showPageSettings"
+        :settings="store.pageSettings"
+        :page-id="store.pageId"
+        :revision="store.revision"
+        :node-count="store.totalNodeCount"
+        @save="onPageSettingsSave"
+        @open-history="showHistory = true"
+        @open-io="showImportExport = true"
+      />
+    </div>
+
+    <HistoryModal
+      v-if="showHistory"
+      v-model:show="showHistory"
+      :page-id="store.pageId"
+      :current-revision="store.revision"
+      @restore="onRestoreHistory"
+    />
+
+    <ImportExportModal
+      v-if="showImportExport"
+      v-model:show="showImportExport"
+      :apply="applyImport"
+    />
+
+    <div ref="ghostEl" class="lt-ve__drag-ghost" aria-hidden="true">
+      <img v-if="canvasDrag.ghostImage.value" :src="canvasDrag.ghostImage.value" alt="">
+      <LtIcon v-else :name="canvasDrag.ghostIcon.value" :size="16" />
+      <span>{{ canvasDrag.ghostLabel.value }}</span>
+    </div>
+  </div>
+</template>

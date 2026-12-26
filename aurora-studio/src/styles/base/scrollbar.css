@@ -1,0 +1,41 @@
+/* Slim scrollbars for the builder and settings screens, including drawers and
+   modals teleported to <body>. The canvas iframe has the same rules in the
+   theme's assets/css/preview.css. */
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+::-webkit-scrollbar-button {
+	display: none;
+}
+
+::-webkit-scrollbar-thumb {
+	min-height: 40px;
+	border: 3px solid transparent;
+	border-radius: 10px;
+	background: #c3cfdf content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	border-width: 2px;
+	background-color: #93a7c1;
+}
+
+::-webkit-scrollbar-thumb:active {
+	border-width: 2px;
+	background-color: #2563eb;
+}
+
+/* Firefox only: in Chromium these properties would switch the rules above off. */
+@supports not selector(::-webkit-scrollbar) {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: #c3cfdf transparent;
+	}
+}

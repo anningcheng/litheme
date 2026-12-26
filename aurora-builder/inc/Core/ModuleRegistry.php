@@ -1,0 +1,55 @@
+<?php
+namespace Litheme\Core;
+
+final class ModuleRegistry {
+	private const MAP = [
+		'container' => \Litheme\Modules\Layout\ContainerModule::class,
+		'grid' => \Litheme\Modules\Layout\GridModule::class,
+		'saved-block' => \Litheme\Modules\Layout\SavedBlockModule::class,
+		'section' => \Litheme\Modules\Layout\SectionModule::class,
+		'sidebar-layout' => \Litheme\Modules\Layout\SidebarLayoutModule::class,
+		'tabs' => \Litheme\Modules\Layout\TabsModule::class,
+		'alert' => \Litheme\Modules\Basic\AlertModule::class,
+		'button-group' => \Litheme\Modules\Basic\ButtonGroupModule::class,
+		'checklist' => \Litheme\Modules\Basic\ChecklistModule::class,
+		'code-embed' => \Litheme\Modules\Basic\CodeEmbedModule::class,
+		'divider' => \Litheme\Modules\Basic\DividerModule::class,
+		'gallery' => \Litheme\Modules\Basic\GalleryModule::class,
+		'heading' => \Litheme\Modules\Basic\HeadingModule::class,
+		'image' => \Litheme\Modules\Basic\ImageModule::class,
+		'rich-text' => \Litheme\Modules\Basic\RichTextModule::class,
+		'video' => \Litheme\Modules\Basic\VideoModule::class,
+		'carousel' => \Litheme\Modules\Marketing\CarouselModule::class,
+		'color-cards' => \Litheme\Modules\Marketing\ColorCardsModule::class,
+		'feature-grid' => \Litheme\Modules\Marketing\FeatureGridModule::class,
+		'logo-wall' => \Litheme\Modules\Marketing\LogoWallModule::class,
+		'pricing' => \Litheme\Modules\Marketing\PricingModule::class,
+		'process-steps' => \Litheme\Modules\Marketing\ProcessStepsModule::class,
+		'showcase-split' => \Litheme\Modules\Marketing\ShowcaseSplitModule::class,
+		'slider' => \Litheme\Modules\Marketing\SliderModule::class,
+		'stats-counter' => \Litheme\Modules\Marketing\StatsCounterModule::class,
+		'tab-showcase' => \Litheme\Modules\Marketing\TabShowcaseModule::class,
+		'testimonials' => \Litheme\Modules\Marketing\TestimonialsModule::class,
+		'timeline' => \Litheme\Modules\Marketing\TimelineModule::class,
+		'accordion' => \Litheme\Modules\Dynamic\AccordionModule::class,
+		'anchor-nav' => \Litheme\Modules\Dynamic\AnchorNavModule::class,
+		'breadcrumb' => \Litheme\Modules\Dynamic\BreadcrumbModule::class,
+		'countdown' => \Litheme\Modules\Dynamic\CountdownModule::class,
+		'map-card' => \Litheme\Modules\Dynamic\MapCardModule::class,
+		'post-collection' => \Litheme\Modules\Dynamic\PostCollectionModule::class,
+		'product-showcase' => \Litheme\Modules\Dynamic\ProductShowcaseModule::class,
+		'search-bar' => \Litheme\Modules\Dynamic\SearchBarModule::class,
+		'typewriter' => \Litheme\Modules\Dynamic\TypewriterModule::class,
+	];
+
+	public static function get(string $id): ?AbstractModule {
+		static $instances = [];
+		if (!isset(self::MAP[$id])) return null;
+		$class = self::MAP[$id];
+		return $instances[$id] ??= new $class();
+	}
+
+	public static function definitions(): array {
+		return array_map(fn($id)=>self::get($id)->to_array(),array_keys(self::MAP));
+	}
+}

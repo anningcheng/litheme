@@ -1,0 +1,142 @@
+{
+  "_api-z-1ao1ck.js": {
+    "file": "js/api-z-1ao1ck.js",
+    "name": "api",
+    "imports": [
+      "_studio-panels-C2casPLV.js"
+    ]
+  },
+  "_file-picker-CgaylM5R.js": {
+    "file": "js/file-picker-CgaylM5R.js",
+    "name": "file-picker",
+    "imports": [
+      "_studio-panels-C2casPLV.js"
+    ]
+  },
+  "_naive-ui-Dv-dzD-v.js": {
+    "file": "js/naive-ui-Dv-dzD-v.js",
+    "name": "naive-ui",
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_file-picker-CgaylM5R.js"
+    ]
+  },
+  "_preload-helper-DVGy2Y_0.js": {
+    "file": "js/preload-helper-DVGy2Y_0.js",
+    "name": "preload-helper"
+  },
+  "_settings-DG6rte8y.css": {
+    "file": "css/settings-DG6rte8y.css",
+    "src": "_settings-DG6rte8y.css"
+  },
+  "_settings-DQjItlvI.js": {
+    "file": "js/settings-DQjItlvI.js",
+    "name": "settings",
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_vue-core-E6ERmZbN.js",
+      "_api-z-1ao1ck.js"
+    ],
+    "css": [
+      "css/settings-DG6rte8y.css"
+    ]
+  },
+  "_studio-panels-C2casPLV.js": {
+    "file": "js/studio-panels-C2casPLV.js",
+    "name": "studio-panels"
+  },
+  "_vue-core-E6ERmZbN.js": {
+    "file": "js/vue-core-E6ERmZbN.js",
+    "name": "vue-core",
+    "imports": [
+      "_studio-panels-C2casPLV.js"
+    ]
+  },
+  "src/main.ts": {
+    "file": "js/main-ChA7cyt0.js",
+    "name": "main",
+    "src": "src/main.ts",
+    "isEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_vue-core-E6ERmZbN.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_preload-helper-DVGy2Y_0.js"
+    ],
+    "dynamicImports": [
+      "src/views/builder/BuilderApp.vue",
+      "src/views/settings/SettingsApp.vue"
+    ],
+    "css": [
+      "css/main-Cq19JCv7.css"
+    ]
+  },
+  "src/slider.ts": {
+    "file": "js/slider-9i37iD2O.js",
+    "name": "slider",
+    "src": "src/slider.ts",
+    "isEntry": true
+  },
+  "src/views/builder/BuilderApp.vue": {
+    "file": "js/BuilderApp-DyfDF8W2.js",
+    "name": "BuilderApp",
+    "src": "src/views/builder/BuilderApp.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_api-z-1ao1ck.js",
+      "_settings-DQjItlvI.js",
+      "_preload-helper-DVGy2Y_0.js"
+    ],
+    "dynamicImports": [
+      "src/views/builder/HistoryModal.vue",
+      "src/views/builder/ImportExportModal.vue"
+    ],
+    "css": [
+      "css/BuilderApp-DFSSxnI_.css"
+    ]
+  },
+  "src/views/builder/HistoryModal.vue": {
+    "file": "js/HistoryModal-Bc67344x.js",
+    "name": "HistoryModal",
+    "src": "src/views/builder/HistoryModal.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_api-z-1ao1ck.js"
+    ]
+  },
+  "src/views/builder/ImportExportModal.vue": {
+    "file": "js/ImportExportModal-CCFn4xkF.js",
+    "name": "ImportExportModal",
+    "src": "src/views/builder/ImportExportModal.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_file-picker-CgaylM5R.js",
+      "_api-z-1ao1ck.js",
+      "_settings-DQjItlvI.js"
+    ],
+    "css": [
+      "css/ImportExportModal-BBc2klzF.css"
+    ]
+  },
+  "src/views/settings/SettingsApp.vue": {
+    "file": "js/SettingsApp-D2hNo_a9.js",
+    "name": "SettingsApp",
+    "src": "src/views/settings/SettingsApp.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_api-z-1ao1ck.js",
+      "_settings-DQjItlvI.js"
+    ],
+    "css": [
+      "css/SettingsApp-CsP5Jphe.css"
+    ]
+  }
+}

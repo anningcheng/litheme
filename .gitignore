@@ -1,0 +1,16 @@
+# 白名单：根目录默认全部忽略，只跟踪主题和构建器源码
+/*
+!/.gitignore
+!/.gitattributes
+!/aurora-builder/
+!/aurora-studio/
+
+# 依赖与打包产物（aurora-builder/assets/build 是主题运行所需，保留）
+node_modules/
+/aurora-studio/dist/
+
+# 本地文件
+*.log
+.env*
+.DS_Store
+Thumbs.db

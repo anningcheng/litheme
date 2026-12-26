@@ -1,0 +1,25 @@
+<?php
+namespace Litheme\Support;
+
+final class Color {
+	public static function solid( mixed $value, string $fallback = '' ): string {
+		return is_string($value) && preg_match('/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/iD', $value) ? $value : $fallback;
+	}
+
+	public static function normalize( mixed $value, string $fallback = '' ): array|string {
+		if (!is_array($value)) return self::solid($value, $fallback);
+		return [
+			'mode' => ($value['mode'] ?? '') === 'gradient' ? 'gradient' : 'solid',
+			'color' => self::solid($value['color'] ?? '', $fallback),
+			'from' => self::solid($value['from'] ?? '', '#1d4ed8'),
+			'to' => self::solid($value['to'] ?? '', '#3b82f6'),
+			'angle' => max(0, min(360, (int)($value['angle'] ?? 135))),
+		];
+	}
+
+	public static function css_background( mixed $value ): string {
+		$c = self::normalize($value);
+		if (is_string($c)) return $c;
+		return $c['mode'] === 'gradient' ? "linear-gradient({$c['angle']}deg,{$c['from']},{$c['to']})" : $c['color'];
+	}
+}

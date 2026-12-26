@@ -1,0 +1,1 @@
+.lt-alert{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--lt-tint);color:#1254b0;border-radius:var(--lt-radius)}.lt-alert-success{background:#e6f9ef;color:#126644}.lt-alert-warning{background:#fff6e2;color:#88550d}.lt-alert-error{background:#ffeded;color:#a12435}.lt-alert button{margin-left:auto}

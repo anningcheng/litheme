@@ -1,0 +1,323 @@
+/* ==========================================================================
+   Media Upload Cards, Collapsible Repeat Lists, Code/Rich Editors & Modals
+   ========================================================================== */
+
+/* Compact Media / Logo Uploader Card */
+.lt-media-field {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px;
+	border: 1px solid #dce3ea;
+	border-radius: 8px;
+	background: #fafcfd;
+}
+
+.lt-media-field__thumb {
+	flex: 0 0 144px;
+	width: 144px;
+	height: 78px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px;
+	overflow: hidden;
+	border: 1px solid #dce3ea;
+	border-radius: 6px;
+	background-color: #f8fafc;
+	background-image:
+		linear-gradient(45deg, #edf2f6 25%, transparent 25%),
+		linear-gradient(-45deg, #edf2f6 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, #edf2f6 75%),
+		linear-gradient(-45deg, transparent 75%, #edf2f6 75%);
+	background-size: 12px 12px;
+	background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+	cursor: pointer;
+	transition: border-color 0.15s ease;
+}
+
+.lt-media-field__thumb:hover {
+	border-color: #2563eb;
+}
+
+.lt-media-field__thumb.is-empty {
+	border-style: dashed;
+	background: #f4f7f9;
+}
+
+.lt-media-field__thumb img {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	width: auto;
+	height: auto;
+	object-fit: contain;
+}
+
+.lt-media-field__placeholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	color: #94a3b8;
+	font-size: 11px;
+}
+
+.lt-media-field__body {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.lt-media-field__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.lt-media-field__id {
+	color: #64748b;
+	font-size: 11.5px;
+}
+
+/* Stack media card vertically inside narrow inspector drawer */
+.lt-drawer .lt-media-field {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 9px;
+}
+
+.lt-drawer .lt-media-field__thumb {
+	flex: 0 0 auto;
+	width: 100%;
+	height: 92px;
+}
+
+/* Collapsible Repeat List Cards */
+.lt-repeat-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+
+.lt-repeat-row {
+	border: 1px solid #dce3ea;
+	border-radius: 8px;
+	background: #f8fafc;
+	overflow: hidden;
+	transition: border-color 0.15s ease;
+}
+
+.lt-repeat-row:hover {
+	border-color: #cbd5e1;
+}
+
+/* While dragging, expanded rows shrink to their title bar. */
+.lt-repeat-row--placeholder {
+	border: 1px dashed #60a5fa;
+	background: #eff6ff;
+}
+
+.lt-repeat-row--placeholder .lt-repeat-row__bar {
+	opacity: 0.35;
+}
+
+.lt-repeat-row--floating {
+	height: auto !important;
+	border-color: #2563eb;
+	opacity: 1 !important;
+	box-shadow: 0 8px 20px rgba(37, 99, 235, 0.18);
+}
+
+.lt-repeat-row--placeholder .lt-repeat-row__body,
+.lt-repeat-row--floating .lt-repeat-row__body {
+	display: none !important;
+}
+
+.lt-repeat-row__bar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 8px;
+	background: #f1f5f9;
+	border-bottom: 1px solid #e2e8f0;
+}
+
+.lt-repeat-row.is-collapsed .lt-repeat-row__bar {
+	border-bottom-color: transparent;
+}
+
+.lt-repeat-handle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: #94a3b8;
+	cursor: grab;
+	touch-action: none;
+	flex: 0 0 auto;
+}
+
+.lt-repeat-handle:hover {
+	background: #eff6ff;
+	color: #2563eb;
+}
+
+.lt-repeat-row__toggle {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: #334155;
+	font-family: inherit;
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.lt-repeat-row__toggle:hover {
+	color: #0f172a;
+}
+
+.lt-repeat-row__index {
+	flex: 0 0 auto;
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: #e2e8f0;
+	color: #475569;
+	font-size: 10.5px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.lt-repeat-row__title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+.lt-repeat-row__caret {
+	flex: 0 0 auto;
+	color: #94a3b8;
+}
+
+.lt-repeat-remove {
+	flex: 0 0 auto;
+	padding: 3px 7px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: #94a3b8;
+	font-family: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.lt-repeat-remove:hover {
+	background: #ffe4e6;
+	color: #be123c;
+}
+
+.lt-repeat-row__body {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 12px;
+	background: #ffffff;
+}
+
+.lt-repeat-row .lt-repeat-row {
+	background: #fafcfd;
+}
+
+.lt-repeat-row .lt-field__label {
+	font-size: 12px;
+}
+
+/* Code & Rich Editor */
+.lt-code-input textarea,
+.lt-code-input input {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+	line-height: 1.65;
+}
+
+.lt-editor-field {
+	min-height: 150px;
+}
+
+.lt-editor-field__source {
+	width: 100%;
+	min-height: 160px;
+}
+
+.lt-editor-field .wp-editor-container {
+	overflow: hidden;
+	border: 1px solid #d8e1ea;
+	border-radius: 8px;
+	background: #fff;
+}
+
+.lt-editor-field .mce-tinymce {
+	border: 0 !important;
+	box-shadow: none !important;
+}
+
+.lt-editor-field .mce-panel {
+	border-color: #e2e8f0 !important;
+	background: #f8fafc !important;
+}
+
+.lt-editor-field .mce-toolbar-grp {
+	border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.lt-editor-field .mce-edit-area {
+	border: 0 !important;
+}
+
+.lt-editor-field .mce-statusbar {
+	display: none !important;
+}
+
+/* Page Settings Modal */
+.lt-page-settings-modal .n-card__content {
+	padding-top: 10px;
+}
+
+.lt-page-settings .n-form-item {
+	margin-bottom: 18px;
+}
+
+.lt-page-settings__switch-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: #475569;
+	font-size: 12.5px;
+	line-height: 1.6;
+}
+
+.lt-modal-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
