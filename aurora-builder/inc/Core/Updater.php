@@ -40,44 +40,40 @@ final class Updater {
 		if ( self::URI !== ( $theme['UpdateURI'] ?? '' ) || self::DIR !== $stylesheet || self::is_linked( $stylesheet ) ) {
 			return $update;
 		}
-		$response = wp_remote_get(
-			'https://api.github.com/repos/' . self::REPO . '/releases/latest',
-			array(
-				'timeout' => 8,
-				'headers' => array( 'Accept' => 'application/vnd.github+json' ),
-			)
-		);
+		// A release asset, not api.github.com: the API allows only 60 anonymous
+		// requests per hour and IP, which shared hosts use up quickly.
+		$response = wp_remote_get( self::URI . '/releases/latest/download/update.json', array( 'timeout' => 8 ) );
 		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			return $update;
 		}
-		$release = json_decode( wp_remote_retrieve_body( $response ), true );
-		return self::from_release( is_array( $release ) ? $release : array() ) ?? $update;
+		$manifest = json_decode( wp_remote_retrieve_body( $response ), true );
+		return self::from_manifest( is_array( $manifest ) ? $manifest : array() ) ?? $update;
 	}
 
 	/**
-	 * Convert a GitHub release to WordPress update data.
+	 * Convert the update.json written by aurora-studio/scripts/pack-theme.mjs to
+	 * WordPress update data. The zip URL is built here, never read from the file.
 	 *
-	 * @param array $release Release returned by the GitHub API.
-	 * @return array|null Null when the tag or the installable zip is missing.
+	 * @param array $manifest Decoded update.json.
+	 * @return array|null Null when the version is missing or malformed.
 	 */
-	public static function from_release( array $release ): ?array {
-		$tag = $release['tag_name'] ?? '';
-		if ( ! is_string( $tag ) || ! preg_match( '/^v(\d+\.\d+\.\d+)$/', $tag, $match ) ) {
+	public static function from_manifest( array $manifest ): ?array {
+		$version = $manifest['version'] ?? '';
+		if ( ! is_string( $version ) || ! preg_match( '/^\d+\.\d+\.\d+$/D', $version ) ) {
 			return null;
 		}
-		$name    = 'litheme-' . $match[1] . '.zip';
-		$package = self::URI . '/releases/download/' . $tag . '/' . $name;
-		// Never fall back to GitHub's source zip: it is not an installable theme.
-		$urls = array_column( (array) ( $release['assets'] ?? array() ), 'browser_download_url', 'name' );
-		if ( ( $urls[ $name ] ?? '' ) !== $package ) {
-			return null;
-		}
-		return array(
+		$data = array(
 			'theme'   => self::DIR,
-			'version' => $match[1],
-			'url'     => self::URI . '/releases/tag/' . $tag,
-			'package' => $package,
+			'version' => $version,
+			'url'     => self::URI . '/releases/tag/v' . $version,
+			'package' => self::URI . '/releases/download/v' . $version . '/litheme-' . $version . '.zip',
 		);
+		foreach ( array( 'requires', 'requires_php', 'tested' ) as $key ) {
+			if ( is_string( $manifest[ $key ] ?? null ) ) {
+				$data[ $key ] = $manifest[ $key ];
+			}
+		}
+		return $data;
 	}
 
 	/**

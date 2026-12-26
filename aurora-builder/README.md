@@ -1,6 +1,6 @@
 # Litheme 3.0
 
-适用于 WordPress 6.4 及以上、PHP 8.1 及以上。将工作台 dist 中的 litheme-3.0.1.zip 上传到「外观 → 主题」，或将整个 aurora-builder 目录放到 wp-content/themes。保留目录名以便现有站点继续使用原主题路径。
+适用于 WordPress 6.4 及以上、PHP 8.1 及以上。将工作台 dist 中的 litheme-3.0.2.zip 上传到「外观 → 主题」，或将整个 aurora-builder 目录放到 wp-content/themes。保留目录名以便现有站点继续使用原主题路径。
 
 ## 开始使用
 
@@ -17,10 +17,12 @@
 
 ## 在线更新
 
-3.0.1 起，主题从 [GitHub Releases](https://github.com/anningcheng/litheme/releases) 检查新版本，有更新时可在「仪表盘 → 更新」或「外观 → 主题」一键更新。3.0.0 没有更新检查，需手动上传一次 3.0.1 安装包。服务器需能访问 api.github.com 和 github.com。主题目录名不是 aurora-builder，或目录是指向源码的链接时，不提示更新。更新会替换整个主题目录，请勿把自己的改动直接写在主题文件里。
+3.0.1 起，主题从 [GitHub Releases](https://github.com/anningcheng/litheme/releases) 检查新版本，有更新时可在「仪表盘 → 更新」或「外观 → 主题」一键更新。3.0.0 没有更新检查，需手动上传一次最新安装包。服务器需能访问 github.com。主题目录名不是 aurora-builder，或目录是指向源码的链接时，不提示更新。更新会替换整个主题目录，请勿把自己的改动直接写在主题文件里。
 
 ## 开发
 
 在相邻的 aurora-studio 目录运行 `npm ci`、`npm run build`、`npm run pack`。打包需要 Python 3。安装包不包含工作台源码或 node_modules。REST 根为 litheme/v1，后台使用 WordPress 登录会话、REST nonce 与对应对象权限。页面树保存在 _lt_modules，统一保存入口预编译 _lt_compiled_css 和 _lt_used_assets。修改样式或缓存结构应更新主题版本。
+
+发布新版本：修改 style.css、functions.php 和 package.json 的版本号，运行 `npm run pack`，创建标签为 v版本号 的 GitHub Release，同时上传 dist 中的 litheme-版本号.zip 和 update.json。缺少任一文件，站点都无法更新。
 
 新增模块时，在 inc/Modules 对应分组实现 Core/AbstractModule，注册到 Core/ModuleRegistry，创建同名的 assets/css/modules 样式，按需声明脚本。图标清单在 inc/Support/icons.json。图标来自 Lucide，轮播使用 Swiper 11，HLS 播放使用 hls.js，编辑器内拖拽使用 Sortable。许可证见 assets/vendor。

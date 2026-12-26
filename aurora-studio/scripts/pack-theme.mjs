@@ -5,7 +5,7 @@
  * top-level `aurora-builder/` folder, excluding any dev/VCS clutter.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -52,5 +52,13 @@ print(f'Packed {count} files -> {zip_path}')
 `
 
 execFileSync('python', ['-c', pyScript, themeDir, zipPath], { stdio: 'inherit' })
+// Upload this next to the zip: inc/Core/Updater.php reads it from the latest release.
+const header = (name) => styleCss.match(new RegExp(`^${name}:\\s*(.+?)\\s*$`, 'm'))?.[1]
+writeFileSync(resolve(distDir, 'update.json'), JSON.stringify({
+  version,
+  requires: header('Requires at least'),
+  requires_php: header('Requires PHP'),
+  tested: header('Tested up to'),
+}, null, 2) + '\n')
 const kb = (statSync(zipPath).size / 1024).toFixed(1)
 console.log(`Archive size: ${kb} KB`)
