@@ -8,6 +8,6 @@ spl_autoload_register(static function(string $class): void {
 });
 require_once __DIR__.'/Support/TemplateTags.php';
 add_action('wp_footer', [\Litheme\Support\Icons::class,'sprite'], 100);
-foreach (['Theme','SavedBlocks','MenuMeta','Assets','Preview','Rest','Admin','Installer'] as $service) {
+foreach (['Theme','SavedBlocks','MenuMeta','Assets','Preview','Rest','Admin','Installer','Updater'] as $service) {
 	('Litheme\\Core\\'.$service)::boot();
 }

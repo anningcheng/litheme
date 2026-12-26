@@ -10,7 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LITHEME_VERSION', '3.0.0' );
+define( 'LITHEME_VERSION', '3.0.1' );
 // Bump when module fields, module CSS or the compiled cache format change.
 define( 'LITHEME_CACHE_VERSION', '3.0.0-2' );
 define( 'LITHEME_DIR', get_template_directory() );
