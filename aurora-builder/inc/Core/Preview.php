@@ -24,6 +24,7 @@ final class Preview {
 	public static function boot(): void {
 		add_action( 'template_redirect', array( self::class, 'setup' ), -1 ); // Before core decides on the admin bar at 0.
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 30 );
+		add_action( 'wp_head', array( self::class, 'print_page_css' ), 90 );
 	}
 
 	/**
@@ -93,5 +94,21 @@ final class Preview {
 		$css_ver = file_exists( LITHEME_DIR . '/assets/css/preview.css' ) ? (string) filemtime( LITHEME_DIR . '/assets/css/preview.css' ) : LITHEME_VERSION;
 		wp_enqueue_style( 'lt-preview', LITHEME_URI . 'assets/css/preview.css', array( 'lt-base' ), $css_ver );
 		wp_enqueue_script( 'lt-preview' );
+	}
+
+	/**
+	 * Output the initial preview #lt-page-css inside <head> so per-node live
+	 * override <style> tags appended to <head> win the CSS cascade.
+	 *
+	 * @return void
+	 */
+	public static function print_page_css(): void {
+		if ( ! self::$active ) {
+			return;
+		}
+		$post_id = (int) get_queried_object_id();
+		if ( $post_id > 0 ) {
+			Renderer::print_preview_css( $post_id );
+		}
 	}
 }

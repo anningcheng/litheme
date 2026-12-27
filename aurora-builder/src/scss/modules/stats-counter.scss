@@ -1,0 +1,12 @@
+.lt-stats > div {
+  text-align: center;
+  padding: 26px 6px;
+  background: var(--lt-card);
+  border-radius: var(--lt-radius);
+}
+.lt-stats strong {
+  display: block;
+  color: var(--lt-stat);
+  font-size: clamp(26px, 3vw, 48px);
+  font-variant-numeric: tabular-nums;
+}

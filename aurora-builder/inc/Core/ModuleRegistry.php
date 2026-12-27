@@ -32,9 +32,11 @@ final class ModuleRegistry {
 		'testimonials' => \Litheme\Modules\Marketing\TestimonialsModule::class,
 		'timeline' => \Litheme\Modules\Marketing\TimelineModule::class,
 		'accordion' => \Litheme\Modules\Dynamic\AccordionModule::class,
+		'account' => \Litheme\Modules\Dynamic\AccountModule::class,
 		'anchor-nav' => \Litheme\Modules\Dynamic\AnchorNavModule::class,
 		'breadcrumb' => \Litheme\Modules\Dynamic\BreadcrumbModule::class,
 		'countdown' => \Litheme\Modules\Dynamic\CountdownModule::class,
+		'doc-center' => \Litheme\Modules\Dynamic\DocCenterModule::class,
 		'map-card' => \Litheme\Modules\Dynamic\MapCardModule::class,
 		'post-collection' => \Litheme\Modules\Dynamic\PostCollectionModule::class,
 		'product-showcase' => \Litheme\Modules\Dynamic\ProductShowcaseModule::class,
@@ -51,5 +53,9 @@ final class ModuleRegistry {
 
 	public static function definitions(): array {
 		return array_map(fn($id)=>self::get($id)->to_array(),array_keys(self::MAP));
+	}
+
+	public static function count(): int {
+		return count(self::MAP);
 	}
 }

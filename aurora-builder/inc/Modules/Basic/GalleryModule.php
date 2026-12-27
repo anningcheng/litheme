@@ -8,12 +8,6 @@ final class GalleryModule extends AbstractModule {
 	protected const ID = 'gallery';
 	protected const LABEL = '图集相册';
 	protected const ICON = 'images';
-	public function assets(array $s): array {
-		$a = parent::assets($s);
-		if ($s['lightbox']) $a['js'][] = 'lt-lightbox';
-		return $a;
-	}
-
 	protected function content(): array {
 		return ['items'=>self::repeat('图片列表',['image'=>self::field('图片','media',self::MEDIA),'title'=>self::field('说明')],[[]]),'lightbox'=>self::field('点击放大','toggle','1')];
 	}

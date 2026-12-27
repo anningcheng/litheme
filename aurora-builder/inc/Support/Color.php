@@ -2,6 +2,16 @@
 namespace Litheme\Support;
 
 final class Color {
+	/** Only adapt near-white, opaque surfaces. Leave branded fills and overlays alone. */
+	public static function pale( mixed $value ): bool {
+		$color = self::normalize( $value );
+		$stops = is_string( $color ) ? [ $color ] : ( $color['mode'] === 'gradient' ? [ $color['from'], $color['to'] ] : [ $color['color'] ] );
+		foreach ( $stops as $hex ) {
+			if ( ! preg_match( '/^#(?:[def]{3}f?|[def][0-9a-f][def][0-9a-f][def][0-9a-f](?:ff)?)$/iD', $hex ) ) return false;
+		}
+		return true;
+	}
+
 	public static function solid( mixed $value, string $fallback = '' ): string {
 		return is_string($value) && preg_match('/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/iD', $value) ? $value : $fallback;
 	}

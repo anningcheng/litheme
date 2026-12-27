@@ -11,8 +11,8 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'LITHEME_VERSION', '3.0.2' );
-// Bump when module fields, module CSS or the compiled cache format change.
-define( 'LITHEME_CACHE_VERSION', '3.0.0-2' );
+// Bump when module fields, generated node styles or the cache format change.
+define( 'LITHEME_CACHE_VERSION', '3.0.0-8' );
 define( 'LITHEME_DIR', get_template_directory() );
 define( 'LITHEME_URI', get_template_directory_uri() . '/' );
 

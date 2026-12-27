@@ -1,0 +1,30 @@
+.lt-colors > a {
+  display: grid;
+  align-content: center;
+  padding: 26px;
+  min-height: 140px;
+  border-radius: var(--lt-radius);
+}
+.lt-colors-list {
+  grid-template-columns: 1fr;
+}
+.lt-colors-lead > a:first-child {
+  grid-row: span 2;
+}
+.lt-colors-steps > a:nth-child(even) {
+  margin-top: 26px;
+}
+.lt-colors-steps > a:nth-child(odd) {
+  margin-bottom: 26px;
+}
+.lt-colors-mosaic {
+  grid-auto-flow: dense;
+}
+.lt-colors-mosaic > a:nth-child(4n + 1) {
+  grid-column: span 2;
+}
+@media (max-width: 700px) {
+  .lt-colors-mosaic > a:nth-child(4n + 1) {
+    grid-column: auto;
+  }
+}

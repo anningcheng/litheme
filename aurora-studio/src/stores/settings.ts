@@ -18,6 +18,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const saving = ref(false)
   const loaded = ref(false)
 
+  let writeChain: Promise<unknown> = Promise.resolve()
+  let inFlightSave: { serialized: string; promise: Promise<SettingsSaveResult> } | null = null
+  let opSeq = 0
+  let activeOps = 0
+
   const dirty = computed(() => loaded.value && JSON.stringify(values.value) !== savedState.value)
 
   function hydrate(payload: SettingsPayload): void {
@@ -30,38 +35,105 @@ export const useSettingsStore = defineStore('settings', () => {
 
   async function load(): Promise<void> {
     loading.value = true
+    const mySeq = ++opSeq
     try {
-      hydrate(await settingsApi.get())
+      await writeChain.catch(() => {})
+      if (mySeq !== opSeq) return
+      const payload = await settingsApi.get()
+      if (mySeq === opSeq) hydrate(payload)
     } finally {
-      loading.value = false
+      if (mySeq === opSeq) loading.value = false
     }
   }
 
-  function applySaved(result: SettingsSaveResult): void {
-    values.value = cloneJson(result.values || {})
-    savedState.value = JSON.stringify(values.value)
+  /**
+   * Apply the server-sanitized response as the new saved baseline while
+   * preserving any keys modified locally while the request was in flight.
+   */
+  function applySavedMerged(
+    result: SettingsSaveResult,
+    sentSnapshot: Record<string, any>,
+    sentSerialized: string,
+  ): void {
+    const serverValues = cloneJson(result.values || {})
+    savedState.value = JSON.stringify(serverValues)
+    if (JSON.stringify(values.value) === sentSerialized) {
+      values.value = serverValues
+      return
+    }
+    const next: Record<string, any> = { ...serverValues }
+    const current = values.value
+    const allKeys = new Set([...Object.keys(current), ...Object.keys(sentSnapshot)])
+    for (const key of allKeys) {
+      if (JSON.stringify(current[key]) !== JSON.stringify(sentSnapshot[key])) {
+        if (key in current) next[key] = current[key]
+        else delete next[key]
+      }
+    }
+    values.value = next
   }
 
-  async function save(): Promise<SettingsSaveResult> {
+  function save(): Promise<SettingsSaveResult> {
+    const currentSerialized = JSON.stringify(values.value)
+    if (inFlightSave && inFlightSave.serialized === currentSerialized) {
+      return inFlightSave.promise
+    }
+    activeOps++
     saving.value = true
-    try {
-      const result = await settingsApi.save(values.value)
-      applySaved(result)
-      return result
-    } finally {
-      saving.value = false
+    const run = async (): Promise<SettingsSaveResult> => {
+      const mySeq = ++opSeq
+      const sentSnapshot = cloneJson(values.value)
+      const sentSerialized = JSON.stringify(sentSnapshot)
+      try {
+        const result = await settingsApi.save(sentSnapshot)
+        if (mySeq === opSeq) {
+          applySavedMerged(result, sentSnapshot, sentSerialized)
+        }
+        return result
+      } finally {
+        activeOps--
+        saving.value = activeOps > 0
+      }
     }
+    const promise = writeChain.then(run, run)
+    const entry = { serialized: currentSerialized, promise }
+    inFlightSave = entry
+    writeChain = promise.then(
+      () => {
+        if (inFlightSave === entry) inFlightSave = null
+      },
+      () => {
+        if (inFlightSave === entry) inFlightSave = null
+      },
+    )
+    return promise
   }
 
-  async function reset(): Promise<SettingsSaveResult> {
+  function reset(): Promise<SettingsSaveResult> {
+    activeOps++
     saving.value = true
-    try {
-      const result = await settingsApi.reset()
-      applySaved(result)
-      return result
-    } finally {
-      saving.value = false
+    const run = async (): Promise<SettingsSaveResult> => {
+      const mySeq = ++opSeq
+      const beforeReset = cloneJson(values.value)
+      const beforeSerialized = JSON.stringify(beforeReset)
+      try {
+        const result = await settingsApi.reset()
+        if (mySeq === opSeq) {
+          applySavedMerged(result, beforeReset, beforeSerialized)
+        }
+        return result
+      } finally {
+        activeOps--
+        saving.value = activeOps > 0
+      }
     }
+    const promise = writeChain.then(run, run)
+    inFlightSave = null
+    writeChain = promise.then(
+      () => {},
+      () => {},
+    )
+    return promise
   }
 
   return { schema, values, defaults, loading, saving, loaded, dirty, hydrate, load, save, reset }

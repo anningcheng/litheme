@@ -53,7 +53,8 @@ final class SavedBlocks {
 				'rewrite'             => false,
 				'query_var'           => false,
 				'capability_type'     => 'page',
-				'supports'            => array( 'title' ),
+				'map_meta_cap'        => true,
+				'supports'            => array( 'title', 'author' ),
 			)
 		);
 	}
@@ -214,6 +215,7 @@ final class SavedBlocks {
 				'post_type'   => self::POST_TYPE,
 				'post_status' => 'publish',
 				'post_title'  => $clean_label,
+				'post_author' => get_current_user_id(),
 			),
 			true
 		);
@@ -291,7 +293,50 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Format a CPT record into the editor/API DTO.
+	 * Whether the current user may rename/modify a saved module.
+	 *
+	 * Authors may manage their own saved modules; modifying another user's saved
+	 * module requires both edit_others_pages and object-level edit_post.
+	 *
+	 * @param \WP_Post $post Saved module post.
+	 * @return bool
+	 */
+	public static function user_can_edit( \WP_Post $post ): bool {
+		if ( self::POST_TYPE !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+			return false;
+		}
+		$user_id  = get_current_user_id();
+		$is_owner = $user_id > 0 && (int) $post->post_author === $user_id;
+		if ( $is_owner ) {
+			return current_user_can( 'edit_post', $post->ID ) || current_user_can( 'edit_pages' );
+		}
+		return current_user_can( 'edit_others_pages' ) && current_user_can( 'edit_post', $post->ID );
+	}
+
+	/**
+	 * Whether the current user may permanently delete a saved module.
+	 *
+	 * Authors may delete their own saved modules (with delete_post or delete_pages);
+	 * deleting another user's saved module requires delete_others_pages and delete_post.
+	 *
+	 * @param \WP_Post $post Saved module post.
+	 * @return bool
+	 */
+	public static function user_can_delete( \WP_Post $post ): bool {
+		if ( self::POST_TYPE !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+			return false;
+		}
+		$user_id  = get_current_user_id();
+		$is_owner = $user_id > 0 && (int) $post->post_author === $user_id;
+		if ( $is_owner ) {
+			return current_user_can( 'delete_post', $post->ID ) || current_user_can( 'delete_pages' );
+		}
+		return current_user_can( 'delete_others_pages' ) && current_user_can( 'delete_post', $post->ID );
+	}
+
+	/**
+	 * Format a CPT record into the editor/API DTO, merging latest module schema
+	 * defaults and safely rejecting unknown/removed module types.
 	 *
 	 * @param \WP_Post $post Post object.
 	 * @return array|null
@@ -299,24 +344,42 @@ final class SavedBlocks {
 	private static function format_post( \WP_Post $post ): ?array {
 		$raw  = get_post_meta( $post->ID, self::META_DATA, true );
 		$node = is_string( $raw ) && '' !== $raw ? json_decode( $raw, true ) : ( is_array( $raw ) ? $raw : null );
-		if ( ! is_array( $node ) || empty( $node['type'] ) ) {
+		if ( ! is_array( $node ) || empty( $node['type'] ) || ! is_scalar( $node['type'] ) ) {
 			return null;
 		}
-		$type     = (string) $node['type'];
-		$icon     = (string) get_post_meta( $post->ID, self::META_ICON, true );
-		$settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
-		$hash     = (string) get_post_meta( $post->ID, self::META_HASH, true );
+		$type   = (string) $node['type'];
+		$module = ModuleRegistry::get( $type );
+		if ( ! $module ) {
+			return null;
+		}
 
+		$candidate  = array(
+			'id'       => 'saved_' . (int) $post->ID,
+			'type'     => $type,
+			'settings' => isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array(),
+		);
+		$had_errors = false;
+		$normalized = Tree::normalize_for_read( array( $candidate ), $had_errors, true );
+		if ( empty( $normalized[0] ) || ! is_array( $normalized[0]['settings'] ?? null ) ) {
+			return null;
+		}
+
+		$icon     = (string) get_post_meta( $post->ID, self::META_ICON, true );
+		$settings = $normalized[0]['settings'];
+		$hash     = (string) get_post_meta( $post->ID, self::META_HASH, true );
 
 		return array(
 			'id'        => 'db_' . (int) $post->ID,
 			'dbId'      => (int) $post->ID,
 			'label'     => (string) $post->post_title,
 			'type'      => $type,
-			'icon'      => '' !== $icon ? $icon : 'box',
+			'icon'      => '' !== $icon ? $icon : $module->icon(),
 			'settings'  => $settings,
 			'hash'      => $hash,
 			'updatedAt' => (string) $post->post_modified,
+			'authorId'  => (int) $post->post_author,
+			'canEdit'   => self::user_can_edit( $post ),
+			'canDelete' => self::user_can_delete( $post ),
 		);
 	}
 }

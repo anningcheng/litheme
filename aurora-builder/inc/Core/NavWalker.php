@@ -113,7 +113,9 @@ final class NavWalker extends Walker_Nav_Menu {
 
 		$classes = empty( $item->classes ) ? array() : (array) $item->classes;
 		$current = array( 'current-menu-item', 'current-menu-ancestor', 'current-menu-parent', 'current-post-ancestor', 'current_page_item', 'current_page_ancestor' );
-		if ( str_contains( (string) $item->url, '#' ) ) {
+		if ( Account::active() && ! str_contains( (string) $item->url, 'lt_account=' ) ) {
+			$classes = array_diff( $classes, $current );
+		} elseif ( str_contains( (string) $item->url, '#' ) ) {
 			// WordPress marks every link to a section of this page as current.
 			$classes = array_diff( $classes, $current );
 		} elseif ( array_intersect( $current, $classes ) ) {

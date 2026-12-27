@@ -2,7 +2,7 @@
 namespace Litheme\Modules\Marketing;
 
 use Litheme\Core\{AbstractModule,Renderer};
-use Litheme\Support\{Html,Icons,Media,Color};
+use Litheme\Support\{Html,Icons,Media};
 
 final class FeatureGridModule extends AbstractModule {
 	protected const ID = 'feature-grid';
@@ -19,7 +19,10 @@ final class FeatureGridModule extends AbstractModule {
 
 	protected function style(): array {
 		return [
-			'layout'=>self::choice('图文布局',['round'=>'居中圆图标','cards'=>'描边卡片','split'=>'左图右文','banner'=>'背景大图','accordion'=>'手风琴展开','service'=>'服务卡片'],'round','visual-radio'),
+			'layout'=>self::choice('图文布局',[
+				'round'=>'居中圆图标','cards'=>'描边卡片','split'=>'左图右文','banner'=>'背景大图',
+				'accordion'=>'手风琴展开','service'=>'服务卡片','inline'=>'横排图标','media'=>'图文服务',
+			],'round','visual-radio'),
 			'iconColor'=>self::field('图标颜色','color','')
 		]+self::columns()+self::align();
 	}
@@ -27,8 +30,6 @@ final class FeatureGridModule extends AbstractModule {
 	public function render(array $s, array $c, Renderer $r): string {
 		$out = '';
 		foreach ($s['items'] as $row) {
-			$img = Media::img($row['image'],$row['title'],['size'=>'large']);
-			$icon = '<span>'.Icons::render($row['icon']).'</span>';
 			$title = esc_html($row['title']);
 			$link = Html::link_attrs($row['link']);
 			$text = '<p>'.esc_html($row['text']).'</p>';
@@ -36,8 +37,15 @@ final class FeatureGridModule extends AbstractModule {
 				$out .= '<details><summary>'.$title.'</summary>'.$text.litheme_more_link($row['link']).'</details>';
 				continue;
 			}
-			if ($link) $title = '<a '.$link.'>'.$title.'</a>';
-			$visual = $s['layout']==='round' ? $icon : ($img ?: $icon);
+			if ($link) $title = '<a '.$link.'>'.($title !== '' ? $title : '了解更多').'</a>';
+			$size = $s['layout'] === 'inline' ? 'thumbnail' : 'large';
+			$visual = $s['layout']==='round' ? '' : Media::img($row['image'],$row['title'],['size'=>$size]);
+			$icon = Icons::render($row['icon']);
+			if ($s['layout'] === 'media' && $visual) {
+				$visual = '<figure>'.$visual.($icon ? '<span>'.$icon.'</span>' : '').'</figure>';
+			} elseif (!$visual) {
+				$visual = '<span>'.$icon.'</span>';
+			}
 			$out .= '<article>'.$visual.'<div><h3>'.$title.'</h3>'.$text.'</div></article>';
 		}
 		return litheme_section_header($s).'<div class="lt-grid lt-features lt-features-'.$s['layout'].'" style="--lt-mark:'.($s['iconColor'] ?: 'var(--lt-primary)').'">'.$out.'</div>';

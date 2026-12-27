@@ -8,12 +8,6 @@ final class PricingModule extends AbstractModule {
 	protected const ID = 'pricing';
 	protected const LABEL = '价格方案';
 	protected const ICON = 'badge-dollar-sign';
-	public function assets(array $s): array {
-		$a = parent::assets($s);
-		if ($s['billing']) $a['js'][] = 'lt-interactions';
-		return $a;
-	}
-
 	protected function content(): array {
 		return self::heading()+[
 			'billing'=>self::field('月付与年付切换','toggle','1'),

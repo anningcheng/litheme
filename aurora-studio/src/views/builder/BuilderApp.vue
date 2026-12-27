@@ -12,6 +12,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NButton, NTabs, NTab, NTooltip, NDivider, useMessage } from 'naive-ui'
 import ToolButton from './ToolButton.vue'
+import CanvasToolbarTooltip from './CanvasToolbarTooltip.vue'
 import CommandPalette from './CommandPalette.vue'
 import StudioDrawer from './StudioDrawer.vue'
 import AddPanel from './AddPanel.vue'
@@ -125,6 +126,7 @@ const savedDefinitions = computed<ModuleDefinition[]>(() =>
     fields: {},
     defaults: saved.settings,
     source: 'saved',
+    canDelete: saved.canDelete,
   })),
 )
 
@@ -317,7 +319,10 @@ async function onPublish(): Promise<void> {
       return
     }
   }
-  if (await bridge.publish()) discardDraft()
+  if (await bridge.publish()) {
+    if (store.dirty) saveDraft()
+    else discardDraft()
+  }
 }
 
 const commandOpen = ref(false)
@@ -373,7 +378,7 @@ function saveDraft(){
   if(!store.hydrated || storageFailed || draft.value)return
   if(!store.dirty){discardDraft();return}
   try {
-    sessionStorage.setItem(draftKey,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.revision})))
+    sessionStorage.setItem(draftKey,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.baseRevision})))
   } catch {
     storageFailed=true
     message.warning('浏览器暂存空间不足，请导出页面备份。')
@@ -382,9 +387,18 @@ function saveDraft(){
 async function restoreDraft(){
   const data=draft.value
   if(!data || !ready.value)return
-  store.commit(()=>{store.modules=data.modules;store.pageSettings=data.pageSettings},'恢复草稿')
+  const draftRevision = typeof data.revision === 'number' && Number.isInteger(data.revision) && data.revision > 0 ? data.revision : 0
+  const isStale = draftRevision !== store.revision
+  store.restoreDraft(data.modules, data.pageSettings, draftRevision)
   draft.value=null
-  await bridge.runPreview(null)
+  try {
+    await bridge.runPreview(null)
+  } catch {
+    return
+  }
+  if (isStale) {
+    message.warning('已恢复旧版草稿。为防止覆盖线上新版，直接发布将被版本锁拦截，请核对/导出所需内容或 Ctrl+Z 撤销恢复。', { duration: 5000 })
+  }
 }
 function onBeforeUnload(event: BeforeUnloadEvent): void {
   saveDraft()
@@ -574,6 +588,7 @@ onBeforeUnmount(() => {
           :src="config.previewUrl"
           title="页面可视化预览"
         ></iframe>
+        <CanvasToolbarTooltip v-if="iframe && ready && !cleanPreview" :iframe="iframe" />
         <div v-if="!loading && !loadError && !ready" class="lt-ve__state lt-ve__state--soft">
           <span class="lt-ve__spinner"></span>
           <p>正在同步页面模块…</p>

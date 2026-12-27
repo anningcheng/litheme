@@ -4,8 +4,7 @@
  *
  * Outputs:
  *  - HTML for a node subtree (wrapper section + module view)
- *  - Scoped node CSS (static base CSS lives in assets/css/base.css)
- *  - Script handles/descriptors needed by the rendered modules
+ *  - Per-node CSS overrides for the rules in assets/css/main.css
  *
  * @package Litheme
  */
@@ -19,6 +18,33 @@ defined( 'ABSPATH' ) || exit;
 
 final class Renderer {
 
+	/** @var array<int,bool> Tracks whether #lt-page-css was already printed in <head>. */
+	private static array $preview_css_printed = array();
+
+	/**
+	 * Print initial preview page CSS inside <head>.
+	 *
+	 * @param int $post_id Page ID.
+	 * @return void
+	 */
+	public static function print_preview_css( int $post_id ): void {
+		if ( ! empty( self::$preview_css_printed[ $post_id ] ) ) {
+			return;
+		}
+		$tree = Tree::load( $post_id );
+		echo '<style id="lt-page-css">' . self::compile( $tree )['css'] . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- compiled CSS from validated schema.
+		self::$preview_css_printed[ $post_id ] = true;
+	}
+
+	/**
+	 * Reset per-request printed state (used in tests).
+	 *
+	 * @return void
+	 */
+	public static function reset_preview_css_state(): void {
+		self::$preview_css_printed = array();
+	}
+
 	/**
 	 * Render a full builder page (used by page-builder.php and front-page.php).
 	 *
@@ -29,7 +55,9 @@ final class Renderer {
 	public static function render_page( int $post_id, bool $preview = false ): void {
 		$tree = Tree::load( $post_id );
 
-		if ($preview) echo '<style id="lt-page-css">'.self::compile($tree)['css'].'</style>';
+		if ( $preview && empty( self::$preview_css_printed[ $post_id ] ) ) {
+			self::print_preview_css( $post_id );
+		}
 		echo '<div class="lt-page"'.($preview ? ' data-lt-slot="modules" data-lt-parent-id="root"' : '').'>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		if ( ! $tree ) {
@@ -55,7 +83,7 @@ final class Renderer {
 	 *
 	 * @param array       $tree      Validated tree.
 	 * @param string|null $target_id Target node ID; null/empty means full page.
-	 * @return array{html:string,css:string,scripts:array,targetId:string|null}
+	 * @return array{html:string,css:string,targetId:string|null,bodyClasses:array}
 	 * @throws InvalidArgumentException When target_id is not found.
 	 */
 	public static function preview( array $tree, ?string $target_id ): array {
@@ -72,7 +100,7 @@ final class Renderer {
 
 			return array(
 				'html'        => $html,
-				...self::preview_assets( $tree ),
+				'css'         => self::compile( $tree )['css'],
 				'targetId'    => null,
 				'bodyClasses' => $body_classes,
 			);
@@ -86,7 +114,7 @@ final class Renderer {
 		$node = $found['node'];
 		return array(
 			'html'        => self::render_node( $node, $found['depth'], isset( $found['parent_id'] ) ? $found['parent_id'] : 'root', true ),
-			...self::preview_assets( array( $node ) ),
+			'css'         => self::compile( [ $node ] )['css'],
 			'targetId'    => $target_id,
 			'bodyClasses' => $body_classes,
 		);
@@ -100,14 +128,14 @@ final class Renderer {
 	 * @param int    $depth       Node depth.
 	 * @param string $parent_id   Parent node ID or "root".
 	 * @param array  $raw_modules Raw top-level modules (used only to compute first-module header body classes).
-	 * @return array{html:string,css:string,scripts:array,targetId:string,bodyClasses:array}
+	 * @return array{html:string,css:string,targetId:string,bodyClasses:array}
 	 */
 	public static function preview_subtree( array $node, int $depth, string $parent_id, array $raw_modules = array() ): array {
 		$body_classes = Theme::first_module_body_classes( $raw_modules );
 
 		return array(
 			'html'        => self::render_node( $node, $depth, $parent_id, true ),
-			...self::preview_assets( array( $node ) ),
+			'css'         => self::compile( [ $node ] )['css'],
 			'targetId'    => (string) $node['id'],
 			'bodyClasses' => $body_classes,
 		);
@@ -155,15 +183,19 @@ final class Renderer {
 			'preview'   => $preview,
 		);
 
-		$classes = ['lt-node','lt-node--'.$module->id(),$settings['customClass']];
-		foreach ($settings['hideOn'] as $device=>$hide) if ($hide) $classes[] = 'lt-hide-'.$device;
+		$classes = ['lt-node','lt-node--'.$module->id(),isset($settings['customClass']) && is_string($settings['customClass']) ? $settings['customClass'] : ''];
+		if ( ! empty( $settings['background'] ) && \Litheme\Support\Color::pale( $settings['background'] ) ) $classes[] = 'lt-pale';
+		if (isset($settings['hideOn']) && is_array($settings['hideOn'])) {
+			foreach ($settings['hideOn'] as $device=>$hide) if ($hide) $classes[] = 'lt-hide-'.$device;
+		}
 		$html = '<section id="lt-node-'.esc_attr($node['id']).'" class="'.esc_attr(trim(implode(' ',$classes))).'"';
 		if ($preview) {
 			$html .= ' data-lt-id="'.esc_attr($node['id']).'" data-lt-type="'.$module->id().'" data-lt-label="'.esc_attr($module->label()).'"';
 		}
-		if ($settings['animate'] !== 'none') $html .= ' data-lt-animate="'.esc_attr($settings['animate']).'"';
+		$animate = isset($settings['animate']) && is_string($settings['animate']) ? $settings['animate'] : 'none';
+		if ($animate !== 'none') $html .= ' data-lt-animate="'.esc_attr($animate).'"';
 		$html .= '>';
-		if ($settings['anchor']) $html .= '<span class="lt-anchor" id="'.esc_attr($settings['anchor']).'"></span>';
+		if (!empty($settings['anchor']) && is_string($settings['anchor'])) $html .= '<span class="lt-anchor" id="'.esc_attr($settings['anchor']).'"></span>';
 		$inner_html = $module->render($settings,$context,new self());
 
 		if ( $preview && ! self::has_visible_preview_content( $inner_html ) ) {
@@ -270,33 +302,30 @@ final class Renderer {
 
 	/** Only compiled data is cached. Dynamic queries and post visibility stay live. */
 	public static function compile(array $nodes): array {
-		$assets = ['css'=>[],'js'=>[],'icons'=>[]];
 		$css = '';
-		$walk = static function(array $nodes) use (&$walk,&$assets,&$css): void {
+		$walk = static function(array $nodes) use (&$walk,&$css): void {
 			foreach ($nodes as $node) {
-				$m = ModuleRegistry::get($node['type']);
-				$s = $node['settings'];
+				if (!is_array($node) || empty($node['type']) || empty($node['id']) || !is_scalar($node['type']) || !is_scalar($node['id'])) {
+					continue;
+				}
+				$m = ModuleRegistry::get((string)$node['type']);
+				if (!$m) {
+					continue;
+				}
+				$s = isset($node['settings']) && is_array($node['settings']) ? $node['settings'] : [];
 				if ($m instanceof \Litheme\Modules\Layout\SavedBlockModule) {
-					$ref = $m->resolve($s,$node['id']);
+					$ref = $m->resolve($s,(string)$node['id']);
 					if ($ref) $walk([$ref]);
 				}
-				$css .= $m->style_css($s,$node['id']);
-				foreach ($m->assets($s) as $key=>$values) {
-					foreach ($values as $value) $assets[$key][$value] = true;
+				$css .= $m->style_css($s,(string)$node['id']);
+				foreach ($m->container_slots($s) as $slot) {
+					if (!empty($slot['children']) && is_array($slot['children'])) {
+						$walk($slot['children']);
+					}
 				}
-				foreach ($m->container_slots($s) as $slot) $walk($slot['children']);
 			}
 		};
 		$walk($nodes);
-		$assets = array_map('array_keys',$assets);
-		foreach ($assets['css'] as $name) $css .= file_get_contents(LITHEME_DIR.'/assets/css/modules/'.$name.'.css');
-		if (in_array('lt-slider',$assets['js'],true)) $css .= file_get_contents(LITHEME_DIR.'/assets/css/modules/swiper.css');
-		$assets['version'] = LITHEME_CACHE_VERSION;
-		return compact('css','assets');
-	}
-
-	private static function preview_assets(array $nodes): array {
-		$page = self::compile($nodes);
-		return ['css'=>$page['css'],'scripts'=>Assets::script_descriptors($page['assets']['js'])];
+		return ['css' => $css, 'assets' => ['version' => LITHEME_CACHE_VERSION]];
 	}
 }

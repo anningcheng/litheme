@@ -4,7 +4,8 @@ namespace Litheme\Core;
 use Litheme\Support\{Color,Icons,Sanitizer};
 
 final class FieldValidator {
-	public static function normalize(array $fields, array $input, string $context): array {
+	public static function normalize(array $fields, array $input, string $context, ?bool $allow_unfiltered = null): array {
+		$allow = $allow_unfiltered ?? (function_exists('current_user_can') && current_user_can('unfiltered_html'));
 		$out = [];
 		foreach ($fields as $key=>$field) {
 			$d = Schema::default_for_field($field);
@@ -12,10 +13,10 @@ final class FieldValidator {
 			if (!empty($field['responsive'])) {
 				foreach ($d as $device=>$default) {
 					$raw = is_array($value) && isset($value['pc']) ? ($value[$device] ?? $default) : $value;
-					$out[$key][$device] = self::clean($field,$raw,$default,$context);
+					$out[$key][$device] = self::clean($field,$raw,$default,$context,$allow);
 				}
 			} else {
-				$out[$key] = self::clean($field,$value,$d,$context);
+				$out[$key] = self::clean($field,$value,$d,$context,$allow);
 			}
 		}
 		return $out;
@@ -27,7 +28,7 @@ final class FieldValidator {
 		return $step >= 1 ? (int)$n : round($n,4);
 	}
 
-	private static function clean(array $f, mixed $v, mixed $d, string $context): mixed {
+	private static function clean(array $f, mixed $v, mixed $d, string $context, bool $allow_unfiltered = false): mixed {
 		$s = is_scalar($v) ? (string)$v : '';
 		$a = is_array($v) ? $v : [];
 		switch ($f['type']) {
@@ -78,7 +79,7 @@ final class FieldValidator {
 			case 'repeat':
 				$rows = [];
 				if (count($a) > ($f['max'] ?? Tree::MAX_REPEAT)) throw new \InvalidArgumentException($f['label'].'超出数量上限');
-				foreach ($a as $row) if (is_array($row)) $rows[] = self::normalize($f['itemFields'],$row,$context);
+				foreach ($a as $row) if (is_array($row)) $rows[] = self::normalize($f['itemFields'],$row,$context,$allow_unfiltered);
 				if (count($rows) < ($f['min'] ?? 0)) throw new \InvalidArgumentException($f['label'].'至少保留一项');
 				return $rows;
 			case 'list-lines':
@@ -95,9 +96,10 @@ final class FieldValidator {
 				return $date && $date->format($format)===$s ? $s : '';
 			case 'textarea':
 				if (($f['sanitize'] ?? '') === 'css') return Sanitizer::css($s);
-				if (($f['sanitize'] ?? '') === 'raw_html') return current_user_can('unfiltered_html') ? trim($s) : wp_kses_post($s);
+				if (($f['sanitize'] ?? '') === 'raw_html') return $allow_unfiltered ? trim($s) : wp_kses_post($s);
 				return sanitize_textarea_field($s);
-			case 'editor': case 'code': return wp_kses_post($s);
+			case 'editor': return wp_kses_post($s);
+			case 'code': return $allow_unfiltered ? trim($s) : wp_kses_post($s);
 			case 'text': return sanitize_text_field($s);
 			default: throw new \InvalidArgumentException($context.' 未注册的字段类型 '.$f['type']);
 		}

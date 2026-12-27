@@ -120,7 +120,7 @@ function confirmDeleteSaved(def: ModuleDefinition): void {
             @click="emit('add', def.id)"
             @keydown.enter.prevent="emit('add', def.id)"
           >
-            <span class="lt-add-item__remove-wrap" @click.stop @pointerdown.stop>
+            <span v-if="def.canDelete !== false" class="lt-add-item__remove-wrap" @click.stop @pointerdown.stop>
               <n-popconfirm
                 placement="right"
                 positive-text="确认删除"
@@ -196,6 +196,10 @@ function confirmDeleteSaved(def: ModuleDefinition): void {
               <span class="lt-pt-btns"><i></i><i></i></span>
             </template>
             <template v-else-if="preset.preview === 'split'"><span class="lt-pt-image"/><span class="lt-pt-lines"><b/><i/><i/><i/></span></template>
+            <template v-else-if="preset.preview === 'articles' || preset.preview === 'products'">
+              <span class="lt-pt-filters"><b/><i/><i/><i/></span>
+              <span class="lt-pt-cols4"><i v-for="i in preset.preview === 'articles' ? 3 : 4" :key="i"/></span>
+            </template>
             <template v-else-if="preset.preview === 'features-4'">
               <span class="lt-pt-title"></span>
               <span class="lt-pt-cols4"><i></i><i></i><i></i><i></i></span>

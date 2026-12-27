@@ -5,7 +5,6 @@ use Litheme\Support\Color;
 
 abstract class AbstractModule implements ModuleInterface {
 	protected const SLOT = '';
-	protected const JS = [];
 	protected const LINK = ['url'=>'','newTab'=>false,'nofollow'=>false];
 	protected const MEDIA = ['id'=>0,'url'=>''];
 	protected const SPACE = ['unit'=>'px','linked'=>true,'top'=>0,'right'=>0,'bottom'=>0,'left'=>0];
@@ -125,15 +124,6 @@ abstract class AbstractModule implements ModuleInterface {
 		return $s;
 	}
 
-	public function assets(array $s): array {
-		$icons = [];
-		$own = array_diff_key($s,array_flip(['modules','grids','tabs']));
-		array_walk_recursive($own,static function($value,$key) use (&$icons) {
-			if ($key === 'icon' && $value) $icons[] = $value;
-		});
-		return ['css'=>[$this->id()],'js'=>static::JS,'icons'=>$icons];
-	}
-
 	public function style_css(array $s,string $id): string {
 		$base = '';
 		if (isset($s['background'])) $base .= 'background:'.(Color::css_background($s['background']) ?: 'transparent').';';
@@ -155,9 +145,10 @@ abstract class AbstractModule implements ModuleInterface {
 		foreach (['pc'=>0,'tablet'=>1024,'mobile'=>700] as $device=>$width) {
 			$rules = $width ? '' : $base;
 			foreach (['padding','margin'] as $key) {
+				if (!isset($s[$key][$device]) || !is_array($s[$key][$device])) continue;
 				$v = $s[$key][$device];
 				$sides = [];
-				foreach (['top','right','bottom','left'] as $dir) $sides[] = $v[$dir].$v['unit'];
+				foreach (['top','right','bottom','left'] as $dir) $sides[] = ($v[$dir] ?? 0).($v['unit'] ?? 'px');
 				$value = implode(' ',$sides);
 				if (($last[$key] ?? '') !== $value) $rules .= "$key:$value;";
 				$last[$key] = $value;

@@ -8,7 +8,6 @@ final class CountdownModule extends AbstractModule {
 	protected const ID = 'countdown';
 	protected const LABEL = '活动倒计时';
 	protected const ICON = 'timer';
-	protected const JS = ['lt-countdown'];
 
 	protected function content(): array {
 		return [
@@ -24,6 +23,7 @@ final class CountdownModule extends AbstractModule {
 	public function render(array $s, array $c, Renderer $r): string {
 		if (!$s['end']) return '';
 		$time = (new \DateTimeImmutable($s['end'],wp_timezone()))->getTimestamp();
-		return '<div role="timer" class="lt-countdown" style="color:'.$s['textColor'].'" data-end="'.$time.'" data-hide="'.$s['hide'].'" data-done="'.esc_attr($s['message']).'">'.esc_html($s['end']).'</div>';
+		$color = $s['textColor'] === '#1255b3' ? 'var(--lt-heading-on-dark,#1255b3)' : $s['textColor'];
+		return '<div role="timer" class="lt-countdown" style="color:'.$color.'" data-end="'.$time.'" data-hide="'.$s['hide'].'" data-done="'.esc_attr($s['message']).'">'.esc_html($s['end']).'</div>';
 	}
 }

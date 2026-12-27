@@ -151,12 +151,12 @@ final class Rest {
 			array(
 				array(
 					'methods'             => 'PATCH',
-					'permission_callback' => array( self::class, 'can_edit_pages' ),
+					'permission_callback' => array( self::class, 'can_rename_saved_module' ),
 					'callback'            => array( self::class, 'rename_saved_module' ),
 				),
 				array(
 					'methods'             => 'DELETE',
-					'permission_callback' => array( self::class, 'can_edit_pages' ),
+					'permission_callback' => array( self::class, 'can_delete_saved_module' ),
 					'callback'            => array( self::class, 'delete_saved_module' ),
 				),
 			)
@@ -164,12 +164,60 @@ final class Rest {
 	}
 
 	/**
-	 * Permission callback for managing database-persisted "My Modules".
+	 * Permission callback for listing / creating "My Modules".
 	 *
 	 * @return bool
 	 */
 	public static function can_edit_pages(): bool {
 		return current_user_can( 'edit_pages' );
+	}
+
+	/**
+	 * Object-level permission callback for renaming a saved module.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public static function can_rename_saved_module( WP_REST_Request $request ) {
+		return self::check_saved_module_permission( (int) $request['id'], 'edit' );
+	}
+
+	/**
+	 * Object-level permission callback for deleting a saved module.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public static function can_delete_saved_module( WP_REST_Request $request ) {
+		return self::check_saved_module_permission( (int) $request['id'], 'delete' );
+	}
+
+	/**
+	 * Enforce ownership / *_others_pages capability on a saved module record.
+	 *
+	 * @param int    $post_id Saved module post ID.
+	 * @param string $action  'edit' or 'delete'.
+	 * @return true|WP_Error
+	 */
+	private static function check_saved_module_permission( int $post_id, string $action ) {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return new WP_Error( 'lt_forbidden', '你没有权限管理已保存模块。', array( 'status' => 403 ) );
+		}
+		$post = get_post( $post_id );
+		if ( ! $post || SavedBlocks::POST_TYPE !== $post->post_type ) {
+			return new WP_Error( 'lt_saved_module_not_found', '未找到已保存的模块。', array( 'status' => 404 ) );
+		}
+		$allowed = 'delete' === $action
+			? SavedBlocks::user_can_delete( $post )
+			: SavedBlocks::user_can_edit( $post );
+		if ( ! $allowed ) {
+			return new WP_Error(
+				'lt_forbidden',
+				'delete' === $action ? '你没有权限删除他人的已保存模块。' : '你没有权限修改他人的已保存模块。',
+				array( 'status' => 403 )
+			);
+		}
+		return true;
 	}
 
 	/**

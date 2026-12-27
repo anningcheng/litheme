@@ -1,0 +1,89 @@
+{
+  "_account-Cnrc9EDA.js": {
+    "file": "js/chunks/account-Cnrc9EDA.js",
+    "name": "account",
+    "imports": [
+      "_vue-mPNGoPrQ.js",
+      "_naive-BW-fpGD8.js"
+    ]
+  },
+  "_naive-BW-fpGD8.js": {
+    "file": "js/chunks/naive-BW-fpGD8.js",
+    "name": "naive",
+    "imports": [
+      "_vue-mPNGoPrQ.js"
+    ]
+  },
+  "_vue-mPNGoPrQ.js": {
+    "file": "js/chunks/vue-mPNGoPrQ.js",
+    "name": "vue"
+  },
+  "main.ts": {
+    "file": "js/main.js",
+    "name": "main",
+    "src": "main.ts",
+    "isEntry": true,
+    "dynamicImports": [
+      "ts/qrcode.ts",
+      "ts/slider.ts",
+      "vue/AvatarCropper.vue",
+      "_account-Cnrc9EDA.js"
+    ],
+    "css": [
+      "css/main.css"
+    ]
+  },
+  "scss/account.scss": {
+    "file": "css/account.css",
+    "name": "account",
+    "names": [
+      "account.css"
+    ],
+    "src": "scss/account.scss",
+    "isEntry": true
+  },
+  "ts/menu-meta.ts": {
+    "file": "js/menu-meta.js",
+    "name": "menu-meta",
+    "src": "ts/menu-meta.ts",
+    "isEntry": true,
+    "css": [
+      "css/menu-meta.css"
+    ]
+  },
+  "ts/preview.ts": {
+    "file": "js/preview.js",
+    "name": "preview",
+    "src": "ts/preview.ts",
+    "isEntry": true,
+    "css": [
+      "css/preview.css"
+    ]
+  },
+  "ts/qrcode.ts": {
+    "file": "js/chunks/qrcode-DXH5yeev.js",
+    "name": "qrcode",
+    "src": "ts/qrcode.ts",
+    "isDynamicEntry": true
+  },
+  "ts/slider.ts": {
+    "file": "js/chunks/slider-DEhuawGM.js",
+    "name": "slider",
+    "src": "ts/slider.ts",
+    "isDynamicEntry": true
+  },
+  "vue/AvatarCropper.vue": {
+    "file": "js/chunks/AvatarCropper-BOUNuJ7m.js",
+    "name": "AvatarCropper",
+    "src": "vue/AvatarCropper.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_vue-mPNGoPrQ.js",
+      "_naive-BW-fpGD8.js",
+      "_account-Cnrc9EDA.js"
+    ],
+    "css": [
+      "css/chunks/AvatarCropper-Br0X4L8g.css"
+    ]
+  }
+}

@@ -1,1 +1,0 @@
-.lt-node--container{isolation:isolate}.lt-container{display:flex;flex-direction:column;min-height:var(--lt-minHeight);border-radius:inherit}.lt-container>.lt-bg-img,.lt-container:before{position:absolute;inset:0;border-radius:inherit;object-fit:var(--lt-fit);z-index:-2}.lt-container:before{content:"";background:#000;opacity:var(--lt-overlay);z-index:-1}

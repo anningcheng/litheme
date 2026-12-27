@@ -10,7 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-use Litheme\Core\{NavWalker,Settings,Theme};
+use Litheme\Core\{Account,NavWalker,Settings,Theme};
 use Litheme\Support\{Color,Html,Icons};
 
 $lt_wide  = Settings::get( 'header_fluid' ) === '1' ? 'container-fluid' : 'container';
@@ -66,7 +66,7 @@ if ( $lt_news !== '' ) :
 					);
 				} else {
 					echo '<ul class="' . esc_attr( NavWalker::primary_ul_classes() ) . '">';
-					echo '<li class="menu-item menu-item-style-0' . ( is_front_page() ? ' active' : '' ) . '"><a href="' . esc_url( home_url( '/' ) ) . '">首页</a></li>';
+					echo '<li class="menu-item menu-item-style-0' . ( is_front_page() && ! Account::active() ? ' active' : '' ) . '"><a href="' . esc_url( home_url( '/' ) ) . '">首页</a></li>';
 					$lt_about = get_page_by_path( 'about-litheme' );
 					if ( $lt_about ) {
 						echo '<li class="menu-item menu-item-style-0' . ( is_page( $lt_about->ID ) ? ' active' : '' ) . '"><a href="' . esc_url( get_permalink( $lt_about ) ) . '">关于</a></li>';
@@ -79,11 +79,21 @@ if ( $lt_news !== '' ) :
 				?>
 			</nav>
 			<div class="navbar-action">
+				<?php if ( Settings::get( 'color_switch' ) === '1' ) : ?>
+					<details class="lt-appearance" hidden>
+						<summary class="header-icon" aria-label="切换显示模式" title="切换显示模式"><?php echo Icons::render( 'sun' ) . Icons::render( 'moon' ); ?></summary>
+						<div role="group" aria-label="显示模式">
+							<?php foreach ( [ 'light' => [ 'sun', '浅色' ], 'dark' => [ 'moon', '深色' ], 'auto' => [ 'monitor', '跟随系统' ] ] as $lt_mode => [ $lt_icon, $lt_label ] ) : ?>
+								<button type="button" data-lt-mode="<?php echo esc_attr( $lt_mode ); ?>"><?php echo Icons::render( $lt_icon ) . esc_html( $lt_label ) . Icons::render( 'check' ); ?></button>
+							<?php endforeach; ?>
+						</div>
+					</details>
+				<?php endif; ?>
 				<?php if ( Settings::get( 'header_search' ) === '1' ) : ?>
 					<button type="button" class="header-icon search-icon" aria-label="搜索" aria-haspopup="dialog"><?php echo Icons::render( 'search' ); ?></button>
 				<?php endif; ?>
 				<?php if ( Settings::get( 'header_login' ) === '1' ) : ?>
-					<a class="header-icon header-login" href="<?php echo esc_url( is_user_logged_in() ? admin_url( 'profile.php' ) : wp_login_url( home_url( '/' ) ) ); ?>"><?php echo Icons::render( 'user' ); ?><span><?php echo is_user_logged_in() ? '我的' : '登录'; ?></span></a>
+					<a class="header-icon header-login" href="<?php echo esc_url( Account::entry_url() ); ?>" aria-label="<?php echo is_user_logged_in() ? '用户中心' : '登录'; ?>"><?php echo Icons::render( 'user' ); ?><span><?php echo is_user_logged_in() ? '我的' : '登录'; ?></span></a>
 				<?php endif; ?>
 				<?php echo $lt_cta; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>
 				<?php echo Theme::mobile_menu_toggle( 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG button. ?>
@@ -95,13 +105,6 @@ if ( $lt_news !== '' ) :
 	<dialog class="lt-search" aria-label="站内搜索">
 		<div class="lt-search__head"><strong>站内搜索</strong><button type="button" class="lt-search__close" aria-label="关闭搜索"><?php echo Icons::render( 'x' ); ?></button></div>
 		<?php get_search_form(); ?>
-		<?php $lt_hot = array_slice( array_filter( array_map( 'trim', preg_split( '/[,，\n]+/u', Settings::get( 'search_hot' ) ) ), 'strlen' ), 0, 12 ); ?>
-		<?php if ( $lt_hot ) : ?>
-			<p class="lt-search__hot">热门搜索
-				<?php foreach ( $lt_hot as $lt_word ) : ?>
-					<a href="<?php echo esc_url( get_search_link( $lt_word ) ); ?>"><?php echo esc_html( $lt_word ); ?></a>
-				<?php endforeach; ?>
-			</p>
-		<?php endif; ?>
+		<?php get_template_part( 'templates/search-hot' ); ?>
 	</dialog>
 <?php endif; ?>

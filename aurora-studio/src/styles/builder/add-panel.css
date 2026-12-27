@@ -129,6 +129,28 @@
 	background: #ffffff;
 }
 
+.lt-pt-filters {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 5px;
+}
+.lt-pt-filters b { width: 24%; height: 7px; background: #334155; border-radius: 3px; }
+.lt-pt-filters i { width: 12%; height: 4px; background: #cbd5e1; border-radius: 2px; }
+.lt-pt-filters i:first-of-type { background: #2563eb; }
+.lt-preset-thumb--articles .lt-pt-cols4 { grid-template-columns: repeat(3, 1fr); }
+.lt-pt-filters + .lt-pt-cols4 i {
+	background: linear-gradient(#bfdbfe 56%, white 56%);
+	position: relative;
+}
+.lt-pt-filters + .lt-pt-cols4 i::after {
+	content: '';
+	position: absolute;
+	inset: auto 25% 6px 5px;
+	height: 3px;
+	background: #94a3b8;
+}
+
 .lt-pt-steps {
 	position: relative;
 	display: grid;

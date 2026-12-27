@@ -41,6 +41,7 @@ export interface ModuleDefinition {
   /** Optional tab groups used by ported Module definitions. */
   tabs?: Array<{ name: string; fields: Record<string, FieldSchema> }>
   source?: string
+  canDelete?: boolean
 }
 
 export interface ModuleNode {
@@ -58,6 +59,9 @@ export interface SavedModule {
   settings: Record<string, any>
   hash?: string
   updatedAt?: string
+  authorId?: number
+  canEdit?: boolean
+  canDelete?: boolean
 }
 
 export interface SaveModuleResult {
@@ -89,16 +93,10 @@ export interface BuilderPayload {
   savedModules?: SavedModule[]
 }
 
-export interface ScriptDescriptor {
-  handle: string
-  src: string
-}
-
 export interface PreviewResult {
   modules?: ModuleNode[]
   html: string
   css: string
-  scripts: ScriptDescriptor[]
   targetId: string | null
   bodyClasses?: string[]
 }

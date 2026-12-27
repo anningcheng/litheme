@@ -1,0 +1,435 @@
+@use 'account-commerce';
+
+$line: var(--account-line, #e2e8f1);
+$muted: var(--account-muted, #586b82);
+$ink: var(--account-ink, #172c45);
+
+html[data-lt-theme='dark'] .lt-account-page {
+  --account-ink: var(--lt-ink);
+  --account-muted: var(--lt-muted);
+  --account-line: var(--lt-line);
+  --account-link: var(--lt-primary);
+  .lt-member-side {
+    background: var(--lt-canvas);
+    a:hover, [aria-current] { background: var(--lt-tint); }
+    b { color: var(--lt-canvas); }
+  }
+  .lt-account-feedback { background: #153c35; color: #96eed3; }
+  .lt-account-feedback[role='alert'] { background: #47252e; }
+  [role='alert'] { color: var(--lt-error); }
+}
+
+.lt-account-active {
+  background: #f4f7fb;
+}
+.lt-account-page {
+  --account-link: color-mix(in srgb, var(--lt-primary) 74%, #0e2944);
+  color: $ink;
+  font: 15px/1.65 var(--lt-font-family);
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .lt-btn {
+    min-height: 44px;
+    padding-inline: 25px;
+    font-weight: 550;
+  }
+  [role='alert'] {
+    color: #ad2d25;
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline-offset: 3px;
+  }
+}
+.lt-account-page {
+  min-height: 68vh;
+  padding: clamp(28px, 5vw, 72px) 0 88px;
+  h1 {
+    margin: 0 0 28px;
+    font-size: 26px;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+  }
+  small {
+    display: block;
+    color: $muted;
+    font-size: 13px;
+  }
+}
+.lt-member,
+.lt-account-auth {
+  background: var(--lt-surface, #fff);
+  border: 1px solid $line;
+  border-radius: var(--lt-border-radius-xl);
+  box-shadow: 0 12px 36px #102e5808;
+  overflow: hidden;
+}
+.lt-member {
+  max-width: 1000px;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  min-height: 580px;
+}
+.lt-member-side {
+  padding: 32px 18px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid $line;
+  background: #fbfcff;
+  nav {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    border-radius: var(--lt-radius);
+  }
+  a:hover {
+    background: #edf2f9;
+  }
+  [aria-current] {
+    background: color-mix(in srgb, var(--lt-primary) 9%, white);
+    color: var(--account-link);
+    font-weight: 600;
+  }
+  b {
+    margin-left: auto;
+    padding: 0 7px;
+    font: 600 12px/20px var(--lt-font-family);
+    background: var(--account-link);
+    border-radius: 20px;
+    color: white;
+  }
+}
+.lt-member-id {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 10px 24px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid $line;
+  strong {
+    display: block;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+}
+.lt-member-logout {
+  color: $muted;
+  margin-top: auto;
+  font-size: 14px;
+}
+.lt-member-main {
+  min-width: 0;
+  padding: clamp(24px, 4vw, 52px);
+}
+.lt-member-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+  h1 {
+    margin: 0;
+    outline: none;
+    scroll-margin-top: calc(var(--lt-header-total) + 52px);
+  }
+}
+.lt-field {
+  min-width: 0;
+  > label {
+    margin-bottom: 8px;
+  }
+  > small {
+    margin-top: 7px;
+  }
+}
+.lt-profile-photo,
+.lt-account-actions,
+.lt-inbox-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.lt-profile-photo {
+  margin-bottom: 28px;
+  gap: 20px;
+  small,
+  p {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  [role='status']:empty {
+    display: none;
+  }
+}
+.lt-member-id img,
+.lt-profile-photo > img {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--lt-tint);
+}
+.lt-account-form {
+  display: grid;
+  gap: 21px;
+  max-width: 540px;
+  > label,
+  .lt-field > label {
+    display: block;
+    font-size: 14px;
+    font-weight: 550;
+  }
+  > label input:not([type='checkbox']),
+  > label textarea {
+    display: block;
+    width: 100%;
+    margin-top: 7px;
+    padding: 10px 13px;
+    border: 1px solid var(--account-line, #cbd7e6);
+    border-radius: var(--lt-btn-radius);
+    color: $ink;
+    background: var(--lt-surface, #fff);
+    font: 400 15px/1.55 var(--lt-font-family);
+    &:focus {
+      border-color: var(--lt-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--lt-primary) 12%, transparent);
+      outline: none;
+    }
+  }
+  > label textarea {
+    resize: vertical;
+    min-height: 105px;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--lt-primary);
+    vertical-align: middle;
+    margin: 0 5px 0 0;
+  }
+  > .lt-btn {
+    justify-self: start;
+  }
+  .lt-account-help {
+    margin-top: -14px;
+  }
+}
+.lt-account-feedback {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  background: #edf8f4;
+  color: #10644b;
+  border-radius: var(--lt-radius);
+}
+.lt-account-feedback[role='alert'] {
+  background: #fff2ef;
+}
+.lt-account-help,
+.lt-account-empty {
+  color: $muted;
+  font-size: 14px;
+}
+.lt-account-actions a,
+.lt-account-auth a,
+.lt-inbox-head button,
+.lt-inbox-item button {
+  color: var(--account-link);
+  font-size: 14px;
+}
+.lt-account-actions a:hover,
+.lt-account-auth a:hover,
+.lt-inbox-head button:hover,
+.lt-inbox-item button:hover {
+  text-decoration: underline;
+}
+.lt-account-auth {
+  width: min(440px, 100% - 32px);
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 42px);
+  h1 + .lt-account-help {
+    margin: -17px 0 24px;
+  }
+  .lt-account-actions {
+    justify-content: space-between;
+  }
+  .lt-btn {
+    width: 100%;
+  }
+  .lt-auth-more {
+    display: block;
+    margin-top: 24px;
+    text-align: center;
+    color: $muted;
+    font-size: 14px;
+  }
+}
+.lt-inbox-head {
+  justify-content: space-between;
+  color: $muted;
+  font-size: 14px;
+}
+.lt-inbox-item {
+  display: block;
+  margin-top: 18px;
+  border-top: 1px solid $line;
+  padding-top: 18px;
+  overflow-wrap: anywhere;
+  small {
+    float: right;
+    margin: 2px 0 5px 10px;
+  }
+  strong {
+    font-size: 16px;
+  }
+  p {
+    color: $muted;
+    margin-top: 5px;
+    white-space: pre-line;
+  }
+  button {
+    margin-top: 8px;
+  }
+  &.is-unread strong::before {
+    display: inline-block;
+    vertical-align: middle;
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--lt-primary);
+    border-radius: 50%;
+    margin-right: 9px;
+  }
+}
+.lt-inbox-item.lt-favorite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  small {
+    float: none;
+    margin: 4px 0 0;
+  }
+  button {
+    margin: 0;
+    min-height: 40px;
+  }
+}
+.lt-member-main nav,
+.lt-account-empty {
+  margin-top: 24px;
+}
+.lt-account-empty {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 58px 12px;
+  .lt-icon {
+    width: 38px;
+    height: 38px;
+    color: #8095ac;
+  }
+}
+// Keep the action bar clear of form controls when the account page fills the viewport.
+@media (max-width: 1120px) {
+  .lt-account-active > .action {
+    position: static;
+    width: fit-content;
+    margin: 16px 16px 16px auto;
+    &.action-pos-1 {
+      margin-inline: 16px auto;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .lt-account-page {
+    padding: 18px 0 52px;
+  }
+  .lt-member {
+    display: block;
+    min-height: 0;
+  }
+  .lt-member-side {
+    position: relative;
+    border: 0;
+    padding: 20px 13px 12px;
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin: 0;
+    }
+    nav a {
+      flex: 1 0 auto;
+      white-space: nowrap;
+      justify-content: center;
+      padding: 9px 5px;
+      gap: 3px;
+      font-size: 13px;
+    }
+    nav .lt-icon {
+      display: none;
+    }
+    b {
+      margin-left: 0;
+      padding-inline: 5px;
+    }
+  }
+  .lt-member-id {
+    margin: 0 0 12px;
+    padding: 0 90px 15px 5px;
+  }
+  .lt-member-logout {
+    position: absolute;
+    top: 24px;
+    right: 5px;
+  }
+  .lt-member-main {
+    padding: 22px 18px 32px;
+  }
+  .lt-account-page h1 {
+    font-size: 21px;
+  }
+  .lt-account-auth h1,
+  .lt-member-heading {
+    margin-bottom: 20px;
+  }
+  .lt-profile-photo {
+    gap: 13px;
+    flex-wrap: nowrap;
+  }
+  .lt-profile-photo > img {
+    width: 68px;
+    height: 68px;
+  }
+  .lt-account-form :is(input:not([type='checkbox']), textarea) {
+    font-size: 16px;
+  }
+  .lt-inbox-item small {
+    float: none;
+    margin: 0 0 5px;
+  }
+}
+@media (max-width: 365px) {
+  .lt-member-side nav a {
+    flex-basis: 45%;
+  }
+  .lt-member-id img {
+    width: 42px;
+    height: 42px;
+  }
+  .lt-member-logout {
+    top: 20px;
+    gap: 5px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 430px) {
+  .lt-member-side nav:has(> a:nth-child(5)) a {
+    flex-basis: 30%;
+  }
+}

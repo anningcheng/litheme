@@ -1,0 +1,161 @@
+:root {
+  --lt-surface: #fff;
+}
+body.lt-showcase {
+  --lt-page-bg: color-mix(in srgb, var(--lt-canvas) 65%, var(--lt-tint));
+  --lt-panel-border: 1px solid var(--lt-line);
+  --lt-panel-radius: var(--lt-radius);
+  --lt-panel-shadow: 0 5px 18px #102e5809;
+
+  &:has(.lt-catalog, .lt-layout, .lt-docs, .lt-product-overview):not(:has(.lt-page)) {
+    background-color: var(--lt-page-bg);
+  }
+  .banner {
+    min-height: clamp(240px, 21vw, 380px);
+    isolation: isolate;
+    background: #0c2544;
+    .banner-img {
+      opacity: 0.58;
+      z-index: -2;
+    }
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(#061b344d, #061b3426 40%, #061b3473);
+    }
+    &.banner-black {
+      background: var(--lt-surface);
+      .banner-img { opacity: 0.13; }
+      &::before { display: none; }
+    }
+    .banner-title {
+      font-size: clamp(26px, 2.8vw, 44px);
+      text-wrap: balance;
+    }
+  }
+  .lt-section-header {
+    margin-bottom: clamp(24px, 3.1vw, 46px);
+    h2 { text-wrap: balance; }
+    p { line-height: 1.65; }
+  }
+  .lt-more-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--lt-primary-hover);
+    &:hover { text-decoration: underline; text-underline-offset: 4px; }
+  }
+  .lt-section-header > .lt-more-link { margin-top: 12px; }
+  .lt-title-1 > h2 + p { margin-left: 4px; }
+  .lt-price-cards article {
+    background: var(--lt-surface);
+    border-radius: var(--lt-panel-radius);
+    border-top-color: var(--lt-line);
+    padding-bottom: 32px;
+    &:has(small) {
+      border-color: var(--lt-primary);
+      box-shadow: inset 0 3px var(--lt-primary);
+    }
+    h3 { padding: 26px 16px 0; font-size: 1.35em; }
+    strong { font-size: clamp(30px, 3vw, 44px); font-variant-numeric: tabular-nums; }
+  }
+  .lt-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    &::after { font-size: 1.5em; line-height: 1; font-weight: 400; }
+  }
+  .lt-faq details[open] summary { color: var(--lt-primary-hover); }
+  .lt-faq p { font-size: 1.05em; line-height: 1.9; }
+  .lt-view-switch {
+    display: inline-flex;
+    color: var(--lt-muted);
+    gap: 3px;
+    a {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      font-size: 16px;
+      border-radius: var(--lt-btn-radius);
+      &:hover, &[aria-current] {
+        color: var(--lt-primary-hover);
+        background: var(--lt-tint);
+      }
+    }
+  }
+}
+
+.lt-section-header.lt-title-7 {
+  text-align: center;
+  h2 span { color: var(--lt-primary); }
+}
+.lt-section-header.lt-title-8 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  border-bottom: 1px solid var(--lt-line);
+  padding-bottom: 14px;
+  text-align: left;
+  .lt-more-link { margin-left: auto; }
+}
+
+// The outer node owns the padding. Paint the scene all the way to its edges, below the mask.
+.lt-scene-mountain,
+body.lt-showcase .lt-page > .lt-node--section.lt-pale:first-child > .lt-scene-auto:has(.lt-heading > h1) {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -2;
+    background:
+      linear-gradient(100deg, #041933b5, #071f414d 80%),
+      var(--lt-scene-image) center / cover #0c2544;
+  }
+  .lt-rich, .lt-heading {
+    --lt-heading-on-dark: #fff;
+    color: white;
+    text-shadow: 0 2px 12px #03162b44;
+  }
+  .lt-rich a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .lt-heading {
+    > h1, > div { text-wrap: balance; }
+    > div, > small { color: #e7f2ff; }
+  }
+  .lt-buttons:not(.lt-slide-actions) {
+    .lt-btn-outline, .lt-btn-text { --lt-textColor: #fff; }
+    .lt-btn-outline:hover { --lt-hoverBackground: #fff; --lt-hoverColor: #102d53; }
+    .lt-btn-fill { --lt-background: var(--lt-brand-hover); }
+  }
+}
+.lt-scene-blueprint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -2;
+  background-image: linear-gradient(var(--lt-line) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--lt-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center;
+  mask-image: linear-gradient(90deg, #0008, transparent 50%, #0008);
+}
+.lt-overlay .lt-page > .lt-node--section:first-child > .lt-section {
+  padding-top: var(--lt-header-total);
+}
+// With a full-bleed slider the photograph continues under the transparent header.
+.lt-overlay .lt-page > .lt-node--section:first-child > .lt-section:has(> .lt-slot > .lt-node--slider:only-of-type) {
+  padding-top: 0;
+  > .lt-slot > .lt-node--slider .lt-slider article {
+    padding-top: var(--lt-header-total);
+  }
+}

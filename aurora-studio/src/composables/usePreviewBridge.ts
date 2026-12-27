@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { useMessage } from 'naive-ui'
 import { builderApi } from '@/services/api'
+import { cloneJson } from '@/lib/tree'
 import { useBuilderStore } from '@/stores/builder'
 import type { ActiveSlot, ChromeArea, ModuleNode, PreviewResult } from '@/types'
 
@@ -154,7 +155,6 @@ export function usePreviewBridge(
         selectedId: store.selectedId,
         html: result.html,
         css: result.css,
-        scripts: result.scripts,
         bodyClasses: result.bodyClasses,
       })
     })
@@ -302,15 +302,22 @@ export function usePreviewBridge(
   async function publish(): Promise<boolean> {
     if (publishing.value) return false
     store.finishEdit(true)
+    const publishedModules = cloneJson(store.modules)
+    const publishedPageSettings = cloneJson(store.pageSettings)
+    const baseRevision = store.baseRevision
     publishing.value = true
     try {
       const result = await builderApi.publish(store.pageId, {
-        modules: store.modules,
-        pageSettings: store.pageSettings,
-        baseRevision: store.revision,
+        modules: publishedModules,
+        pageSettings: publishedPageSettings,
+        baseRevision,
       })
-      store.markSaved(result)
-      message.success(`发布成功（v${result.revision}），已自动保存历史快照。`)
+      store.markSaved(result, publishedModules, publishedPageSettings)
+      message.success(
+        store.dirty
+          ? `发布成功（v${result.revision}），发布期间产生的新修改尚未发布。`
+          : `发布成功（v${result.revision}），已自动保存历史快照。`,
+      )
       return true
     } catch (error) {
       message.error((error as Error).message || '发布失败，请重试。')

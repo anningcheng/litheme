@@ -1,0 +1,122 @@
+.lt-search-scope,
+.lt-filters select {
+  min-width: 0;
+  padding: 0 10px;
+  color: var(--lt-ink);
+  background: white;
+  border: 0;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.lt-search-scope,
+.lt-filters-query select {
+  max-width: min(36%, 12em);
+  border-right: 1px solid var(--lt-line);
+  border-radius: 0;
+}
+form.lt-search .lt-search-scope {
+  background: var(--lt-tint);
+}
+.lt-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+}
+.lt-filters-query,
+.lt-filters > select {
+  min-height: 46px;
+  background: white;
+  border: 1px solid var(--lt-line);
+  border-radius: var(--lt-btn-radius);
+}
+.lt-filters > select {
+  padding-inline: 14px;
+}
+.lt-filters-query {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+}
+.lt-filters-query select {
+  height: 30px;
+}
+.lt-filters-query input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 0 14px;
+  align-self: stretch;
+  background: none;
+  font-size: 16px;
+}
+.lt-filters-query:focus-within {
+  border-color: var(--lt-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lt-primary) 12%, transparent);
+}
+.lt-filters-query input:focus {
+  outline: none;
+}
+.lt-results-meta {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  margin: 18px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--lt-line);
+  color: var(--lt-muted);
+}
+.lt-results-meta:empty {
+  display: none;
+}
+.lt-results-meta strong {
+  font-size: 1.15em;
+  color: var(--lt-ink);
+}
+.lt-results-meta a {
+  color: var(--lt-primary-hover);
+}
+.lt-results-meta a:hover {
+  text-decoration: underline;
+}
+.lt-result-type {
+  padding-right: 12px;
+  margin-right: 8px;
+  border-right: 1px solid var(--lt-line);
+}
+.lt-results-meta + .post-loop .post-loop-empty {
+  padding-top: 10px;
+  img {
+    width: min(50%, 200px);
+    margin-bottom: 14px;
+  }
+}
+.post-loop-empty .lt-search__hot {
+  justify-content: center;
+}
+@media (max-width: 700px) {
+  dialog.lt-search {
+    padding-inline: 16px;
+  }
+  dialog.lt-search .search-form input {
+    padding-inline: 8px;
+  }
+  .lt-results-meta + .post-loop .post-loop-empty p {
+    margin-inline: auto;
+    max-width: calc(100% - 88px);
+  }
+  .lt-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lt-filters-query {
+    grid-column: 1 / -1;
+  }
+  .lt-filters .lt-btn,
+  form.lt-search .lt-btn {
+    padding-inline: 12px;
+  }
+  .lt-search-scope,
+  .lt-filters-query select {
+    padding-inline: 4px;
+    max-width: 38%;
+  }
+}

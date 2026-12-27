@@ -47,11 +47,28 @@ final class Tree {
 			return array();
 		}
 
-		$assets = get_post_meta($post_id,'_lt_used_assets',true);
-		if (($assets['version'] ?? '') !== LITHEME_CACHE_VERSION) {
-			$raw = self::validate($raw);
+		$assets        = get_post_meta( $post_id, '_lt_used_assets', true );
+		$version_match = is_array( $assets ) && ( $assets['version'] ?? '' ) === LITHEME_CACHE_VERSION;
+		if ( ! $version_match ) {
+			$had_errors = false;
+			$normalized = self::normalize_for_read( $raw, $had_errors, true );
+			if ( ! $had_errors ) {
+				self::save( $post_id, $normalized );
+			} else {
+				$page                              = Renderer::compile( $normalized );
+				$page['assets']['needs_normalize'] = true;
+				update_post_meta( $post_id, '_lt_compiled_css', wp_slash( $page['css'] ) );
+				update_post_meta( $post_id, '_lt_used_assets', $page['assets'] );
+			}
+			return self::$cache[ $post_id ] = $normalized;
 		}
-		return self::$cache[$post_id] = $raw;
+
+		if ( ! empty( $assets['needs_normalize'] ) ) {
+			$had_errors = false;
+			return self::$cache[ $post_id ] = self::normalize_for_read( $raw, $had_errors, true );
+		}
+
+		return self::$cache[ $post_id ] = $raw;
 
 	}
 
@@ -98,7 +115,7 @@ final class Tree {
 	 * @return array
 	 * @throws InvalidArgumentException When the tree is structurally invalid.
 	 */
-	public static function validate( $nodes ): array {
+	public static function validate( $nodes, ?bool $allow_unfiltered = null ): array {
 		if ( ! is_array( $nodes ) ) {
 			throw new InvalidArgumentException( '模块树必须是一个数组。' );
 		}
@@ -112,7 +129,40 @@ final class Tree {
 		$count = 0;
 		$out   = array();
 		foreach ( $nodes as $node ) {
-			$out[] = self::normalize_node( $node, 0, $seen, $count );
+			$out[] = self::normalize_node( $node, 0, $seen, $count, $allow_unfiltered );
+		}
+		return $out;
+	}
+
+	/**
+	 * Resilient read-time normalization for stored trees and saved blocks.
+	 *
+	 * Merges the latest module schema defaults while skipping unknown or
+	 * malformed nodes instead of throwing uncaught exceptions on front-end reads.
+	 *
+	 * @param mixed     $nodes            Raw stored nodes.
+	 * @param bool      $had_errors       Set to true if any node was invalid/skipped.
+	 * @param bool|null $allow_unfiltered Whether to preserve raw code fields (true for trusted DB storage).
+	 * @return array
+	 */
+	public static function normalize_for_read( $nodes, bool &$had_errors = false, ?bool $allow_unfiltered = true ): array {
+		if ( ! is_array( $nodes ) ) {
+			$had_errors = true;
+			return array();
+		}
+
+		if ( isset( $nodes['type'] ) || isset( $nodes['id'] ) ) {
+			$nodes = array( $nodes );
+		}
+
+		$seen  = array();
+		$count = 0;
+		$out   = array();
+		foreach ( $nodes as $node ) {
+			$normalized = self::normalize_node_tolerant( $node, 0, $seen, $count, $had_errors, $allow_unfiltered );
+			if ( null !== $normalized ) {
+				$out[] = $normalized;
+			}
 		}
 		return $out;
 	}
@@ -120,14 +170,15 @@ final class Tree {
 	/**
 	 * Recursively validate one node and its container slots.
 	 *
-	 * @param mixed $node  Raw node.
-	 * @param int   $depth Current depth.
-	 * @param array $seen  Seen IDs (by reference).
-	 * @param int   $count Node count (by reference).
+	 * @param mixed     $node             Raw node.
+	 * @param int       $depth            Current depth.
+	 * @param array     $seen             Seen IDs (by reference).
+	 * @param int       $count            Node count (by reference).
+	 * @param bool|null $allow_unfiltered Optional unfiltered HTML override.
 	 * @return array
 	 * @throws InvalidArgumentException On invalid data.
 	 */
-	private static function normalize_node( $node, int $depth, array &$seen, int &$count ): array {
+	private static function normalize_node( $node, int $depth, array &$seen, int &$count, ?bool $allow_unfiltered = null ): array {
 		if ( ! is_array( $node ) ) {
 			throw new InvalidArgumentException( '模块节点必须是对象。' );
 		}
@@ -155,7 +206,7 @@ final class Tree {
 		}
 
 		$raw_settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
-		$settings     = FieldValidator::normalize( $module->fields(), $raw_settings, $type . '.' . $id );
+		$settings     = FieldValidator::normalize( $module->fields(), $raw_settings, $type . '.' . $id, $allow_unfiltered );
 		$settings     = $module->prepare_container_settings( $settings, $raw_settings );
 		$slots        = $module->container_slots( $settings );
 
@@ -165,7 +216,72 @@ final class Tree {
 				$validated_slots[ $slot_name ] = array();
 				$children = isset( $slot_info['children'] ) && is_array( $slot_info['children'] ) ? $slot_info['children'] : array();
 				foreach ( $children as $child ) {
-					$validated_slots[ $slot_name ][] = self::normalize_node( $child, $depth + 1, $seen, $count );
+					$validated_slots[ $slot_name ][] = self::normalize_node( $child, $depth + 1, $seen, $count, $allow_unfiltered );
+				}
+			}
+			$settings = $module->with_container_slots( $settings, $validated_slots );
+		}
+
+		return array(
+			'id'       => $id,
+			'type'     => $type,
+			'settings' => $settings,
+		);
+	}
+
+	/**
+	 * Tolerant counterpart of normalize_node() used for read-time schema upgrades.
+	 *
+	 * @param mixed     $node             Raw node.
+	 * @param int       $depth            Current depth.
+	 * @param array     $seen             Seen IDs (by reference).
+	 * @param int       $count            Node count (by reference).
+	 * @param bool      $had_errors       Flipped to true if this node or a descendant was skipped.
+	 * @param bool|null $allow_unfiltered Optional unfiltered HTML override.
+	 * @return array|null
+	 */
+	private static function normalize_node_tolerant( $node, int $depth, array &$seen, int &$count, bool &$had_errors, ?bool $allow_unfiltered ): ?array {
+		if ( ! is_array( $node ) || $depth > self::MAX_DEPTH || $count >= self::MAX_NODES ) {
+			$had_errors = true;
+			return null;
+		}
+
+		$id = isset( $node['id'] ) && is_scalar( $node['id'] ) ? (string) $node['id'] : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_\-]{1,80}$/', $id ) || isset( $seen[ $id ] ) ) {
+			$had_errors = true;
+			return null;
+		}
+
+		$type   = isset( $node['type'] ) && is_scalar( $node['type'] ) ? (string) $node['type'] : '';
+		$module = ModuleRegistry::get( $type );
+		if ( ! $module ) {
+			$had_errors = true;
+			return null;
+		}
+
+		$raw_settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
+		try {
+			$settings = FieldValidator::normalize( $module->fields(), $raw_settings, $type . '.' . $id, $allow_unfiltered );
+			$settings = $module->prepare_container_settings( $settings, $raw_settings );
+		} catch ( InvalidArgumentException $e ) {
+			$had_errors = true;
+			return null;
+		}
+
+		$seen[ $id ] = true;
+		$count++;
+
+		$slots = $module->container_slots( $settings );
+		if ( $slots ) {
+			$validated_slots = array();
+			foreach ( $slots as $slot_name => $slot_info ) {
+				$validated_slots[ $slot_name ] = array();
+				$children = isset( $slot_info['children'] ) && is_array( $slot_info['children'] ) ? $slot_info['children'] : array();
+				foreach ( $children as $child ) {
+					$normalized_child = self::normalize_node_tolerant( $child, $depth + 1, $seen, $count, $had_errors, $allow_unfiltered );
+					if ( null !== $normalized_child ) {
+						$validated_slots[ $slot_name ][] = $normalized_child;
+					}
 				}
 			}
 			$settings = $module->with_container_slots( $settings, $validated_slots );
@@ -202,10 +318,10 @@ final class Tree {
 	 * @return array
 	 * @throws InvalidArgumentException On invalid data.
 	 */
-	public static function validate_subtree( $node, int $depth = 0 ): array {
+	public static function validate_subtree( $node, int $depth = 0, ?bool $allow_unfiltered = null ): array {
 		$seen  = array();
 		$count = 0;
-		return self::normalize_node( $node, $depth, $seen, $count );
+		return self::normalize_node( $node, $depth, $seen, $count, $allow_unfiltered );
 	}
 
 	/**
@@ -410,12 +526,9 @@ final class Tree {
 		}
 		foreach ( $list as $item ) {
 			if ( is_array( $item ) && isset( $item['id'] ) && (string) $item['id'] === $snapshot_id ) {
-				$modules = isset( $item['modules'] ) && is_array( $item['modules'] ) ? $item['modules'] : array();
-				try {
-					$item['modules'] = self::validate( $modules );
-				} catch ( InvalidArgumentException $e ) {
-					$item['modules'] = array();
-				}
+				$modules         = isset( $item['modules'] ) && is_array( $item['modules'] ) ? $item['modules'] : array();
+				$had_errors      = false;
+				$item['modules'] = self::normalize_for_read( $modules, $had_errors, true );
 				return $item;
 			}
 		}

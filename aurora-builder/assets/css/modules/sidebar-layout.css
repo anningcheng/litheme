@@ -1,1 +1,0 @@
-.lt-sidebar-layout{display:grid;gap:28px;grid-template-columns:minmax(0,1fr) var(--lt-side);align-items:start}.lt-side-left{grid-template-columns:var(--lt-side) minmax(0,1fr)}.lt-side-left>aside{order:-1}.lt-pinned>aside{position:sticky;top:calc(var(--lt-header-height) + 16px)}@media(max-width:700px){.lt-sidebar-layout{display:block}.lt-sidebar-layout>aside{margin-top:20px}}

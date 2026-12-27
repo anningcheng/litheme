@@ -1,0 +1,26 @@
+.lt-gallery figure {
+  overflow: hidden;
+  border-radius: var(--lt-radius);
+  aspect-ratio: 4/3;
+}
+.lt-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lt-gallery-masonry {
+  display: block;
+  columns: var(--lt-columns);
+}
+.lt-gallery-masonry figure {
+  break-inside: avoid;
+  aspect-ratio: auto;
+  margin-bottom: var(--lt-gap);
+}
+.lt-gallery-mosaic {
+  grid-auto-flow: dense;
+  grid-template-columns: repeat(max(2, var(--lt-columns)), 1fr);
+}
+.lt-gallery-mosaic figure:nth-child(5n + 1) {
+  grid-area: span 2 / span 2;
+}

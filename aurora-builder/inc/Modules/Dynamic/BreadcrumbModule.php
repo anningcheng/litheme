@@ -18,6 +18,7 @@ final class BreadcrumbModule extends AbstractModule {
 	}
 
 	public function render(array $s, array $c, Renderer $r): string {
-		return '<div class="lt-crumb" style="color:'.$s['textColor'].'">'.Html::breadcrumb($s['home']).'</div>';
+		$color = $s['textColor'] === '#52647a' ? 'var(--lt-muted)' : $s['textColor'];
+		return '<div class="lt-crumb" style="color:'.$color.'">'.Html::breadcrumb($s['home']).'</div>';
 	}
 }

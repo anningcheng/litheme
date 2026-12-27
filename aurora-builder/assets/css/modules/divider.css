@@ -1,2 +1,0 @@
-.lt-divider{display:flex;align-items:center;gap:12px;min-height:2px}.lt-divider:before,.lt-divider:after{content:"";flex:1;border-top:1px solid currentColor}.lt-line-dashed:before,.lt-line-dashed:after{border-top-style:dashed}.lt-line-dotted:before,.lt-line-dotted:after{border-top-style:dotted}.lt-line-fade:before,.lt-line-fade:after{height:1px;border:0;background:linear-gradient(90deg,transparent,currentColor,transparent)}
-.lt-divider:empty{gap:0}

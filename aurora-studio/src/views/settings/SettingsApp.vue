@@ -5,7 +5,7 @@
  * Original architectural studio layout:
  *  - Sticky top header with brand emblem, live cross-group search, site preview
  *    and save/reset controls
- *  - Left icon-annotated navigation rail across all 9 configuration groups
+ *  - Left icon-annotated navigation rail across all configuration groups
  *  - Right workspace organizing each group's fields into clean section cards
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -135,7 +135,7 @@ async function save(): Promise<void> {
   if (store.saving || !store.dirty) return
   try {
     await store.save()
-    message.success('主题配置已保存', { duration: 2200 })
+    message.success(store.dirty ? '主题配置已保存，保存期间的新修改尚未保存' : '主题配置已保存', { duration: 2200 })
   } catch (error) {
     console.error('[Litheme] Failed to save theme settings', error)
     message.error('保存失败，请检查权限或网络后重试')
@@ -143,6 +143,7 @@ async function save(): Promise<void> {
 }
 
 async function reset(): Promise<void> {
+  if (store.saving || resetting.value) return
   resetting.value = true
   try {
     await store.reset()
@@ -260,7 +261,7 @@ onBeforeUnmount(() => {
               恢复默认
             </n-button>
           </template>
-          确定将全部 9 个分组恢复为出厂默认配置？
+ 确定将全部设置分组恢复为出厂默认配置？
         </n-popconfirm>
         <n-button
           size="small"

@@ -4,27 +4,18 @@ import { resolve } from 'node:path'
 
 const studioDir = import.meta.dirname
 
-/**
- * Builds the Litheme Studio Vue workbench directly into the clean
- * WordPress theme at ../aurora-builder/assets/build/ with separated js/ and css/.
- */
 export default defineConfig({
   base: './',
   plugins: [vue()],
-  resolve: {
-    alias: {
-      '@': resolve(studioDir, 'src'),
-    },
-  },
+  resolve: { alias: { '@': resolve(studioDir, 'src') } },
   build: {
     outDir: resolve(studioDir, '../aurora-builder/assets/build'),
     emptyOutDir: true,
     manifest: true,
     chunkSizeWarningLimit: 600,
     rolldownOptions: {
-      // The public carousel loader imports attach() by URL outside the Vite graph.
       preserveEntrySignatures: 'strict',
-      input: { main:resolve(studioDir,'src/main.ts'), slider:resolve(studioDir,'src/slider.ts') },
+      input: { main: resolve(studioDir, 'src/main.ts') },
       output: {
         entryFileNames: 'js/[name]-[hash].js',
         chunkFileNames: 'js/[name]-[hash].js',

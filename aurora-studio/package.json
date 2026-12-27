@@ -9,13 +9,12 @@
     "typecheck": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",
     "build:only": "vite build",
-    "pack": "npm run build && node scripts/pack-theme.mjs"
+    "pack": "npm run build && npm --prefix ../aurora-builder/src run build && node scripts/pack-theme.mjs",
+    "verify:pack": "node scripts/verify-pack.mjs"
   },
   "dependencies": {
-    "hls.js": "1.7.5",
     "naive-ui": "^2.45.3",
     "pinia": "^4.1.1",
-    "swiper": "11.2.10",
     "vue": "^3.5.48",
     "vue-draggable-plus": "^0.6.1"
   },
