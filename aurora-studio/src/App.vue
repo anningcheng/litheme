@@ -8,8 +8,14 @@ import { zhCN, dateZhCN, type GlobalThemeOverrides } from 'naive-ui'
 
 const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp.vue'))
 const SettingsApp = defineAsyncComponent(() => import('@/views/settings/SettingsApp.vue'))
+const SaasApp = defineAsyncComponent(() => import('@/views/saas/SaasApp.vue'))
 
-const root = computed(() => (window.LithemeStudio?.screen === 'settings' ? SettingsApp : BuilderApp))
+const root = computed(() => {
+  const screen = window.LithemeStudio?.screen
+  if (screen === 'settings') return SettingsApp
+  if (screen === 'saas') return SaasApp
+  return BuilderApp
+})
 
 const themeOverrides: GlobalThemeOverrides = {
   common: {

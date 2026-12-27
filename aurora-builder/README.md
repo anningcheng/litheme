@@ -177,6 +177,8 @@
 - `src/main.ts` 汇总公共脚本、轻量模块和 `src/scss/main.scss`，生成 `assets/js/main.js` 和 `assets/css/main.css`。轮播、微信二维码和 HLS 播放器在对应功能触发时加载。菜单编辑和构建器预览各用独立入口。
 - `templates/account.php` 输出首屏表单、挂载位置和当前栏目数据。`inc/Core/Assets.php` 仅在账号页额外加载 `account.css`。`main.ts` 检测到挂载位置后动态导入 `src/vue/account.ts`，由 Vue 3 和 Naive UI 接管页面。用户选图后才加载 `AvatarCropper.vue`。未启用 JavaScript 时，登录、资料修改、改密和通知仍可通过表单操作。
 - 新增模块时，在 `inc/Modules` 对应分组实现 `Core/AbstractModule` 并注册到 `Core/ModuleRegistry`。将同名样式写入 `src/scss/modules`，在 `src/scss/main.scss` 中用 `@use` 引入。轻量脚本放在 `src/ts/modules` 并导入 `src/main.ts`。单页功能和较大的依赖用动态 `import()`，需随画布刷新初始化或清理的模块监听 `lt:mount` 和 `lt:unmount`。
+- 商城与社交领域代码位于 `inc/Commerce`（`Orders / Wallet / Shop / Memberships / Points / Referrals / Entitlements`、`Gateways`、`PaymentRouter`、`Storefront`、`Content`、`Admin` 及登录社交服务），由 `inc/bootstrap.php` 自动加载并调用 `boot()`。新业务表在版本变化时自动建表。
+- `src/ts/commerce-public.ts` 与 `src/scss/commerce-public.scss` 已并入公共入口，提供懒加载二维码、支付轮询、复制按钮与数量步进；`templates/qr-login-panel.php`、`author.php` 使用独立的 `assets/js/qr-login.js` 与 `assets/css/qr-login.css`；文章付费区块脚本 `assets/blocks/commerce-blocks.js`、复制保护 `assets/js/content-guard.js`、后台 `assets/{js,css}/admin-commerce.*` 为无需打包的静态资源，已由打包脚本纳入安装包。
 
 ### 工作台与发布
 

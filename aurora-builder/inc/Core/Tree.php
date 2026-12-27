@@ -200,9 +200,13 @@ final class Tree {
 		$seen[ $id ] = true;
 
 		$type = isset( $node['type'] ) && is_scalar( $node['type'] ) ? (string) $node['type'] : '';
+		$scope = ( class_exists( \Litheme\Saas\Context::class ) && \Litheme\Saas\Context::is_landing_mode() ) ? 'landing' : 'site';
 		$module = ModuleRegistry::get( $type );
 		if ( ! $module ) {
 			throw new InvalidArgumentException( '未知模块类型：' . $type );
+		}
+		if ( ! ModuleRegistry::allowed_in_scope( $type, $scope ) ) {
+			throw new InvalidArgumentException( '模块「' . $module->label() . '」仅支持整站模式，不可用于落地页。' );
 		}
 
 		$raw_settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
@@ -253,8 +257,9 @@ final class Tree {
 		}
 
 		$type   = isset( $node['type'] ) && is_scalar( $node['type'] ) ? (string) $node['type'] : '';
+		$scope  = ( class_exists( \Litheme\Saas\Context::class ) && \Litheme\Saas\Context::is_landing_mode() ) ? 'landing' : 'site';
 		$module = ModuleRegistry::get( $type );
-		if ( ! $module ) {
+		if ( ! $module || ! ModuleRegistry::allowed_in_scope( $type, $scope ) ) {
 			$had_errors = true;
 			return null;
 		}

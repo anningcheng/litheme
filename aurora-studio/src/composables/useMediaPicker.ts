@@ -8,16 +8,33 @@ export interface MediaItem {
   sizes?: Record<string, { url?: string }>
 }
 
-/**
- * Open the WordPress media library and resolve selected attachment objects.
- * Works only in wp-admin pages where wp_enqueue_media() ran (builder page).
- */
-export function pickMedia(options: {
+export interface MediaPickOptions {
   title?: string
   buttonText?: string
   type?: string
   multiple?: boolean
-} = {}): Promise<MediaItem[]> {
+}
+
+type MediaPickerHandler = (options: MediaPickOptions) => Promise<MediaItem[]>
+
+let customPickerHandler: MediaPickerHandler | null = null
+
+/**
+ * Register a custom media picker (used by the standalone SaaS Tenant Media Vault
+ * so all schema MediaField/UploadField controls bypass wp.media seamlessly).
+ */
+export function registerMediaPickerHandler(handler: MediaPickerHandler | null): void {
+  customPickerHandler = handler
+}
+
+/**
+ * Open the active media library (SaaS Tenant Media Vault or WordPress media modal)
+ * and resolve selected items.
+ */
+export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> {
+  if (customPickerHandler) {
+    return customPickerHandler(options)
+  }
   return new Promise((resolve) => {
     const wp = window.wp
     if (!wp || !wp.media) {

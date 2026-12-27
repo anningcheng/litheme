@@ -11,7 +11,8 @@ final class SavedBlockModule extends AbstractModule {
 
 	// References are immutable library entries. Scope child IDs to each occurrence.
 	public function resolve(array $s,string $id): ?array {
-		$block = \Litheme\Core\SavedBlocks::get((int)($s['blockId'] ?? 0));
+		$ws_id = class_exists(\Litheme\Saas\Context::class) ? \Litheme\Saas\Context::workspace_id() : 0;
+		$block = \Litheme\Core\SavedBlocks::get((int)($s['blockId'] ?? 0), $ws_id);
 		if (!$block) return null;
 		$index = 0;
 		$scope = static function(array $entry) use (&$scope,&$index,$id): ?array {

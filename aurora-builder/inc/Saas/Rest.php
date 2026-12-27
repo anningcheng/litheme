@@ -1,0 +1,371 @@
+<?php
+/**
+ * REST API endpoints for the SaaS Landing Page Platform.
+ *
+ * Namespace: litheme/v1/saas/*
+ * Every workspace-scoped route enforces Workspaces::can() RBAC before touching data.
+ *
+ * @package Litheme\Saas
+ */
+
+namespace Litheme\Saas;
+
+use Litheme\Core\Rest as CoreRest;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Rest {
+
+	public static function boot(): void {
+		if ( ! Config::enabled() ) {
+			return;
+		}
+		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
+	}
+
+	public static function register_routes(): void {
+		$ns = CoreRest::NS;
+
+		// Workspaces
+		register_rest_route(
+			$ns,
+			'/saas/workspaces',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => array( self::class, 'require_login' ),
+					'callback'            => array( self::class, 'list_workspaces' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => array( self::class, 'require_login' ),
+					'callback'            => array( self::class, 'create_workspace' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'get_workspace' ),
+				),
+				array(
+					'methods'             => 'PATCH',
+					'permission_callback' => self::guard( 'admin' ),
+					'callback'            => array( self::class, 'update_workspace' ),
+				),
+			)
+		);
+
+		// Workspace members
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/members',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_members' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'admin' ),
+					'callback'            => array( self::class, 'add_member' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/members/(?P<mid>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'remove_member' ),
+			)
+		);
+
+		// Landings
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_landings' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'create_landing' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'get_landing' ),
+				),
+				array(
+					'methods'             => 'PATCH',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'update_landing' ),
+				),
+				array(
+					'methods'             => 'DELETE',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'delete_landing' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)/duplicate',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'duplicate_landing' ),
+			)
+		);
+
+		// Tenant-isolated Media Vault
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/media',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_media' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'upload_media' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/media/(?P<mid>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'delete_media' ),
+			)
+		);
+	}
+
+	public static function require_login(): true|WP_Error {
+		if ( ! is_user_logged_in() ) {
+			return new WP_Error( 'lt_unauthorized', '请先登录。', array( 'status' => 401 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Build a workspace RBAC permission callback.
+	 *
+	 * @return callable(WP_REST_Request): (true|WP_Error)
+	 */
+	private static function guard( string $min_role ): callable {
+		return static function ( WP_REST_Request $request ) use ( $min_role ): true|WP_Error {
+			if ( ! is_user_logged_in() ) {
+				return new WP_Error( 'lt_unauthorized', '请先登录。', array( 'status' => 401 ) );
+			}
+			$wid = (int) $request['wid'];
+			if ( $wid <= 0 || ! Workspaces::can( $wid, get_current_user_id(), $min_role ) ) {
+				return new WP_Error( 'lt_workspace_forbidden', '你没有权限访问该工作空间。', array( 'status' => 403 ) );
+			}
+			Context::set_workspace( $wid );
+			Context::set_landing_mode( true );
+			return true;
+		};
+	}
+
+	public static function list_workspaces(): WP_REST_Response {
+		$uid = get_current_user_id();
+		Workspaces::ensure_personal( $uid );
+		return new WP_REST_Response( array( 'items' => Workspaces::for_user( $uid ) ), 200 );
+	}
+
+	public static function create_workspace( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Workspaces::create(
+			get_current_user_id(),
+			(string) ( $params['name'] ?? '' ),
+			(string) ( $params['defaultLocale'] ?? 'zh-CN' ),
+			(string) ( $params['region'] ?? 'global' )
+		);
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function get_workspace( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ws = Workspaces::get( (int) $request['wid'], get_current_user_id() );
+		if ( ! $ws ) {
+			return new WP_Error( 'lt_workspace_not_found', '工作空间不存在。', array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'item' => $ws ), 200 );
+	}
+
+	public static function update_workspace( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Workspaces::update( (int) $request['wid'], $params, get_current_user_id() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 200 );
+	}
+
+	public static function list_members( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( array( 'items' => Workspaces::members( (int) $request['wid'] ) ), 200 );
+	}
+
+	public static function add_member( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Workspaces::add_member(
+			(int) $request['wid'],
+			(string) ( $params['email'] ?? '' ),
+			(string) ( $params['role'] ?? 'editor' )
+		);
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( $res, 201 );
+	}
+
+	public static function remove_member( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = Workspaces::remove_member( (int) $request['wid'], (int) $request['mid'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'deleted' => true ), 200 );
+	}
+
+	public static function list_landings( WP_REST_Request $request ): WP_REST_Response {
+		$wid    = (int) $request['wid'];
+		$search = is_string( $request->get_param( 'search' ) ) ? (string) $request->get_param( 'search' ) : '';
+		$status = is_string( $request->get_param( 'status' ) ) ? (string) $request->get_param( 'status' ) : '';
+		return new WP_REST_Response(
+			array( 'items' => Landings::list_for_workspace( $wid, $search, $status ) ),
+			200
+		);
+	}
+
+	public static function create_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Landings::create( (int) $request['wid'], get_current_user_id(), $params );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function get_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$item = Landings::get( (int) $request['lid'], (int) $request['wid'] );
+		if ( ! $item ) {
+			return new WP_Error( 'lt_landing_not_found', '落地页不存在。', array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'item' => $item ), 200 );
+	}
+
+	public static function update_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Landings::update( (int) $request['wid'], (int) $request['lid'], $params );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 200 );
+	}
+
+	public static function delete_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ok = Landings::delete( (int) $request['wid'], (int) $request['lid'] );
+		if ( ! $ok ) {
+			return new WP_Error( 'lt_landing_not_found', '落地页不存在。', array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'deleted' => true ), 200 );
+	}
+
+	public static function duplicate_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = Landings::duplicate( (int) $request['wid'], (int) $request['lid'], get_current_user_id() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function list_media( WP_REST_Request $request ): WP_REST_Response {
+		$wid    = (int) $request['wid'];
+		$limit  = (int) ( $request->get_param( 'limit' ) ?: 40 );
+		$offset = (int) ( $request->get_param( 'offset' ) ?: 0 );
+		$search = is_string( $request->get_param( 'search' ) ) ? (string) $request->get_param( 'search' ) : '';
+		$res    = MediaVault::list_for_workspace( $wid, $limit, $offset, $search );
+		$ws     = Workspaces::get( $wid );
+		return new WP_REST_Response(
+			array(
+				'items'             => $res['items'],
+				'total'             => $res['total'],
+				'storageUsedBytes'  => $ws ? $ws['storageUsedBytes'] : 0,
+				'storageLimitBytes' => $ws ? $ws['storageLimitBytes'] : Config::default_storage_quota_bytes(),
+			),
+			200
+		);
+	}
+
+	public static function upload_media( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$files = $request->get_file_params();
+		$file  = isset( $files['file'] ) && is_array( $files['file'] ) ? $files['file'] : array();
+		$res   = MediaVault::upload( (int) $request['wid'], get_current_user_id(), $file );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		$ws = Workspaces::get( (int) $request['wid'] );
+		return new WP_REST_Response(
+			array(
+				'item'              => $res,
+				'storageUsedBytes'  => $ws ? $ws['storageUsedBytes'] : 0,
+				'storageLimitBytes' => $ws ? $ws['storageLimitBytes'] : Config::default_storage_quota_bytes(),
+			),
+			201
+		);
+	}
+
+	public static function delete_media( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = MediaVault::delete( (int) $request['wid'], (int) $request['mid'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		$ws = Workspaces::get( (int) $request['wid'] );
+		return new WP_REST_Response(
+			array(
+				'deleted'           => true,
+				'storageUsedBytes'  => $ws ? $ws['storageUsedBytes'] : 0,
+				'storageLimitBytes' => $ws ? $ws['storageLimitBytes'] : Config::default_storage_quota_bytes(),
+			),
+			200
+		);
+	}
+}

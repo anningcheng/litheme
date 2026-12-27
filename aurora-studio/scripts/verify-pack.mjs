@@ -122,7 +122,7 @@ if (!existsSync(frontManifestPath)) {
 const studioFiles = new Set(['.vite/manifest.json'])
 if (existsSync(studioManifestPath)) {
   const studioManifest = JSON.parse(readFileSync(studioManifestPath, 'utf-8'))
-  for (const key of ['src/main.ts', 'src/views/builder/BuilderApp.vue', 'src/views/settings/SettingsApp.vue']) {
+  for (const key of ['src/main.ts', 'src/views/builder/BuilderApp.vue', 'src/views/settings/SettingsApp.vue', 'src/views/saas/SaasApp.vue']) {
     if (!studioManifest[key]?.file) {
       fail(`Missing Studio manifest entry: ${key}`)
     }

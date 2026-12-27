@@ -21,7 +21,8 @@ import InspectorPanel from './InspectorPanel.vue'
 import PageSettingsDrawer from './PageSettingsDrawer.vue'
 import ChromePanel from './ChromePanel.vue'
 import LtIcon from '@/components/LtIcon.vue'
-import {cleanForApi} from '@/lib/tree'
+import { cleanForApi } from '@/lib/tree'
+import { setActiveWorkspaceId } from '@/services/api'
 import { useBuilderStore } from '@/stores/builder'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewBridge } from '@/composables/usePreviewBridge'
@@ -29,10 +30,25 @@ import { useCanvasDrag } from '@/composables/useCanvasDrag'
 import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SectionPreset } from '@/types'
 import '@/styles/builder/index.css'
 
+const props = defineProps<{
+  pageId?: number
+  previewUrl?: string
+  mode?: 'site' | 'landing'
+  workspaceId?: number
+}>()
+const emit = defineEmits<{
+  exit: []
+  published: []
+}>()
+
 const HistoryModal = defineAsyncComponent(() => import('./HistoryModal.vue'))
 const ImportExportModal = defineAsyncComponent(() => import('./ImportExportModal.vue'))
 
 const config = window.LithemeStudio!
+const resolvedPageId = computed(() => props.pageId || config.pageId)
+const resolvedPreviewUrl = computed(() => props.previewUrl || config.previewUrl)
+const editorMode = computed<'site' | 'landing'>(() => props.mode || config.mode || 'site')
+const isLandingMode = computed(() => editorMode.value === 'landing')
 const logoUrl = config.logoUrl || ''
 const brandUrl = config.brandUrl || 'https://litheme.cn'
 
@@ -172,8 +188,11 @@ const canvasDrag = useCanvasDrag({
 async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
+  if (isLandingMode.value && props.workspaceId) {
+    setActiveWorkspaceId(props.workspaceId)
+  }
   try {
-    const payload = await bridge.loadBuilder(config.pageId)
+    const payload = await bridge.loadBuilder(resolvedPageId.value)
     store.hydrate(payload)
     readDraft()
   } catch (error) {
@@ -203,6 +222,10 @@ function closeLeftDock(): void {
 }
 
 function openChrome(area: ChromeArea, scroll = false): void {
+  if (isLandingMode.value) {
+    message.info('落地页采用独立页头页脚模式，可在工作台项目设置中配置。')
+    return
+  }
   if (!config.canEditTheme) {
     message.info('页眉页脚属于全站设置，当前账号没有修改权限。')
     return
@@ -311,7 +334,7 @@ function onPageSettingsSave(next: Partial<PageSettings>): void {
 
 async function onPublish(): Promise<void> {
   // The canvas shows unsaved header/footer edits, so publishing includes them.
-  if (settingsStore.dirty) {
+  if (!isLandingMode.value && settingsStore.dirty) {
     try {
       await settingsStore.save()
     } catch (error) {
@@ -320,6 +343,7 @@ async function onPublish(): Promise<void> {
     }
   }
   if (await bridge.publish()) {
+    emit('published')
     if (store.dirty) saveDraft()
     else discardDraft()
   }
@@ -360,25 +384,25 @@ function commandFromCanvas(event:MessageEvent){
   if(event.source===iframe.value?.contentWindow && event.origin===location.origin && event.data?.type==='lt:commands')openCommands()
 }
 
-const draftKey='litheme:draft:'+config.userId+':'+config.pageId
+const draftKey = computed(() => 'litheme:draft:' + config.userId + ':' + resolvedPageId.value)
 const draft=ref<{modules:ModuleNode[];pageSettings:PageSettings;revision:number}|null>(null)
 let timer:number
 let storageFailed=false
 function readDraft(){
   try {
-    const data=JSON.parse(sessionStorage.getItem(draftKey)||'null')
+    const data=JSON.parse(sessionStorage.getItem(draftKey.value)||'null')
     if(data && Array.isArray(data.modules) && data.pageSettings)draft.value=data
   } catch {message.warning('此浏览器无法读取暂存草稿')}
 }
 function discardDraft(){
   draft.value=null
-  try {sessionStorage.removeItem(draftKey)} catch {storageFailed=true}
+  try {sessionStorage.removeItem(draftKey.value)} catch {storageFailed=true}
 }
 function saveDraft(){
   if(!store.hydrated || storageFailed || draft.value)return
   if(!store.dirty){discardDraft();return}
   try {
-    sessionStorage.setItem(draftKey,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.baseRevision})))
+    sessionStorage.setItem(draftKey.value,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.baseRevision})))
   } catch {
     storageFailed=true
     message.warning('浏览器暂存空间不足，请导出页面备份。')
@@ -512,10 +536,11 @@ onBeforeUnmount(() => {
     </div>
     <header class="lt-ve__header">
       <div class="lt-ve__left">
-        <a v-if="logoUrl" :href="brandUrl" class="lt-ve__logo-link" target="_blank" rel="noopener noreferrer">
+        <a v-if="logoUrl && !isLandingMode" :href="brandUrl" class="lt-ve__logo-link" target="_blank" rel="noopener noreferrer">
           <img :src="logoUrl" alt="Litheme" class="lt-ve__logo">
         </a>
-        <ToolButton icon="arrow-left" label="退出到页面列表" tag="a" :href="config.pagesUrl"/>
+        <ToolButton v-if="isLandingMode" icon="arrow-left" label="返回落地页工作台" @click="emit('exit')"/>
+        <ToolButton v-else icon="arrow-left" label="退出到页面列表" tag="a" :href="config.pagesUrl"/>
         <n-divider vertical/>
         <n-button type="primary" class="lt-ve__add-btn" aria-label="添加模块" :aria-expanded="leftDock==='add'" @click="toggleLeftDock('add')">
           <template #icon><LtIcon name="plus" :size="16"/></template><span class="lt-wide-label">添加模块</span>
@@ -585,7 +610,7 @@ onBeforeUnmount(() => {
           v-else
           ref="iframe"
           class="lt-ve__iframe"
-          :src="config.previewUrl"
+          :src="resolvedPreviewUrl"
           title="页面可视化预览"
         ></iframe>
         <CanvasToolbarTooltip v-if="iframe && ready && !cleanPreview" :iframe="iframe" />
@@ -632,7 +657,7 @@ onBeforeUnmount(() => {
         @preview-full="(id) => bridge.runPreview(null, id)"
       />
 
-      <ChromePanel v-model:area="chromeArea" @preview="bridge.previewChrome"/>
+      <ChromePanel v-if="!isLandingMode" v-model:area="chromeArea" @preview="bridge.previewChrome"/>
 
       <PageSettingsDrawer
         v-model:show="showPageSettings"
@@ -640,6 +665,7 @@ onBeforeUnmount(() => {
         :page-id="store.pageId"
         :revision="store.revision"
         :node-count="store.totalNodeCount"
+        :mode="editorMode"
         @save="onPageSettingsSave"
         @open-history="showHistory = true"
         @open-io="showImportExport = true"

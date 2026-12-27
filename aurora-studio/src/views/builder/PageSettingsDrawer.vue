@@ -6,7 +6,7 @@ import StudioDrawer from './StudioDrawer.vue'
 import type { PageSettings } from '@/types'
 
 const show = defineModel<boolean>('show',{required:true})
-const props = defineProps<{ settings:PageSettings; pageId:number; revision:number; nodeCount:number }>()
+const props = defineProps<{ settings:PageSettings; pageId:number; revision:number; nodeCount:number; mode?:'site'|'landing' }>()
 const emit = defineEmits<{
   save: [value: Partial<PageSettings>]
   'open-history': []
@@ -21,7 +21,7 @@ watch(show, open=>{
 },{immediate:true})
 function submit(){
   const title = form.title.trim()
-  if (title) emit('save',{title,setAsFront:form.setAsFront})
+  if (title) emit('save', props.mode === 'landing' ? { title } : { title, setAsFront: form.setAsFront })
 }
 </script>
 
@@ -33,11 +33,17 @@ function submit(){
           :feedback="form.title.trim()?'':'请填写页面标题'">
           <n-input v-model:value="form.title" placeholder="输入页面标题" :maxlength="80" show-count />
         </n-form-item>
-        <div class="lt-panel-row"><span>设为站点首页</span><n-switch v-model:value="form.setAsFront" aria-label="设为站点首页"/></div>
-        <p class="lt-panel-note">点击应用后，页面设置会随下一次发布生效。</p>
-        <n-alert v-if="form.setAsFront!==settings.setAsFront" type="warning">
-          {{form.setAsFront?'发布时会切换站点首页。':'发布时首页将改为最新文章。'}}
-        </n-alert>
+        <template v-if="mode !== 'landing'">
+          <div class="lt-panel-row"><span>设为站点首页</span><n-switch v-model:value="form.setAsFront" aria-label="设为站点首页"/></div>
+          <p class="lt-panel-note">点击应用后，页面设置会随下一次发布生效。</p>
+          <n-alert v-if="form.setAsFront!==settings.setAsFront" type="warning">
+            {{form.setAsFront?'发布时会切换站点首页。':'发布时首页将改为最新文章。'}}
+          </n-alert>
+        </template>
+        <template v-else>
+          <div v-if="settings.slug" class="lt-panel-row">访问标识<span>/p/{{settings.slug}}</span></div>
+          <p class="lt-panel-note">点击应用后，标题修改将随下一次发布生效。更多 SEO 与访问路径可在工作台项目设置中调整。</p>
+        </template>
       </n-form>
       <n-divider/>
       <div class="lt-panel-row">页面编号<span>#{{pageId}}</span></div>

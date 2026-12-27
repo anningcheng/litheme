@@ -7,12 +7,26 @@ import type {
   PageSettings,
   PreviewResult,
   PublishResult,
+  SaasLanding,
+  SaasMediaItem,
+  SaasWorkspace,
+  SaasWorkspaceMember,
   SavedModule,
   SaveModuleResult,
   SettingsPayload,
   SettingsSaveResult,
 } from '@/types'
 import { cleanForApi } from '@/lib/tree'
+
+let activeWorkspaceId = 0
+
+export function setActiveWorkspaceId(id: number): void {
+  activeWorkspaceId = Math.max(0, Number(id) || 0)
+}
+
+export function getActiveWorkspaceId(): number {
+  return activeWorkspaceId
+}
 
 export class ApiError extends Error {
   status: number
@@ -34,6 +48,7 @@ function config() {
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const cfg = config()
   const base = cfg.restUrl.replace(/\/+$/, '')
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
   let response: Response
   try {
     response = await fetch(base + path, {
@@ -41,7 +56,8 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers: {
         Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+        ...(activeWorkspaceId > 0 ? { 'X-LT-Workspace': String(activeWorkspaceId) } : {}),
         'X-WP-Nonce': cfg.nonce,
         ...(init.headers || {}),
       },
@@ -150,6 +166,101 @@ export const settingsApi = {
     return api<SettingsSaveResult>('/settings/reset', {
       method: 'POST',
       body: JSON.stringify({}),
+    })
+  },
+}
+
+export const saasApi = {
+  listWorkspaces(): Promise<{ items: SaasWorkspace[] }> {
+    return api<{ items: SaasWorkspace[] }>('/saas/workspaces')
+  },
+
+  createWorkspace(payload: { name: string; defaultLocale?: string; region?: 'global' | 'cn' }): Promise<{ item: SaasWorkspace }> {
+    return api<{ item: SaasWorkspace }>('/saas/workspaces', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateWorkspace(wid: number, payload: { name?: string; defaultLocale?: string; region?: 'global' | 'cn' }): Promise<{ item: SaasWorkspace }> {
+    return api<{ item: SaasWorkspace }>(`/saas/workspaces/${wid}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  listMembers(wid: number): Promise<{ items: SaasWorkspaceMember[] }> {
+    return api<{ items: SaasWorkspaceMember[] }>(`/saas/workspaces/${wid}/members`)
+  },
+
+  addMember(wid: number, payload: { email: string; role: 'admin' | 'editor' | 'viewer' }): Promise<{ memberId: number; status: string; items: SaasWorkspaceMember[] }> {
+    return api<{ memberId: number; status: string; items: SaasWorkspaceMember[] }>(`/saas/workspaces/${wid}/members`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  removeMember(wid: number, mid: number): Promise<{ deleted: boolean }> {
+    return api<{ deleted: boolean }>(`/saas/workspaces/${wid}/members/${mid}`, {
+      method: 'DELETE',
+    })
+  },
+
+  listLandings(wid: number, query: { search?: string; status?: string } = {}): Promise<{ items: SaasLanding[] }> {
+    const params = new URLSearchParams()
+    if (query.search) params.set('search', query.search)
+    if (query.status) params.set('status', query.status)
+    const qs = params.toString()
+    return api<{ items: SaasLanding[] }>(`/saas/workspaces/${wid}/landings${qs ? `?${qs}` : ''}`)
+  },
+
+  createLanding(wid: number, payload: { name: string; slug?: string; preset?: string; locale?: string }): Promise<{ item: SaasLanding }> {
+    return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateLanding(wid: number, lid: number, payload: Record<string, unknown>): Promise<{ item: SaasLanding }> {
+    return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings/${lid}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  duplicateLanding(wid: number, lid: number): Promise<{ item: SaasLanding }> {
+    return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings/${lid}/duplicate`, {
+      method: 'POST',
+    })
+  },
+
+  deleteLanding(wid: number, lid: number): Promise<{ deleted: boolean }> {
+    return api<{ deleted: boolean }>(`/saas/workspaces/${wid}/landings/${lid}`, {
+      method: 'DELETE',
+    })
+  },
+
+  listMedia(wid: number, query: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }> {
+    const params = new URLSearchParams()
+    if (query.search) params.set('search', query.search)
+    if (query.limit) params.set('limit', String(query.limit))
+    if (query.offset) params.set('offset', String(query.offset))
+    const qs = params.toString()
+    return api<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }>(`/saas/workspaces/${wid}/media${qs ? `?${qs}` : ''}`)
+  },
+
+  uploadMedia(wid: number, file: File): Promise<{ item: SaasMediaItem; storageUsedBytes: number; storageLimitBytes: number }> {
+    const form = new FormData()
+    form.append('file', file)
+    return api<{ item: SaasMediaItem; storageUsedBytes: number; storageLimitBytes: number }>(`/saas/workspaces/${wid}/media`, {
+      method: 'POST',
+      body: form,
+    })
+  },
+
+  deleteMedia(wid: number, mid: number): Promise<{ deleted: boolean; storageUsedBytes: number; storageLimitBytes: number }> {
+    return api<{ deleted: boolean; storageUsedBytes: number; storageLimitBytes: number }>(`/saas/workspaces/${wid}/media/${mid}`, {
+      method: 'DELETE',
     })
   },
 }

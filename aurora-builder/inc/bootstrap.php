@@ -33,6 +33,12 @@ foreach ([
 	'Commerce\\Content',
 	'Commerce\\Admin',
 	'Commerce\\Storefront',
+	'Saas\\Installer',
+	'Saas\\Workspaces',
+	'Saas\\Landings',
+	'Saas\\MediaVault',
+	'Saas\\Router',
+	'Saas\\Rest',
 ] as $service) {
 	$class = 'Litheme\\'.$service;
 	if ( class_exists( $class ) && method_exists( $class, 'boot' ) ) {

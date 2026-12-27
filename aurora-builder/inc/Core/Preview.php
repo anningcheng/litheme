@@ -83,6 +83,16 @@ final class Preview {
 	}
 
 	/**
+	 * Explicitly toggle preview mode (used by standalone SaaS landing preview).
+	 *
+	 * @param bool $active Active flag.
+	 * @return void
+	 */
+	public static function force_active( bool $active ): void {
+		self::$active = $active;
+	}
+
+	/**
 	 * Enqueue preview-only CSS and JS (preview controller).
 	 *
 	 * @return void

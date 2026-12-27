@@ -91,7 +91,7 @@ abstract class AbstractModule implements ModuleInterface {
 		$fields = $this->fields();
 		$defaults = Schema::defaults($fields);
 		return ['id'=>$this->id(),'label'=>$this->label(),'group'=>strtolower($group),
-			'groupLabel'=>['Layout'=>'布局容器','Basic'=>'排版与媒体','Marketing'=>'品牌营销','Dynamic'=>'互动与内容'][$group],
+			'groupLabel'=>['Layout'=>'布局容器','Basic'=>'排版与媒体','Marketing'=>'品牌营销','Dynamic'=>'互动与内容','Conversion'=>'转化与互动'][$group] ?? $group,
 			'icon'=>$this->icon(),'description'=>static::LABEL,'isContainer'=>static::SLOT !== '',
 			'tabs'=>$this->tabs(),'fields'=>$fields,'defaults'=>$this->prepare_container_settings($defaults,[])];
 	}

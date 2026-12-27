@@ -82,10 +82,16 @@ export interface PageSettings {
   setAsFront: boolean
   permalink?: string
   editUrl?: string
+  slug?: string
+  status?: string
 }
 
 export interface BuilderPayload {
   pageId: number
+  mode?: 'site' | 'landing'
+  workspaceId?: number
+  landingId?: number
+  landing?: SaasLanding
   revision: number
   modules: ModuleNode[]
   pageSettings: PageSettings
@@ -169,26 +175,114 @@ export interface ActiveSlot {
   slot: string
 }
 
+export interface SaasUser {
+  id: number
+  name: string
+  email: string
+  avatar: string
+}
+
+export interface SaasWorkspace {
+  id: number
+  uuid: string
+  ownerUserId: number
+  name: string
+  slug: string
+  defaultLocale: string
+  region: 'global' | 'cn'
+  brand: { showBadge?: boolean; logoUrl?: string }
+  role: 'owner' | 'admin' | 'editor' | 'viewer' | null
+  status: string
+  storageUsedBytes: number
+  storageLimitBytes: number
+  landingCount: number
+  maxLandings: number
+  aiCredits: number
+  createdAt: string
+}
+
+export interface SaasWorkspaceMember {
+  id: number
+  userId: number
+  name: string
+  email: string
+  avatar: string
+  role: 'owner' | 'admin' | 'editor' | 'viewer'
+  status: 'active' | 'invited' | 'revoked'
+  joinedAt: string
+}
+
+export interface SaasLandingVariant {
+  id: number
+  wpPostId: number
+  locale: string
+  variantKey: string
+  label: string
+  trafficWeight: number
+  isControl: boolean
+  status: string
+  previewUrl: string
+}
+
+export interface SaasLanding {
+  id: number
+  uuid: string
+  workspaceId: number
+  name: string
+  slug: string
+  publicUrl: string
+  defaultLocale: string
+  status: 'draft' | 'published' | 'paused' | 'banned'
+  primaryPostId: number
+  previewUrl: string
+  revision: number
+  variants: SaasLandingVariant[]
+  seo: { title: string; description: string; ogImage: string; noindex: boolean }
+  tokens: Record<string, any>
+  chrome: Record<string, any>
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SaasMediaItem {
+  id: number
+  url: string
+  filename: string
+  mimeType: string
+  sizeBytes: number
+  width: number
+  height: number
+  createdAt: string
+}
+
 export interface AppConfig {
   icons: Record<string,string>
   palette: string[]
   userId: number
-  screen: 'builder' | 'settings'
+  screen: 'builder' | 'settings' | 'saas'
+  mode?: 'site' | 'landing'
   restUrl: string
   nonce: string
   pageId: number
   previewUrl: string
   siteUrl: string
+  appUrl?: string
+  accountUrl?: string
+  logoutUrl?: string
   settingsUrl: string
   builderUrl: string
   pagesUrl: string
   menusUrl: string
   canEditTheme: boolean
+  isPlatformAdmin?: boolean
   editUrl: string
   version: string
   themeName?: string
   logoUrl?: string
   brandUrl?: string
+  user?: SaasUser
+  workspaces?: SaasWorkspace[]
+  activeWorkspaceId?: number
 }
 
 export interface NavContext {

@@ -5,7 +5,8 @@ use Litheme\Support\{Color,Icons,Sanitizer};
 
 final class FieldValidator {
 	public static function normalize(array $fields, array $input, string $context, ?bool $allow_unfiltered = null): array {
-		$allow = $allow_unfiltered ?? (function_exists('current_user_can') && current_user_can('unfiltered_html'));
+		$landing = class_exists(\Litheme\Saas\Context::class) && \Litheme\Saas\Context::is_landing_mode();
+		$allow = $landing ? false : ($allow_unfiltered ?? (function_exists('current_user_can') && current_user_can('unfiltered_html')));
 		$out = [];
 		foreach ($fields as $key=>$field) {
 			$d = Schema::default_for_field($field);
@@ -49,7 +50,8 @@ final class FieldValidator {
 			case 'url': return Sanitizer::url($s);
 			case 'upload': return Sanitizer::image_url($s);
 			case 'media':
-				return ['id'=>is_numeric($a['id'] ?? null) ? absint($a['id']) : 0,'url'=>Sanitizer::image_url($a['url'] ?? $s)];
+				$landing = class_exists(\Litheme\Saas\Context::class) && \Litheme\Saas\Context::is_landing_mode();
+				return ['id'=>!$landing && is_numeric($a['id'] ?? null) ? absint($a['id']) : 0,'url'=>Sanitizer::image_url($a['url'] ?? $s)];
 			case 'icon': return isset(Icons::all()[$s]) ? $s : '';
 			case 'saved': return ctype_digit($s) ? $s : '';
 			case 'anchor': return Sanitizer::anchor($s);

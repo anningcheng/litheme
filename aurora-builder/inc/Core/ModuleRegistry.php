@@ -44,6 +44,26 @@ final class ModuleRegistry {
 		'typewriter' => \Litheme\Modules\Dynamic\TypewriterModule::class,
 	];
 
+	/**
+	 * Modules tightly coupled to the host WordPress site's posts, products, docs,
+	 * sidebars or account screens. Blocked in multi-tenant SaaS landing mode.
+	 */
+	private const SITE_ONLY = [
+		'sidebar-layout',
+		'post-collection',
+		'product-showcase',
+		'doc-center',
+		'account',
+		'search-bar',
+		'breadcrumb',
+	];
+
+	public static function allowed_in_scope(string $id, string $scope = 'site'): bool {
+		if (!isset(self::MAP[$id])) return false;
+		if ($scope === 'landing' && in_array($id, self::SITE_ONLY, true)) return false;
+		return true;
+	}
+
 	public static function get(string $id): ?AbstractModule {
 		static $instances = [];
 		if (!isset(self::MAP[$id])) return null;
@@ -51,11 +71,15 @@ final class ModuleRegistry {
 		return $instances[$id] ??= new $class();
 	}
 
-	public static function definitions(): array {
-		return array_map(fn($id)=>self::get($id)->to_array(),array_keys(self::MAP));
+	public static function definitions(string $scope = 'site'): array {
+		$ids = array_values(array_filter(array_keys(self::MAP), fn($id)=>self::allowed_in_scope($id, $scope)));
+		return array_map(fn($id)=>self::get($id)->to_array(),$ids);
 	}
 
-	public static function count(): int {
+	public static function count(string $scope = 'site'): int {
+		if ($scope === 'landing') {
+			return count(array_diff(array_keys(self::MAP), self::SITE_ONLY));
+		}
 		return count(self::MAP);
 	}
 }

@@ -1,11 +1,4 @@
 {
-  "_api-z-1ao1ck.js": {
-    "file": "js/api-z-1ao1ck.js",
-    "name": "api",
-    "imports": [
-      "_studio-panels-C2casPLV.js"
-    ]
-  },
   "_file-picker-CgaylM5R.js": {
     "file": "js/file-picker-CgaylM5R.js",
     "name": "file-picker",
@@ -25,13 +18,13 @@
     "file": "js/preload-helper-DVGy2Y_0.js",
     "name": "preload-helper"
   },
-  "_settings-CC_CF4Mp.js": {
-    "file": "js/settings-CC_CF4Mp.js",
+  "_settings-CW78eo8D.js": {
+    "file": "js/settings-CW78eo8D.js",
     "name": "settings",
     "imports": [
       "_studio-panels-C2casPLV.js",
       "_vue-core-E6ERmZbN.js",
-      "_api-z-1ao1ck.js"
+      "_useMediaPicker-CgaP-B9B.js"
     ],
     "css": [
       "css/settings-DG6rte8y.css"
@@ -45,6 +38,13 @@
     "file": "js/studio-panels-C2casPLV.js",
     "name": "studio-panels"
   },
+  "_useMediaPicker-CgaP-B9B.js": {
+    "file": "js/useMediaPicker-CgaP-B9B.js",
+    "name": "useMediaPicker",
+    "imports": [
+      "_studio-panels-C2casPLV.js"
+    ]
+  },
   "_vue-core-E6ERmZbN.js": {
     "file": "js/vue-core-E6ERmZbN.js",
     "name": "vue-core",
@@ -53,7 +53,7 @@
     ]
   },
   "src/main.ts": {
-    "file": "js/main-C9Kl_qfw.js",
+    "file": "js/main-DUWRE69Z.js",
     "name": "main",
     "src": "src/main.ts",
     "isEntry": true,
@@ -65,22 +65,23 @@
     ],
     "dynamicImports": [
       "src/views/builder/BuilderApp.vue",
-      "src/views/settings/SettingsApp.vue"
+      "src/views/settings/SettingsApp.vue",
+      "src/views/saas/SaasApp.vue"
     ],
     "css": [
       "css/main-Cq19JCv7.css"
     ]
   },
   "src/views/builder/BuilderApp.vue": {
-    "file": "js/BuilderApp-CtzGlLnN.js",
+    "file": "js/BuilderApp-BnbTYx5O.js",
     "name": "BuilderApp",
     "src": "src/views/builder/BuilderApp.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-C2casPLV.js",
       "_naive-ui-Dv-dzD-v.js",
-      "_api-z-1ao1ck.js",
-      "_settings-CC_CF4Mp.js",
+      "_useMediaPicker-CgaP-B9B.js",
+      "_settings-CW78eo8D.js",
       "_preload-helper-DVGy2Y_0.js"
     ],
     "dynamicImports": [
@@ -92,18 +93,18 @@
     ]
   },
   "src/views/builder/HistoryModal.vue": {
-    "file": "js/HistoryModal-Bc67344x.js",
+    "file": "js/HistoryModal-DVeOuZE5.js",
     "name": "HistoryModal",
     "src": "src/views/builder/HistoryModal.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-C2casPLV.js",
       "_naive-ui-Dv-dzD-v.js",
-      "_api-z-1ao1ck.js"
+      "_useMediaPicker-CgaP-B9B.js"
     ]
   },
   "src/views/builder/ImportExportModal.vue": {
-    "file": "js/ImportExportModal-DlAy83hZ.js",
+    "file": "js/ImportExportModal-B1FkvIy2.js",
     "name": "ImportExportModal",
     "src": "src/views/builder/ImportExportModal.vue",
     "isDynamicEntry": true,
@@ -111,23 +112,41 @@
       "_studio-panels-C2casPLV.js",
       "_naive-ui-Dv-dzD-v.js",
       "_file-picker-CgaylM5R.js",
-      "_api-z-1ao1ck.js",
-      "_settings-CC_CF4Mp.js"
+      "_useMediaPicker-CgaP-B9B.js",
+      "_settings-CW78eo8D.js"
     ],
     "css": [
       "css/ImportExportModal-BBc2klzF.css"
     ]
   },
+  "src/views/saas/SaasApp.vue": {
+    "file": "js/SaasApp-DGLCDu1B.js",
+    "name": "SaasApp",
+    "src": "src/views/saas/SaasApp.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-C2casPLV.js",
+      "_naive-ui-Dv-dzD-v.js",
+      "_useMediaPicker-CgaP-B9B.js",
+      "_preload-helper-DVGy2Y_0.js"
+    ],
+    "dynamicImports": [
+      "src/views/builder/BuilderApp.vue"
+    ],
+    "css": [
+      "css/SaasApp-BsFBuyBF.css"
+    ]
+  },
   "src/views/settings/SettingsApp.vue": {
-    "file": "js/SettingsApp-Dus_RB7Z.js",
+    "file": "js/SettingsApp-B8J6ARPe.js",
     "name": "SettingsApp",
     "src": "src/views/settings/SettingsApp.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-C2casPLV.js",
       "_naive-ui-Dv-dzD-v.js",
-      "_api-z-1ao1ck.js",
-      "_settings-CC_CF4Mp.js"
+      "_useMediaPicker-CgaP-B9B.js",
+      "_settings-CW78eo8D.js"
     ],
     "css": [
       "css/SettingsApp-CsP5Jphe.css"

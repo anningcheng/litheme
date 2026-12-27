@@ -16,11 +16,12 @@ defined( 'ABSPATH' ) || exit;
 
 final class SavedBlocks {
 
-	public const POST_TYPE = 'lt_saved_module';
-	public const META_DATA = '_lt_saved_module_data';
-	public const META_TYPE = '_lt_saved_module_type';
-	public const META_ICON = '_lt_saved_module_icon';
-	public const META_HASH = '_lt_saved_module_hash';
+	public const POST_TYPE      = 'lt_saved_module';
+	public const META_DATA      = '_lt_saved_module_data';
+	public const META_TYPE      = '_lt_saved_module_type';
+	public const META_ICON      = '_lt_saved_module_icon';
+	public const META_HASH      = '_lt_saved_module_hash';
+	public const META_WORKSPACE = '_lt_workspace_id';
 
 	/**
 	 * Register post type hook.
@@ -60,22 +61,54 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * List all saved modules stored in the database (newest first).
+	 * Resolve effective workspace ID (explicit parameter overrides active context).
+	 */
+	private static function effective_workspace( ?int $workspace_id ): int {
+		if ( null !== $workspace_id ) {
+			return max( 0, $workspace_id );
+		}
+		return class_exists( \Litheme\Saas\Context::class ) ? \Litheme\Saas\Context::workspace_id() : 0;
+	}
+
+	/**
+	 * List saved modules scoped to either a SaaS workspace (>0) or the classic site (0).
 	 *
+	 * @param int|null $workspace_id Optional explicit workspace ID.
 	 * @return array<int,array{id:string,dbId:int,label:string,type:string,icon:string,settings:array,updatedAt:string}>
 	 */
-	public static function all(): array {
-		$posts = get_posts(
-			array(
-				'post_type'              => self::POST_TYPE,
-				'post_status'            => 'publish',
-				'posts_per_page'         => 100,
-				'orderby'                => 'modified',
-				'order'                  => 'DESC',
-				'no_found_rows'          => true,
-				'update_post_term_cache' => false,
-			)
+	public static function all( ?int $workspace_id = null ): array {
+		$ws_id = self::effective_workspace( $workspace_id );
+		$args  = array(
+			'post_type'              => self::POST_TYPE,
+			'post_status'            => 'publish',
+			'posts_per_page'         => 100,
+			'orderby'                => 'modified',
+			'order'                  => 'DESC',
+			'no_found_rows'          => true,
+			'update_post_term_cache' => false,
 		);
+		if ( $ws_id > 0 ) {
+			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'   => self::META_WORKSPACE,
+					'value' => $ws_id,
+				),
+			);
+		} else {
+			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_WORKSPACE,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'   => self::META_WORKSPACE,
+					'value' => '0',
+				),
+			);
+		}
+
+		$posts = get_posts( $args );
 
 		$items = array();
 		foreach ( $posts as $post ) {
@@ -88,17 +121,26 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Load one saved module by post ID.
+	 * Load one saved module by post ID, enforcing workspace isolation when in SaaS context.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int      $post_id      Post ID.
+	 * @param int|null $workspace_id Optional explicit workspace ID.
 	 * @return array|null
 	 */
-	public static function get( int $post_id ): ?array {
+	public static function get( int $post_id, ?int $workspace_id = null ): ?array {
 		if ( $post_id <= 0 ) {
 			return null;
 		}
 		$post = get_post( $post_id );
 		if ( ! $post || self::POST_TYPE !== $post->post_type || 'publish' !== $post->post_status ) {
+			return null;
+		}
+		$ws_id      = self::effective_workspace( $workspace_id );
+		$post_ws_id = (int) get_post_meta( $post_id, self::META_WORKSPACE, true );
+		if ( $ws_id > 0 && $post_ws_id !== $ws_id ) {
+			return null;
+		}
+		if ( 0 === $ws_id && $post_ws_id > 0 ) {
 			return null;
 		}
 		return self::format_post( $post );
@@ -158,26 +200,58 @@ final class SavedBlocks {
 	 * @param string $hash SHA-256 fingerprint.
 	 * @return array|null Existing saved module DTO or null.
 	 */
-	public static function find_duplicate( string $type, string $hash ): ?array {
-		$posts = get_posts([
-			'post_type'=>self::POST_TYPE, 'post_status'=>'publish', 'posts_per_page'=>1,
-			'meta_key'=>self::META_HASH, 'meta_value'=>$hash,
-			'no_found_rows'=>true, 'update_post_term_cache'=>false,
-		]);
-		return $posts ? self::format_post($posts[0]) : null;
+	public static function find_duplicate( string $type, string $hash, ?int $workspace_id = null ): ?array {
+		$ws_id      = self::effective_workspace( $workspace_id );
+		$meta_query = array(
+			array(
+				'key'   => self::META_HASH,
+				'value' => $hash,
+			),
+		);
+		if ( $ws_id > 0 ) {
+			$meta_query[] = array(
+				'key'   => self::META_WORKSPACE,
+				'value' => $ws_id,
+			);
+		} else {
+			$meta_query[] = array(
+				'relation' => 'OR',
+				array(
+					'key'     => self::META_WORKSPACE,
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'   => self::META_WORKSPACE,
+					'value' => '0',
+				),
+			);
+		}
+		$posts = get_posts(
+			array(
+				'post_type'              => self::POST_TYPE,
+				'post_status'            => 'publish',
+				'posts_per_page'         => 1,
+				'meta_query'             => $meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		return $posts ? self::format_post( $posts[0] ) : null;
 	}
 
 	/**
 	 * Validate and persist a module snapshot to the database, rejecting identical
 	 * duplicates so the same module configuration cannot be saved repeatedly.
 	 *
-	 * @param string $label    Display label.
-	 * @param string $type     Module type id.
-	 * @param array  $settings Raw module settings (including nested children).
+	 * @param string   $label        Display label.
+	 * @param string   $type         Module type id.
+	 * @param array    $settings     Raw module settings (including nested children).
+	 * @param int|null $workspace_id Optional explicit workspace ID.
 	 * @return array{item:array,duplicate:bool}
 	 * @throws InvalidArgumentException On invalid module data.
 	 */
-	public static function create_unique( string $label, string $type, array $settings ): array {
+	public static function create_unique( string $label, string $type, array $settings, ?int $workspace_id = null ): array {
+		$ws_id  = self::effective_workspace( $workspace_id );
 		$module = ModuleRegistry::get( $type );
 		if ( ! $module ) {
 			throw new InvalidArgumentException( '未知模块类型：' . $type );
@@ -197,7 +271,7 @@ final class SavedBlocks {
 		$check($node);
 		$hash      = self::fingerprint( $type, isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array() );
 
-		$existing = self::find_duplicate( $type, $hash );
+		$existing = self::find_duplicate( $type, $hash, $ws_id );
 		if ( $existing ) {
 			return array(
 				'item'      => $existing,
@@ -228,8 +302,11 @@ final class SavedBlocks {
 		update_post_meta( $post_id, self::META_TYPE, $type );
 		update_post_meta( $post_id, self::META_ICON, $module->icon() );
 		update_post_meta( $post_id, self::META_HASH, $hash );
+		if ( $ws_id > 0 ) {
+			update_post_meta( $post_id, self::META_WORKSPACE, $ws_id );
+		}
 
-		$saved = self::get( (int) $post_id );
+		$saved = self::get( (int) $post_id, $ws_id );
 		if ( ! $saved ) {
 			throw new InvalidArgumentException( '读取已保存模块失败。' );
 		}
@@ -275,7 +352,8 @@ final class SavedBlocks {
 				'post_title' => $clean,
 			)
 		);
-		return self::get( $post_id );
+		$ws_id = (int) get_post_meta( $post_id, self::META_WORKSPACE, true );
+		return self::get( $post_id, $ws_id );
 	}
 
 	/**
@@ -302,7 +380,14 @@ final class SavedBlocks {
 	 * @return bool
 	 */
 	public static function user_can_edit( \WP_Post $post ): bool {
-		if ( self::POST_TYPE !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+		if ( self::POST_TYPE !== $post->post_type ) {
+			return false;
+		}
+		$ws_id = (int) get_post_meta( $post->ID, self::META_WORKSPACE, true );
+		if ( $ws_id > 0 ) {
+			return class_exists( \Litheme\Saas\Workspaces::class ) && \Litheme\Saas\Workspaces::can( $ws_id, get_current_user_id(), 'editor' );
+		}
+		if ( ! current_user_can( 'edit_pages' ) ) {
 			return false;
 		}
 		$user_id  = get_current_user_id();
@@ -323,7 +408,14 @@ final class SavedBlocks {
 	 * @return bool
 	 */
 	public static function user_can_delete( \WP_Post $post ): bool {
-		if ( self::POST_TYPE !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+		if ( self::POST_TYPE !== $post->post_type ) {
+			return false;
+		}
+		$ws_id = (int) get_post_meta( $post->ID, self::META_WORKSPACE, true );
+		if ( $ws_id > 0 ) {
+			return class_exists( \Litheme\Saas\Workspaces::class ) && \Litheme\Saas\Workspaces::can( $ws_id, get_current_user_id(), 'editor' );
+		}
+		if ( ! current_user_can( 'edit_pages' ) ) {
 			return false;
 		}
 		$user_id  = get_current_user_id();

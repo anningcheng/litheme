@@ -164,11 +164,39 @@ final class Rest {
 	}
 
 	/**
+	 * Resolve optional SaaS workspace ID from request header or param.
+	 */
+	private static function request_workspace_id( ?WP_REST_Request $request = null ): int {
+		if ( ! $request ) {
+			return 0;
+		}
+		$header = $request->get_header( 'X-LT-Workspace' );
+		if ( is_string( $header ) && ctype_digit( $header ) ) {
+			return (int) $header;
+		}
+		$param = $request->get_param( 'workspaceId' );
+		if ( is_scalar( $param ) && ctype_digit( (string) $param ) ) {
+			return (int) $param;
+		}
+		return 0;
+	}
+
+	/**
 	 * Permission callback for listing / creating "My Modules".
 	 *
-	 * @return bool
+	 * @param WP_REST_Request $request Request.
+	 * @return bool|WP_Error
 	 */
-	public static function can_edit_pages(): bool {
+	public static function can_edit_pages( ?WP_REST_Request $request = null ) {
+		$ws_id = self::request_workspace_id( $request );
+		if ( $ws_id > 0 ) {
+			if ( ! is_user_logged_in() || ! class_exists( \Litheme\Saas\Workspaces::class ) || ! \Litheme\Saas\Workspaces::can( $ws_id, get_current_user_id(), 'editor' ) ) {
+				return new WP_Error( 'lt_forbidden', '你没有权限管理该工作空间的已保存模块。', array( 'status' => 403 ) );
+			}
+			\Litheme\Saas\Context::set_workspace( $ws_id );
+			\Litheme\Saas\Context::set_landing_mode( true );
+			return true;
+		}
 		return current_user_can( 'edit_pages' );
 	}
 
@@ -179,7 +207,7 @@ final class Rest {
 	 * @return true|WP_Error
 	 */
 	public static function can_rename_saved_module( WP_REST_Request $request ) {
-		return self::check_saved_module_permission( (int) $request['id'], 'edit' );
+		return self::check_saved_module_permission( (int) $request['id'], 'edit', $request );
 	}
 
 	/**
@@ -189,23 +217,40 @@ final class Rest {
 	 * @return true|WP_Error
 	 */
 	public static function can_delete_saved_module( WP_REST_Request $request ) {
-		return self::check_saved_module_permission( (int) $request['id'], 'delete' );
+		return self::check_saved_module_permission( (int) $request['id'], 'delete', $request );
 	}
 
 	/**
-	 * Enforce ownership / *_others_pages capability on a saved module record.
+	 * Enforce ownership / workspace RBAC / *_others_pages capability on a saved module record.
 	 *
-	 * @param int    $post_id Saved module post ID.
-	 * @param string $action  'edit' or 'delete'.
+	 * @param int                  $post_id Saved module post ID.
+	 * @param string               $action  'edit' or 'delete'.
+	 * @param WP_REST_Request|null $request Request.
 	 * @return true|WP_Error
 	 */
-	private static function check_saved_module_permission( int $post_id, string $action ) {
-		if ( ! current_user_can( 'edit_pages' ) ) {
-			return new WP_Error( 'lt_forbidden', '你没有权限管理已保存模块。', array( 'status' => 403 ) );
-		}
+	private static function check_saved_module_permission( int $post_id, string $action, ?WP_REST_Request $request = null ) {
 		$post = get_post( $post_id );
 		if ( ! $post || SavedBlocks::POST_TYPE !== $post->post_type ) {
 			return new WP_Error( 'lt_saved_module_not_found', '未找到已保存的模块。', array( 'status' => 404 ) );
+		}
+		$post_ws_id = (int) get_post_meta( $post_id, SavedBlocks::META_WORKSPACE, true );
+		$req_ws_id  = self::request_workspace_id( $request );
+		if ( $post_ws_id > 0 ) {
+			if ( $req_ws_id > 0 && $req_ws_id !== $post_ws_id ) {
+				return new WP_Error( 'lt_forbidden', '该模块不属于当前工作空间。', array( 'status' => 403 ) );
+			}
+			if ( ! is_user_logged_in() || ! class_exists( \Litheme\Saas\Workspaces::class ) || ! \Litheme\Saas\Workspaces::can( $post_ws_id, get_current_user_id(), 'editor' ) ) {
+				return new WP_Error( 'lt_forbidden', '你没有权限管理该工作空间的已保存模块。', array( 'status' => 403 ) );
+			}
+			\Litheme\Saas\Context::set_workspace( $post_ws_id );
+			\Litheme\Saas\Context::set_landing_mode( true );
+			return true;
+		}
+		if ( $req_ws_id > 0 ) {
+			return new WP_Error( 'lt_forbidden', '不能在工作空间中修改平台级模块。', array( 'status' => 403 ) );
+		}
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return new WP_Error( 'lt_forbidden', '你没有权限管理已保存模块。', array( 'status' => 403 ) );
 		}
 		$allowed = 'delete' === $action
 			? SavedBlocks::user_can_delete( $post )
@@ -221,7 +266,7 @@ final class Rest {
 	}
 
 	/**
-	 * Permission callback: current user may edit this builder page.
+	 * Permission callback: current user may edit this builder page OR SaaS landing variant.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return true|WP_Error
@@ -230,7 +275,22 @@ final class Rest {
 		$post_id = (int) $request['id'];
 		$post    = get_post( $post_id );
 
-		if ( ! $post || 'page' !== $post->post_type ) {
+		if ( ! $post ) {
+			return new WP_Error( 'lt_page_not_found', '页面不存在。', array( 'status' => 404 ) );
+		}
+
+		// Multi-tenant SaaS landing variant path (lt_landing CPT)
+		if ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::CPT_LANDING === $post->post_type ) {
+			if ( ! is_user_logged_in() || ! \Litheme\Saas\Landings::can_edit_post( $post_id, get_current_user_id() ) ) {
+				return new WP_Error( 'lt_forbidden', '你没有权限编辑这个落地页。', array( 'status' => 403 ) );
+			}
+			$info = \Litheme\Saas\Landings::find_by_post_id( $post_id );
+			\Litheme\Saas\Context::set_workspace( (int) ( $info['workspaceId'] ?? 0 ) );
+			\Litheme\Saas\Context::set_landing_mode( true );
+			return true;
+		}
+
+		if ( 'page' !== $post->post_type ) {
 			return new WP_Error( 'lt_page_not_found', '页面不存在。', array( 'status' => 404 ) );
 		}
 		if ( 'page-builder.php' !== get_page_template_slug( $post_id ) ) {
@@ -258,12 +318,41 @@ final class Rest {
 	 * @return WP_REST_Response
 	 */
 	public static function get_builder( WP_REST_Request $request ): WP_REST_Response {
-		$post_id = (int) $request['id'];
-		$post    = get_post( $post_id );
+		$post_id    = (int) $request['id'];
+		$post       = get_post( $post_id );
+		$is_landing = $post && class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::CPT_LANDING === $post->post_type;
+
+		if ( $is_landing ) {
+			$landing = \Litheme\Saas\Landings::find_by_post_id( $post_id );
+			$ws_id   = (int) ( $landing['workspaceId'] ?? 0 );
+			return new WP_REST_Response(
+				array(
+					'pageId'        => $post_id,
+					'mode'          => 'landing',
+					'workspaceId'   => $ws_id,
+					'landingId'     => (int) ( $landing['id'] ?? 0 ),
+					'landing'       => $landing,
+					'revision'      => self::current_revision( $post_id ),
+					'modules'       => Tree::load( $post_id ),
+					'pageSettings'  => array(
+						'title'      => $landing ? (string) $landing['name'] : (string) $post->post_title,
+						'setAsFront' => false,
+						'permalink'  => $landing ? (string) $landing['publicUrl'] : '',
+						'editUrl'    => '',
+						'slug'       => $landing ? (string) $landing['slug'] : '',
+						'status'     => $landing ? (string) $landing['status'] : 'draft',
+					),
+					'modulesSchema' => ModuleRegistry::definitions( 'landing' ),
+					'savedModules'  => SavedBlocks::all( $ws_id ),
+				),
+				200
+			);
+		}
 
 		return new WP_REST_Response(
 			array(
 				'pageId'        => $post_id,
+				'mode'          => 'site',
 				'revision'      => self::current_revision( $post_id ),
 				'modules'       => Tree::load( $post_id ),
 				'pageSettings'  => array(
@@ -272,8 +361,8 @@ final class Rest {
 					'permalink'  => get_permalink( $post_id ),
 					'editUrl'    => get_edit_post_link( $post_id, 'raw' ),
 				),
-				'modulesSchema' => ModuleRegistry::definitions(),
-				'savedModules'  => SavedBlocks::all(),
+				'modulesSchema' => ModuleRegistry::definitions( 'site' ),
+				'savedModules'  => SavedBlocks::all( 0 ),
 			),
 			200
 		);
@@ -353,9 +442,10 @@ final class Rest {
 		if ( '' === trim( $title ) ) {
 			$title = $post ? $post->post_title : '未命名页面';
 		}
-		$set_front = isset($settings['setAsFront']) ? Sanitizer::bool($settings['setAsFront']) : self::is_front_page($post_id);
-		if ($set_front !== self::is_front_page($post_id) && !current_user_can('manage_options')) {
-			return new WP_Error('lt_forbidden','无权更改站点首页。',['status'=>403]);
+		$is_landing = $post && class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::CPT_LANDING === $post->post_type;
+		$set_front  = $is_landing ? false : ( isset( $settings['setAsFront'] ) ? Sanitizer::bool( $settings['setAsFront'] ) : self::is_front_page( $post_id ) );
+		if ( ! $is_landing && $set_front !== self::is_front_page( $post_id ) && ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'lt_forbidden', '无权更改站点首页。', array( 'status' => 403 ) );
 		}
 
 		Tree::save( $post_id, $tree );
@@ -374,7 +464,9 @@ final class Rest {
 			}
 		}
 
-		if ( $set_front ) {
+		if ( $is_landing ) {
+			\Litheme\Saas\Landings::mark_published( $post_id, $title );
+		} elseif ( $set_front ) {
 			update_option( 'show_on_front', 'page' );
 			update_option( 'page_on_front', $post_id );
 		} elseif ( self::is_front_page( $post_id ) ) {
@@ -386,13 +478,16 @@ final class Rest {
 		update_post_meta( $post_id, Tree::REVISION_KEY, $new_revision );
 		Tree::push_snapshot( $post_id, $tree, $new_revision, $title );
 		do_action( 'lt_page_published', $post_id, $tree );
+		if ( $is_landing ) {
+			do_action( 'lt_landing_published', $post_id, $tree );
+		}
 
 		return new WP_REST_Response(
 			array(
-				'revision'  => $new_revision,
-				'savedAt'   => current_time( 'c' ),
-				'title'     => $title,
-				'setAsFront' => self::is_front_page( $post_id ),
+				'revision'   => $new_revision,
+				'savedAt'    => current_time( 'c' ),
+				'title'      => $title,
+				'setAsFront' => $is_landing ? false : self::is_front_page( $post_id ),
 			),
 			200
 		);
@@ -495,8 +590,9 @@ final class Rest {
 	 *
 	 * @return WP_REST_Response
 	 */
-	public static function list_saved_modules(): WP_REST_Response {
-		return new WP_REST_Response( array( 'items' => SavedBlocks::all() ), 200 );
+	public static function list_saved_modules( WP_REST_Request $request ): WP_REST_Response {
+		$ws_id = self::request_workspace_id( $request );
+		return new WP_REST_Response( array( 'items' => SavedBlocks::all( $ws_id ) ), 200 );
 	}
 
 	/**
@@ -506,6 +602,7 @@ final class Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function create_saved_module( WP_REST_Request $request ) {
+		$ws_id    = self::request_workspace_id( $request );
 		$params   = $request->get_json_params();
 		$params   = is_array( $params ) ? $params : array();
 		$label    = isset( $params['label'] ) ? (string) $params['label'] : '';
@@ -517,7 +614,7 @@ final class Rest {
 		}
 
 		try {
-			$result = SavedBlocks::create_unique( $label, $type, $settings );
+			$result = SavedBlocks::create_unique( $label, $type, $settings, $ws_id );
 		} catch ( InvalidArgumentException $e ) {
 			return new WP_Error( 'lt_save_module_failed', $e->getMessage(), array( 'status' => 422 ) );
 		}

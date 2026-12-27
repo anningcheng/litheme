@@ -1,0 +1,194 @@
+<?php
+/**
+ * SaaS Landing Page Platform database schema installer & tenant role manager.
+ *
+ * Slice 1 installs the 5 core multi-tenant tables ({prefix}lt_s_*):
+ *  - workspaces
+ *  - workspace_members
+ *  - landings
+ *  - variants
+ *  - media
+ *
+ * @package Litheme\Saas
+ */
+
+namespace Litheme\Saas;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Installer {
+
+	public const VERSION = '1.0.0';
+	private const OPTION = 'lt_saas_db_version';
+
+	public static function boot(): void {
+		if ( ! Config::enabled() ) {
+			return;
+		}
+		add_action( 'init', array( self::class, 'maybe_install' ), 1 );
+		add_action( 'after_switch_theme', array( self::class, 'install' ), 7 );
+	}
+
+	public static function ready(): bool {
+		return get_option( self::OPTION ) === self::VERSION;
+	}
+
+	/**
+	 * @return array<int,string>
+	 */
+	public static function tables(): array {
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media' );
+	}
+
+	public static function maybe_install(): void {
+		if ( self::ready() ) {
+			return;
+		}
+		self::install();
+	}
+
+	public static function install(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$charset = $wpdb->get_charset_collate();
+		$t       = static fn( string $name ): string => Config::table( $name );
+		$sql     = array();
+
+		$sql[] = "CREATE TABLE {$t('workspaces')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			uuid char(36) NOT NULL,
+			owner_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			name varchar(120) NOT NULL DEFAULT '',
+			slug varchar(80) NOT NULL DEFAULT '',
+			default_locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			region varchar(16) NOT NULL DEFAULT 'global',
+			brand_json longtext NULL,
+			storage_used_bytes bigint(20) unsigned NOT NULL DEFAULT 0,
+			ai_credits_balance int(10) unsigned NOT NULL DEFAULT 20,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uuid (uuid),
+			UNIQUE KEY slug (slug),
+			KEY owner_user (owner_user_id),
+			KEY status_idx (status)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('workspace_members')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			invite_email varchar(190) NOT NULL DEFAULT '',
+			role varchar(20) NOT NULL DEFAULT 'editor',
+			status varchar(20) NOT NULL DEFAULT 'active',
+			invite_token varchar(64) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			joined_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_user (workspace_id,user_id),
+			KEY user_status (user_id,status),
+			KEY invite_email (workspace_id,invite_email)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('landings')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			uuid char(36) NOT NULL,
+			workspace_id bigint(20) unsigned NOT NULL,
+			name varchar(160) NOT NULL DEFAULT '',
+			slug varchar(100) NOT NULL DEFAULT '',
+			default_locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			status varchar(20) NOT NULL DEFAULT 'draft',
+			active_release_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			ab_enabled tinyint(1) unsigned NOT NULL DEFAULT 0,
+			ab_goal_type varchar(24) NOT NULL DEFAULT 'form_submit',
+			ab_goal_target varchar(120) NOT NULL DEFAULT '',
+			seo_json longtext NULL,
+			tokens_json longtext NULL,
+			chrome_json longtext NULL,
+			pixels_json longtext NULL,
+			custom_code_json longtext NULL,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uuid (uuid),
+			UNIQUE KEY slug (slug),
+			KEY workspace_status (workspace_id,status),
+			KEY workspace_updated (workspace_id,updated_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('variants')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			landing_id bigint(20) unsigned NOT NULL,
+			wp_post_id bigint(20) unsigned NOT NULL,
+			locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			variant_key varchar(16) NOT NULL DEFAULT 'A',
+			label varchar(80) NOT NULL DEFAULT '默认版本',
+			traffic_weight tinyint(3) unsigned NOT NULL DEFAULT 100,
+			is_control tinyint(1) unsigned NOT NULL DEFAULT 1,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY wp_post_id (wp_post_id),
+			UNIQUE KEY landing_locale_variant (landing_id,locale,variant_key),
+			KEY landing_status (landing_id,status)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('media')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			uploader_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			storage_driver varchar(24) NOT NULL DEFAULT 'local',
+			storage_key varchar(255) NOT NULL DEFAULT '',
+			public_url varchar(500) NOT NULL DEFAULT '',
+			filename varchar(190) NOT NULL DEFAULT '',
+			mime_type varchar(80) NOT NULL DEFAULT '',
+			size_bytes bigint(20) unsigned NOT NULL DEFAULT 0,
+			width int(10) unsigned NOT NULL DEFAULT 0,
+			height int(10) unsigned NOT NULL DEFAULT 0,
+			sha256 char(64) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_created (workspace_id,created_at),
+			KEY ws_sha (workspace_id,sha256)
+		) $charset;";
+
+		foreach ( $sql as $statement ) {
+			dbDelta( $statement );
+		}
+
+		self::ensure_role();
+
+		$all_exist = true;
+		foreach ( self::tables() as $name ) {
+			$table = $t( $name );
+			$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+			if ( $found !== $table ) {
+				$all_exist = false;
+				break;
+			}
+		}
+
+		if ( $all_exist ) {
+			update_option( self::OPTION, self::VERSION, false );
+		}
+	}
+
+	/**
+	 * Register the locked-down SaaS tenant role (no wp-admin, no unfiltered_html).
+	 */
+	public static function ensure_role(): void {
+		if ( ! get_role( Config::ROLE_USER ) ) {
+			add_role(
+				Config::ROLE_USER,
+				'SaaS 创作者',
+				array(
+					'read' => true,
+				)
+			);
+		}
+	}
+}

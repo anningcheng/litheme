@@ -23,7 +23,7 @@ const emit = defineEmits<{
 
 const mode = ref<'modules' | 'presets'>('modules')
 const query = ref('')
-const activeCategory = ref<'all' | 'layout' | 'basic' | 'dynamic' | 'marketing'>('all')
+const activeCategory = ref<'all' | 'layout' | 'basic' | 'dynamic' | 'marketing' | 'conversion'>('all')
 const presetCategory = ref<'all' | 'hero' | 'feature' | 'marketing'>('all')
 
 const PRESET_CATEGORIES = [
@@ -33,13 +33,18 @@ const PRESET_CATEGORIES = [
   { id: 'marketing', label: '转化' },
 ] as const
 
-const CATEGORIES = [
+const ALL_CATEGORIES = [
   { id: 'all', label: '全部' },
   { id: 'layout', label: '布局' },
   { id: 'basic', label: '内容' },
   { id: 'dynamic', label: '互动' },
   { id: 'marketing', label: '营销' },
+  { id: 'conversion', label: '转化' },
 ] as const
+
+const CATEGORIES = computed(() =>
+  ALL_CATEGORIES.filter((cat) => cat.id === 'all' || props.schema.some((def) => def.source !== 'saved' && def.group === cat.id)),
+)
 
 function matchesCategory(def: ModuleDefinition): boolean {
   return activeCategory.value==='all' || def.group===activeCategory.value
