@@ -22,9 +22,10 @@ import PageSettingsDrawer from './PageSettingsDrawer.vue'
 import ChromePanel from './ChromePanel.vue'
 import TokensDrawer from './TokensDrawer.vue'
 import LandingChromeDrawer from './LandingChromeDrawer.vue'
+import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import LtIcon from '@/components/LtIcon.vue'
 import { cleanForApi } from '@/lib/tree'
-import { setActiveWorkspaceId } from '@/services/api'
+import { saasApi, setActiveWorkspaceId } from '@/services/api'
 import { useBuilderStore } from '@/stores/builder'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewBridge } from '@/composables/usePreviewBridge'
@@ -70,6 +71,7 @@ const cleanPreview = ref(false)
 const showPageSettings = ref(false)
 const showTokensDrawer = ref(false)
 const showLandingChrome = ref(false)
+const showAiDrawer = ref(false)
 const activeLanding = ref<SaasLanding | null>(props.landing || null)
 const chromeArea = ref<ChromeArea | null>(null)
 const settingsStore = useSettingsStore()
@@ -227,6 +229,49 @@ function toggleLeftDock(target: 'add' | 'outline'): void {
 function closeLeftDock(): void {
   leftDock.value = 'none'
   insertAfterNodeId.value = null
+}
+
+function openAiDrawer(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  showPageSettings.value = false
+  showTokensDrawer.value = false
+  showLandingChrome.value = false
+  showAiDrawer.value = !showAiDrawer.value
+}
+
+async function onAiGenerated(payload: { modules: ModuleNode[]; tokens: Record<string, any>; chrome: Record<string, any>; title: string }): Promise<void> {
+  await bridge.importContent(payload.modules, 'replace')
+  store.updatePageSettings({ title: payload.title })
+  if (activeLanding.value && props.workspaceId) {
+    try {
+      const res = await saasApi.updateLanding(props.workspaceId, activeLanding.value.id, {
+        name: payload.title,
+        tokens: payload.tokens,
+        chrome: payload.chrome,
+      })
+      onLandingMetaSaved(res.item, true)
+    } catch {}
+  }
+}
+
+async function onAiRewritten(node: ModuleNode): Promise<void> {
+  store.beginEdit()
+  const cur = store.selectedNode
+  if (cur && cur.id === node.id) {
+    cur.settings = node.settings
+    store.finishEdit(true)
+    await bridge.runPreview(node.id).catch(() => {})
+  }
+}
+
+async function onAiTokens(payload: { tokens: Record<string, any>; css: string }): Promise<void> {
+  previewLandingTokens({ css: payload.css, colorMode: String(payload.tokens.colorMode || 'light') })
+  if (activeLanding.value && props.workspaceId) {
+    try {
+      const res = await saasApi.updateLanding(props.workspaceId, activeLanding.value.id, { tokens: payload.tokens })
+      onLandingMetaSaved(res.item, false)
+    } catch {}
+  }
 }
 
 function openTokensDrawer(): void {
@@ -611,6 +656,16 @@ onBeforeUnmount(() => {
           </template>
           查找模块、定位页面内容或执行操作
         </n-tooltip>
+        <n-button
+          v-if="isLandingMode && activeLanding"
+          secondary
+          type="primary"
+          size="small"
+          @click="openAiDrawer"
+        >
+          <template #icon><LtIcon name="wand-sparkles" :size="15"/></template>
+          <span class="lt-wide-label">AI 助手</span>
+        </n-button>
         <ToolButton v-if="isLandingMode && activeLanding" label="设计令牌 (换肤)" icon="palette" :active="showTokensDrawer" @click="openTokensDrawer"/>
         <ToolButton v-if="isLandingMode && activeLanding" label="单页导航与转化条" icon="panel-top" :active="showLandingChrome" @click="openLandingChromeDrawer"/>
         <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
@@ -630,7 +685,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || showTokensDrawer || showLandingChrome || chromeArea}">
+    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || showTokensDrawer || showLandingChrome || showAiDrawer || chromeArea}">
       <div
         class="lt-ve__stage"
         :class="{
@@ -715,6 +770,18 @@ onBeforeUnmount(() => {
         :workspace-id="workspaceId"
         :landing="activeLanding"
         @saved="(lp) => onLandingMetaSaved(lp, true)"
+      />
+
+      <AiAssistantDrawer
+        v-if="isLandingMode && activeLanding && workspaceId"
+        v-model:show="showAiDrawer"
+        :workspace-id="workspaceId"
+        :landing="activeLanding"
+        :selected-node="store.selectedNode"
+        @apply-generated="onAiGenerated"
+        @apply-rewritten="onAiRewritten"
+        @apply-tokens="onAiTokens"
+        @translated="(res) => onLandingMetaSaved(res.landing, false)"
       />
 
       <PageSettingsDrawer

@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.2.0';
+	public const VERSION = '1.3.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
@@ -37,7 +37,7 @@ final class Installer {
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger' );
 	}
 
 	public static function maybe_install(): void {
@@ -212,6 +212,23 @@ final class Installer {
 			UNIQUE KEY hostname (hostname),
 			KEY ws_domains (workspace_id),
 			KEY landing_domains (landing_id)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('ai_ledger')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			landing_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			action varchar(32) NOT NULL DEFAULT '',
+			model varchar(64) NOT NULL DEFAULT '',
+			prompt_tokens int(10) unsigned NOT NULL DEFAULT 0,
+			completion_tokens int(10) unsigned NOT NULL DEFAULT 0,
+			credits_delta int(11) NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'ok',
+			error_code varchar(64) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_created (workspace_id,created_at)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {

@@ -208,6 +208,67 @@ final class Rest {
 			)
 		);
 
+		// AI Native Engine
+		register_rest_route(
+			$ns,
+			'/saas/ai/catalog',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => array( self::class, 'require_login' ),
+				'callback'            => array( self::class, 'ai_catalog' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/ai/generate',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'ai_generate' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/ai/rewrite',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'ai_rewrite' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/ai/tokens',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'ai_tokens' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/ai/translate',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'ai_translate' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/ai/ledger',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => self::guard( 'viewer' ),
+				'callback'            => array( self::class, 'ai_ledger' ),
+			)
+		);
+
 		// Template library
 		register_rest_route(
 			$ns,
@@ -460,6 +521,68 @@ final class Rest {
 			return new WP_Error( 'lt_domain_not_found', '域名记录不存在。', array( 'status' => 404 ) );
 		}
 		return new WP_REST_Response( array( 'deleted' => true ), 200 );
+	}
+
+	public static function ai_catalog(): WP_REST_Response {
+		return new WP_REST_Response( array( 'items' => AiService::compact_catalog() ), 200 );
+	}
+
+	public static function ai_generate( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$p   = is_array( $p ) ? $p : array();
+		$res = AiService::generate_page(
+			(int) $request['wid'],
+			get_current_user_id(),
+			(string) ( $p['prompt'] ?? '' ),
+			(string) ( $p['industry'] ?? 'SaaS' ),
+			(string) ( $p['locale'] ?? 'zh-CN' ),
+			(string) ( $p['tone'] ?? 'professional' ),
+			(int) ( $p['landingId'] ?? 0 )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function ai_rewrite( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$p   = is_array( $p ) ? $p : array();
+		$res = AiService::rewrite_node(
+			(int) $request['wid'],
+			get_current_user_id(),
+			is_array( $p['node'] ?? null ) ? $p['node'] : array(),
+			(string) ( $p['goal'] ?? 'more_conversion' ),
+			(string) ( $p['locale'] ?? 'zh-CN' ),
+			(int) ( $p['landingId'] ?? 0 )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function ai_tokens( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$p   = is_array( $p ) ? $p : array();
+		$res = AiService::generate_tokens(
+			(int) $request['wid'],
+			get_current_user_id(),
+			(string) ( $p['brandDesc'] ?? '' ),
+			(string) ( $p['baseColor'] ?? '' ),
+			(int) ( $p['landingId'] ?? 0 )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function ai_translate( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$p   = is_array( $p ) ? $p : array();
+		$res = AiService::translate_landing(
+			(int) $request['wid'],
+			get_current_user_id(),
+			(int) ( $p['landingId'] ?? 0 ),
+			(string) ( $p['targetLocale'] ?? 'en-US' )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function ai_ledger( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( array( 'items' => AiService::ledger( (int) $request['wid'] ) ), 200 );
 	}
 
 	public static function list_templates( WP_REST_Request $request ): WP_REST_Response {

@@ -303,6 +303,34 @@ export const saasApi = {
     })
   },
 
+  aiGenerate(wid: number, payload: { prompt: string; industry?: string; locale?: string; tone?: string; landingId?: number }): Promise<{ engine: string; model: string; title: string; tokens: Record<string, any>; chrome: Record<string, any>; modules: ModuleNode[]; creditsRemaining: number }> {
+    return api(`/saas/workspaces/${wid}/ai/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  aiRewrite(wid: number, payload: { node: ModuleNode; goal: string; locale?: string; landingId?: number }): Promise<{ engine: string; node: ModuleNode; creditsRemaining: number }> {
+    return api(`/saas/workspaces/${wid}/ai/rewrite`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  aiTokens(wid: number, payload: { brandDesc: string; baseColor?: string; landingId?: number }): Promise<{ tokens: Record<string, any>; css: string; onPrimary: string; creditsRemaining: number }> {
+    return api(`/saas/workspaces/${wid}/ai/tokens`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  aiTranslate(wid: number, payload: { landingId: number; targetLocale: string }): Promise<{ engine: string; locale: string; wpPostId: number; previewUrl: string; landing: SaasLanding; creditsRemaining: number }> {
+    return api(`/saas/workspaces/${wid}/ai/translate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   listMedia(wid: number, query: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }> {
     const params = new URLSearchParams()
     if (query.search) params.set('search', query.search)

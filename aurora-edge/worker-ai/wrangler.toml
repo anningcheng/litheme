@@ -1,0 +1,7 @@
+name = "litheme-ai-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+AI_BASE_URL = "https://api.openai.com/v1"
+AI_MODEL = "gpt-4o-mini"

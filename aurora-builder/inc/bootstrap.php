@@ -39,6 +39,7 @@ foreach ([
 	'Saas\\Templates',
 	'Saas\\StaticCompiler',
 	'Saas\\Domains',
+	'Saas\\AiService',
 	'Saas\\MediaVault',
 	'Saas\\Router',
 	'Saas\\Rest',
