@@ -40,7 +40,18 @@ for (const entry of Object.values(studioManifest)) {
 }
 
 const entries = JSON.parse(readFileSync(resolve(themeDir, 'assets/theme-manifest.json'), 'utf8'))
-const frontFiles = new Set(Object.values(entries).flatMap((entry) => [entry.file, ...(entry.css || []), ...(entry.assets || [])]).filter(Boolean))
+const staticFrontAssets = [
+  'css/admin-commerce.css',
+  'css/content-paywall.css',
+  'css/qr-login.css',
+  'js/admin-commerce.js',
+  'js/content-guard.js',
+  'js/qr-login.js',
+]
+const frontFiles = new Set([
+  ...Object.values(entries).flatMap((entry) => [entry.file, ...(entry.css || []), ...(entry.assets || [])]).filter(Boolean),
+  ...staticFrontAssets.filter((file) => existsSync(resolve(themeDir, 'assets', file))),
+])
 for (const key of ['main.ts', 'ts/preview.ts', 'ts/menu-meta.ts', 'scss/account.scss']) {
   if (!entries[key]?.isEntry) throw new Error('Missing front-end entry ' + key)
 }

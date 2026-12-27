@@ -138,7 +138,15 @@ if (existsSync(studioManifestPath)) {
   }
 }
 
-const frontFiles = new Set()
+const staticFrontAssets = [
+  'css/admin-commerce.css',
+  'css/content-paywall.css',
+  'css/qr-login.css',
+  'js/admin-commerce.js',
+  'js/content-guard.js',
+  'js/qr-login.js',
+]
+const frontFiles = new Set(staticFrontAssets.filter((file) => existsSync(resolve(themeDir, 'assets', file))))
 if (existsSync(frontManifestPath)) {
   const frontManifest = JSON.parse(readFileSync(frontManifestPath, 'utf-8'))
   for (const key of ['main.ts', 'ts/preview.ts', 'ts/menu-meta.ts', 'scss/account.scss']) {
