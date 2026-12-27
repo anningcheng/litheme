@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.0.0';
+	public const VERSION = '1.1.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
@@ -37,7 +37,7 @@ final class Installer {
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates' );
 	}
 
 	public static function maybe_install(): void {
@@ -154,6 +154,30 @@ final class Installer {
 			PRIMARY KEY  (id),
 			KEY ws_created (workspace_id,created_at),
 			KEY ws_sha (workspace_id,sha256)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('templates')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			slug varchar(100) NOT NULL,
+			title varchar(160) NOT NULL DEFAULT '',
+			summary varchar(320) NOT NULL DEFAULT '',
+			category varchar(40) NOT NULL DEFAULT 'saas',
+			industry varchar(80) NOT NULL DEFAULT '',
+			locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			tier varchar(20) NOT NULL DEFAULT 'free',
+			cover_url varchar(500) NOT NULL DEFAULT '',
+			demo_url varchar(500) NOT NULL DEFAULT '',
+			tree_json longtext NULL,
+			tokens_json longtext NULL,
+			chrome_json longtext NULL,
+			tags_json text NULL,
+			uses_count int(10) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			sort_order int(11) NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY slug (slug),
+			KEY cat_status (status,category,sort_order)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {

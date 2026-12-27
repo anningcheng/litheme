@@ -113,7 +113,7 @@ Icons::reset();
 	</main>
 
 	<?php if ( 'none' !== ( $lt_chrome['footerMode'] ?? 'minimal' ) && ( ! empty( $lt_chrome['footerText'] ) || ! empty( $lt_chrome['showBadge'] ) ) ) : ?>
-		<footer class="lt-lp-footer">
+		<footer id="lt-lp-footer" class="lt-lp-footer">
 			<div class="lt-lp-footer__inner">
 				<?php if ( ! empty( $lt_chrome['footerText'] ) ) : ?>
 					<span><?php echo esc_html( (string) $lt_chrome['footerText'] ); ?></span>
@@ -123,6 +123,17 @@ Icons::reset();
 				<?php endif; ?>
 			</div>
 		</footer>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $lt_chrome['stickyCtaEnabled'] ) ) : ?>
+		<div id="lt-lp-sticky" class="lt-sticky-cta" data-lt-sticky-cta>
+			<div class="lt-sticky-cta__inner">
+				<span class="lt-sticky-cta__text"><?php echo esc_html( (string) ( $lt_chrome['stickyCtaText'] ?: $lt_page_title ) ); ?></span>
+				<a class="lt-btn lt-btn--primary lt-sticky-cta__btn" data-lt-track="sticky-cta" href="<?php echo esc_url( (string) ( $lt_chrome['stickyCtaUrl'] ?: '#contact' ) ); ?>">
+					<?php echo esc_html( (string) ( $lt_chrome['stickyCtaLabel'] ?: '立即咨询' ) ); ?>
+				</a>
+			</div>
+		</div>
 	<?php endif; ?>
 
 	<?php Icons::sprite(); ?>

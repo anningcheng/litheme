@@ -81,13 +81,17 @@ final class Landings {
 	 */
 	public static function default_chrome(): array {
 		return array(
-			'headerMode' => 'none',
-			'brandName'  => '',
-			'ctaLabel'   => '',
-			'ctaUrl'     => '#contact',
-			'footerMode' => 'minimal',
-			'footerText' => '',
-			'showBadge'  => true,
+			'headerMode'       => 'none',
+			'brandName'        => '',
+			'ctaLabel'         => '',
+			'ctaUrl'           => '#contact',
+			'footerMode'       => 'minimal',
+			'footerText'       => '',
+			'showBadge'        => true,
+			'stickyCtaEnabled' => false,
+			'stickyCtaText'    => '',
+			'stickyCtaLabel'   => '立即咨询',
+			'stickyCtaUrl'     => '#contact',
 		);
 	}
 
@@ -533,13 +537,17 @@ final class Landings {
 		if ( array_key_exists( 'chrome', $data ) && is_array( $data['chrome'] ) ) {
 			$merged                = array_merge( self::default_chrome(), $existing['chrome'], $data['chrome'] );
 			$clean_chrome          = array(
-				'headerMode' => in_array( $merged['headerMode'], array( 'none', 'minimal' ), true ) ? $merged['headerMode'] : 'none',
-				'brandName'  => mb_substr( sanitize_text_field( (string) $merged['brandName'] ), 0, 80 ),
-				'ctaLabel'   => mb_substr( sanitize_text_field( (string) $merged['ctaLabel'] ), 0, 40 ),
-				'ctaUrl'     => Sanitizer::url( (string) $merged['ctaUrl'] ),
-				'footerMode' => in_array( $merged['footerMode'], array( 'none', 'minimal' ), true ) ? $merged['footerMode'] : 'minimal',
-				'footerText' => mb_substr( sanitize_text_field( (string) $merged['footerText'] ), 0, 160 ),
-				'showBadge'  => ! empty( $merged['showBadge'] ),
+				'headerMode'       => in_array( $merged['headerMode'], array( 'none', 'minimal' ), true ) ? $merged['headerMode'] : 'none',
+				'brandName'        => mb_substr( sanitize_text_field( (string) $merged['brandName'] ), 0, 80 ),
+				'ctaLabel'         => mb_substr( sanitize_text_field( (string) $merged['ctaLabel'] ), 0, 40 ),
+				'ctaUrl'           => Sanitizer::url( (string) $merged['ctaUrl'] ),
+				'footerMode'       => in_array( $merged['footerMode'], array( 'none', 'minimal' ), true ) ? $merged['footerMode'] : 'minimal',
+				'footerText'       => mb_substr( sanitize_text_field( (string) $merged['footerText'] ), 0, 160 ),
+				'showBadge'        => ! empty( $merged['showBadge'] ),
+				'stickyCtaEnabled' => ! empty( $merged['stickyCtaEnabled'] ),
+				'stickyCtaText'    => mb_substr( sanitize_text_field( (string) $merged['stickyCtaText'] ), 0, 120 ),
+				'stickyCtaLabel'   => mb_substr( sanitize_text_field( (string) $merged['stickyCtaLabel'] ), 0, 40 ),
+				'stickyCtaUrl'     => Sanitizer::url( (string) $merged['stickyCtaUrl'] ),
 			);
 			$fields['chrome_json'] = wp_json_encode( $clean_chrome, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 			$formats[]             = '%s';
@@ -673,9 +681,29 @@ final class Landings {
 	}
 
 	/**
+	 * W3C WCAG relative luminance contrast picker (#ffffff or #0f172a).
+	 */
+	public static function contrast_color( string $hex ): string {
+		$h = ltrim( Sanitizer::color( $hex, '#2563eb' ), '#' );
+		if ( 3 === strlen( $h ) ) {
+			$h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
+		}
+		$rgb = array(
+			hexdec( substr( $h, 0, 2 ) ) / 255,
+			hexdec( substr( $h, 2, 2 ) ) / 255,
+			hexdec( substr( $h, 4, 2 ) ) / 255,
+		);
+		$lin = array_map( static fn( float $c ): float => $c <= 0.03928 ? $c / 12.92 : ( ( $c + 0.055 ) / 1.055 ) ** 2.4, $rgb );
+		$lum = 0.2126 * $lin[0] + 0.7152 * $lin[1] + 0.0722 * $lin[2];
+		$contrast_white = 1.05 / ( $lum + 0.05 );
+		$contrast_dark  = ( $lum + 0.05 ) / 0.05;
+		return $contrast_white >= $contrast_dark ? '#ffffff' : '#0f172a';
+	}
+
+	/**
 	 * Compile page-scoped Design Tokens into Litheme's native --lt-* CSS variables.
 	 */
-	public static function compile_tokens_css( array $tokens ): string {
+	public static function compile_tokens_css( array $tokens, string $scene_asset_url = '' ): string {
 		$t       = array_merge( self::default_tokens(), $tokens );
 		$primary = Sanitizer::color( $t['primary'], '#2563eb' );
 		$hover   = Sanitizer::color( $t['primaryHover'], '#1d4ed8' );
@@ -685,6 +713,8 @@ final class Landings {
 		$width   = Sanitizer::length( (string) $t['containerWidth'], '1200px' );
 		$rad_m   = Sanitizer::length( (string) $t['radiusM'], '8px' );
 		$rad_l   = Sanitizer::length( (string) $t['radiusL'], '14px' );
+		$on_pri  = self::contrast_color( $primary );
+		$scene   = '' !== $scene_asset_url ? $scene_asset_url : ( LITHEME_URI . 'assets/images/blue-hour.webp' );
 
 		$font_body = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 		$font_head = 'editorial' === $t['fontStyle']
@@ -693,6 +723,7 @@ final class Landings {
 
 		$vars = array(
 			'--lt-primary'          => $primary,
+			'--lt-on-primary'       => $on_pri,
 			'--lt-brand'            => $primary,
 			'--lt-color'            => $primary,
 			'--lt-primary-hover'    => $hover,
@@ -709,7 +740,7 @@ final class Landings {
 			'--lt-btn-radius'       => $rad_m,
 			'--lt-border-radius-l'  => $rad_l,
 			'--lt-radius'           => $rad_l,
-			'--lt-scene-image'      => 'url("' . esc_url_raw( LITHEME_URI . 'assets/images/blue-hour.webp' ) . '")',
+			'--lt-scene-image'      => 'url("' . esc_url_raw( $scene ) . '")',
 		);
 
 		$rules = '';
@@ -719,9 +750,9 @@ final class Landings {
 			}
 		}
 		$css = ':root{' . $rules . '}';
-		if ( '#ffffff' !== strtolower( $canvas ) ) {
-			$css .= 'body.lt-landing-page{background-color:' . $canvas . ';}';
-		}
+		$css .= 'html[data-lt-theme="dark"]{--lt-canvas:#090d16;--lt-ink:#f8fafc;}';
+		$css .= 'body.lt-landing-page{background-color:var(--lt-canvas);color:var(--lt-ink);}';
+		$css .= '.lt-btn--primary,.lt-btn.is-primary{color:var(--lt-on-primary,#ffffff);}';
 		return $css;
 	}
 

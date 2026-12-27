@@ -142,6 +142,27 @@ final class Rest {
 			)
 		);
 
+		// Template library
+		register_rest_route(
+			$ns,
+			'/saas/templates',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => array( self::class, 'require_login' ),
+				'callback'            => array( self::class, 'list_templates' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/from-template',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'clone_template' ),
+			)
+		);
+
 		// Tenant-isolated Media Vault
 		register_rest_route(
 			$ns,
@@ -311,6 +332,24 @@ final class Rest {
 
 	public static function duplicate_landing( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$res = Landings::duplicate( (int) $request['wid'], (int) $request['lid'], get_current_user_id() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function list_templates( WP_REST_Request $request ): WP_REST_Response {
+		$category = is_string( $request->get_param( 'category' ) ) ? (string) $request->get_param( 'category' ) : '';
+		$search   = is_string( $request->get_param( 'search' ) ) ? (string) $request->get_param( 'search' ) : '';
+		return new WP_REST_Response( array( 'items' => Templates::list_all( $category, $search ) ), 200 );
+	}
+
+	public static function clone_template( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$tpl_id = (int) ( $params['templateId'] ?? 0 );
+		$name   = isset( $params['name'] ) ? (string) $params['name'] : '';
+		$res    = Templates::clone_to_workspace( $tpl_id, (int) $request['wid'], get_current_user_id(), $name );
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}

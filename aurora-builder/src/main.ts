@@ -15,6 +15,7 @@ import './ts/modules/slider'
 import './ts/modules/tabs'
 import './ts/modules/typewriter'
 import './ts/modules/video'
+import './ts/modules/conversion'
 import './ts/commerce-public'
 
 const account = document.getElementById('lt-account-root')

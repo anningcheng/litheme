@@ -36,6 +36,7 @@ foreach ([
 	'Saas\\Installer',
 	'Saas\\Workspaces',
 	'Saas\\Landings',
+	'Saas\\Templates',
 	'Saas\\MediaVault',
 	'Saas\\Router',
 	'Saas\\Rest',

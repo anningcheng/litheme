@@ -42,6 +42,9 @@ final class ModuleRegistry {
 		'product-showcase' => \Litheme\Modules\Dynamic\ProductShowcaseModule::class,
 		'search-bar' => \Litheme\Modules\Dynamic\SearchBarModule::class,
 		'typewriter' => \Litheme\Modules\Dynamic\TypewriterModule::class,
+		'popup-modal' => \Litheme\Modules\Conversion\PopupModalModule::class,
+		'sticky-showcase' => \Litheme\Modules\Conversion\StickyShowcaseModule::class,
+		'lottie-motion' => \Litheme\Modules\Conversion\LottieMotionModule::class,
 	];
 
 	/**

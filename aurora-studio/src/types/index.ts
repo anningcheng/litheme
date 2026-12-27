@@ -244,6 +244,21 @@ export interface SaasLanding {
   updatedAt: string
 }
 
+export interface SaasTemplate {
+  id: number
+  slug: string
+  title: string
+  summary: string
+  category: string
+  industry: string
+  locale: string
+  tier: 'free' | 'pro'
+  usesCount: number
+  tags: string[]
+  tokens: Record<string, any>
+  chrome: Record<string, any>
+}
+
 export interface SaasMediaItem {
   id: number
   url: string

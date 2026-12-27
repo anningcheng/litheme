@@ -9,6 +9,7 @@ import type {
   PublishResult,
   SaasLanding,
   SaasMediaItem,
+  SaasTemplate,
   SaasWorkspace,
   SaasWorkspaceMember,
   SavedModule,
@@ -237,6 +238,21 @@ export const saasApi = {
   deleteLanding(wid: number, lid: number): Promise<{ deleted: boolean }> {
     return api<{ deleted: boolean }>(`/saas/workspaces/${wid}/landings/${lid}`, {
       method: 'DELETE',
+    })
+  },
+
+  listTemplates(query: { category?: string; search?: string } = {}): Promise<{ items: SaasTemplate[] }> {
+    const params = new URLSearchParams()
+    if (query.category && query.category !== 'all') params.set('category', query.category)
+    if (query.search) params.set('search', query.search)
+    const qs = params.toString()
+    return api<{ items: SaasTemplate[] }>(`/saas/templates${qs ? `?${qs}` : ''}`)
+  },
+
+  cloneTemplate(wid: number, payload: { templateId: number; name?: string }): Promise<{ item: SaasLanding }> {
+    return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings/from-template`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
   },
 

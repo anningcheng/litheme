@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import { NSpace, useMessage } from 'naive-ui'
 import LtIcon from '@/components/LtIcon.vue'
 import ProjectsView from './ProjectsView.vue'
+import TemplatesView from './TemplatesView.vue'
 import MediaLibraryView from './MediaLibraryView.vue'
 import TeamSettingsView from './TeamSettingsView.vue'
 import TenantMediaModal from './TenantMediaModal.vue'
@@ -16,7 +17,7 @@ const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp
 const config = window.LithemeStudio!
 const message = useMessage()
 
-type NavTab = 'projects' | 'media' | 'team'
+type NavTab = 'projects' | 'templates' | 'media' | 'team'
 const activeTab = ref<NavTab>('projects')
 const workspaces = ref<SaasWorkspace[]>(config.workspaces || [])
 const activeWorkspaceId = ref<number>(config.activeWorkspaceId || workspaces.value[0]?.id || 0)
@@ -134,8 +135,10 @@ onBeforeUnmount(() => {
       :preview-url="editingLanding.previewUrl"
       mode="landing"
       :workspace-id="activeWorkspace.id"
+      :landing="editingLanding"
       @exit="exitEditor"
       @published="refreshWorkspaces"
+      @landing-updated="(lp) => (editingLanding = lp)"
     />
   </template>
 
@@ -177,6 +180,16 @@ onBeforeUnmount(() => {
           <LtIcon name="layout-dashboard" :size="16" />
           <span>落地页项目</span>
           <span v-if="activeWorkspace" class="lt-saas__nav-badge">{{ activeWorkspace.landingCount }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="lt-saas__nav-item"
+          :class="{ 'is-active': activeTab === 'templates' }"
+          @click="activeTab = 'templates'"
+        >
+          <LtIcon name="sparkles" :size="16" />
+          <span>旗舰模板库</span>
         </button>
 
         <button
@@ -234,6 +247,11 @@ onBeforeUnmount(() => {
           :workspace="activeWorkspace"
           @open-editor="openEditor"
           @refresh="refreshWorkspaces"
+        />
+        <TemplatesView
+          v-else-if="activeTab === 'templates'"
+          :workspace="activeWorkspace"
+          @cloned="openEditor"
         />
         <MediaLibraryView
           v-else-if="activeTab === 'media'"

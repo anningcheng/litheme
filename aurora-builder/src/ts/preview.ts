@@ -743,6 +743,28 @@ interface Preview {
       return
     }
 
+    if (message.type === 'lt:landing-tokens') {
+      var tokEl = document.getElementById('lt-landing-tokens')
+      if (!tokEl) {
+        tokEl = document.createElement('style')
+        tokEl.id = 'lt-landing-tokens'
+        document.head.appendChild(tokEl)
+      }
+      if (typeof message.css === 'string') {
+        tokEl.textContent = message.css
+      }
+      if (typeof message.colorMode === 'string') {
+        var mode = message.colorMode
+        document.documentElement.dataset.ltDefault = mode
+        document.documentElement.dataset.ltMode = mode
+        document.documentElement.dataset.ltTheme =
+          mode === 'auto'
+            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : mode
+      }
+      return
+    }
+
     if (message.type === 'lt:show-chrome') {
       var region = document.querySelector(message.area === 'footer' ? '.footer' : '.header')
       document.querySelectorAll('.lt-chrome--active').forEach(function (el) {

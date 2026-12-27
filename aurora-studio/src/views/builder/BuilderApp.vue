@@ -20,6 +20,8 @@ import OutlinePanel from './OutlinePanel.vue'
 import InspectorPanel from './InspectorPanel.vue'
 import PageSettingsDrawer from './PageSettingsDrawer.vue'
 import ChromePanel from './ChromePanel.vue'
+import TokensDrawer from './TokensDrawer.vue'
+import LandingChromeDrawer from './LandingChromeDrawer.vue'
 import LtIcon from '@/components/LtIcon.vue'
 import { cleanForApi } from '@/lib/tree'
 import { setActiveWorkspaceId } from '@/services/api'
@@ -27,7 +29,7 @@ import { useBuilderStore } from '@/stores/builder'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewBridge } from '@/composables/usePreviewBridge'
 import { useCanvasDrag } from '@/composables/useCanvasDrag'
-import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SectionPreset } from '@/types'
+import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SaasLanding, SectionPreset } from '@/types'
 import '@/styles/builder/index.css'
 
 const props = defineProps<{
@@ -35,10 +37,12 @@ const props = defineProps<{
   previewUrl?: string
   mode?: 'site' | 'landing'
   workspaceId?: number
+  landing?: SaasLanding
 }>()
 const emit = defineEmits<{
   exit: []
   published: []
+  'landing-updated': [landing: SaasLanding]
 }>()
 
 const HistoryModal = defineAsyncComponent(() => import('./HistoryModal.vue'))
@@ -64,6 +68,9 @@ const device = computed({get:()=>store.device,set:value=>{store.device=value}})
 const leftDock = ref<'none' | 'add' | 'outline'>('none')
 const cleanPreview = ref(false)
 const showPageSettings = ref(false)
+const showTokensDrawer = ref(false)
+const showLandingChrome = ref(false)
+const activeLanding = ref<SaasLanding | null>(props.landing || null)
 const chromeArea = ref<ChromeArea | null>(null)
 const settingsStore = useSettingsStore()
 const showHistory = ref(false)
@@ -193,6 +200,7 @@ async function load(): Promise<void> {
   }
   try {
     const payload = await bridge.loadBuilder(resolvedPageId.value)
+    if (payload.landing) activeLanding.value = payload.landing
     store.hydrate(payload)
     readDraft()
   } catch (error) {
@@ -221,9 +229,40 @@ function closeLeftDock(): void {
   insertAfterNodeId.value = null
 }
 
+function openTokensDrawer(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  store.selectNode(null)
+  showPageSettings.value = false
+  showLandingChrome.value = false
+  showTokensDrawer.value = !showTokensDrawer.value
+}
+
+function openLandingChromeDrawer(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  store.selectNode(null)
+  showPageSettings.value = false
+  showTokensDrawer.value = false
+  showLandingChrome.value = !showLandingChrome.value
+}
+
+function previewLandingTokens(payload: { css: string; colorMode: string }): void {
+  iframe.value?.contentWindow?.postMessage(
+    { type: 'lt:landing-tokens', css: payload.css, colorMode: payload.colorMode },
+    window.location.origin,
+  )
+}
+
+function onLandingMetaSaved(updated: SaasLanding, reloadIframe = false): void {
+  activeLanding.value = updated
+  emit('landing-updated', updated)
+  if (reloadIframe && iframe.value) {
+    iframe.value.src = resolvedPreviewUrl.value + '&_t=' + Date.now()
+  }
+}
+
 function openChrome(area: ChromeArea, scroll = false): void {
   if (isLandingMode.value) {
-    message.info('落地页采用独立页头页脚模式，可在工作台项目设置中配置。')
+    openLandingChromeDrawer()
     return
   }
   if (!config.canEditTheme) {
@@ -572,6 +611,8 @@ onBeforeUnmount(() => {
           </template>
           查找模块、定位页面内容或执行操作
         </n-tooltip>
+        <ToolButton v-if="isLandingMode && activeLanding" label="设计令牌 (换肤)" icon="palette" :active="showTokensDrawer" @click="openTokensDrawer"/>
+        <ToolButton v-if="isLandingMode && activeLanding" label="单页导航与转化条" icon="panel-top" :active="showLandingChrome" @click="openLandingChromeDrawer"/>
         <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
         <n-button quaternary aria-label="导入导出" class="lt-transfer-trigger" @click="showImportExport=true">
           <template #icon><LtIcon name="download" :size="16"/></template><span class="lt-wide-label">导入导出</span>
@@ -589,7 +630,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || chromeArea}">
+    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || showTokensDrawer || showLandingChrome || chromeArea}">
       <div
         class="lt-ve__stage"
         :class="{
@@ -658,6 +699,23 @@ onBeforeUnmount(() => {
       />
 
       <ChromePanel v-if="!isLandingMode" v-model:area="chromeArea" @preview="bridge.previewChrome"/>
+
+      <TokensDrawer
+        v-if="isLandingMode && activeLanding && workspaceId"
+        v-model:show="showTokensDrawer"
+        :workspace-id="workspaceId"
+        :landing="activeLanding"
+        @preview="previewLandingTokens"
+        @saved="(lp) => onLandingMetaSaved(lp, false)"
+      />
+
+      <LandingChromeDrawer
+        v-if="isLandingMode && activeLanding && workspaceId"
+        v-model:show="showLandingChrome"
+        :workspace-id="workspaceId"
+        :landing="activeLanding"
+        @saved="(lp) => onLandingMetaSaved(lp, true)"
+      />
 
       <PageSettingsDrawer
         v-model:show="showPageSettings"
