@@ -76,8 +76,8 @@ watch(show, (open) => {
 </script>
 
 <template>
-  <StudioDrawer :show="show" title="A/B 测试与多语言变体" :width="420" @close="show = false">
-    <div style="display: flex; flex-direction: column; gap: 14px">
+  <StudioDrawer :show="show" title="A/B 测试与多语言变体" :width="390" @close="show = false">
+    <div class="lt-saas-drawer-body" style="display: flex; flex-direction: column; gap: 14px">
       <div style="display: flex; gap: 8px">
         <n-input v-model:value="newLabel" size="small" placeholder="新变体名称（如：B版-痛点标题）" />
         <n-button size="small" type="primary" :loading="creating" @click="createVariant">

@@ -234,14 +234,21 @@ function closeLeftDock(): void {
   insertAfterNodeId.value = null
 }
 
-function openAbDrawer(): void {
-  if (cleanPreview.value) setCleanPreviewMode(false)
-  store.selectNode(null)
+function closeAllRightDrawers(): void {
   showPageSettings.value = false
   showTokensDrawer.value = false
   showLandingChrome.value = false
   showAiDrawer.value = false
-  showAbDrawer.value = !showAbDrawer.value
+  showAbDrawer.value = false
+  chromeArea.value = null
+}
+
+function openAbDrawer(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  const next = !showAbDrawer.value
+  closeAllRightDrawers()
+  if (next) store.selectNode(null)
+  showAbDrawer.value = next
 }
 
 function onSwitchVariant(v: SaasAbVariantRow): void {
@@ -251,10 +258,9 @@ function onSwitchVariant(v: SaasAbVariantRow): void {
 
 function openAiDrawer(): void {
   if (cleanPreview.value) setCleanPreviewMode(false)
-  showPageSettings.value = false
-  showTokensDrawer.value = false
-  showLandingChrome.value = false
-  showAiDrawer.value = !showAiDrawer.value
+  const next = !showAiDrawer.value
+  closeAllRightDrawers()
+  showAiDrawer.value = next
 }
 
 async function onAiGenerated(payload: { modules: ModuleNode[]; tokens: Record<string, any>; chrome: Record<string, any>; title: string }): Promise<void> {
@@ -294,18 +300,18 @@ async function onAiTokens(payload: { tokens: Record<string, any>; css: string })
 
 function openTokensDrawer(): void {
   if (cleanPreview.value) setCleanPreviewMode(false)
-  store.selectNode(null)
-  showPageSettings.value = false
-  showLandingChrome.value = false
-  showTokensDrawer.value = !showTokensDrawer.value
+  const next = !showTokensDrawer.value
+  closeAllRightDrawers()
+  if (next) store.selectNode(null)
+  showTokensDrawer.value = next
 }
 
 function openLandingChromeDrawer(): void {
   if (cleanPreview.value) setCleanPreviewMode(false)
-  store.selectNode(null)
-  showPageSettings.value = false
-  showTokensDrawer.value = false
-  showLandingChrome.value = !showLandingChrome.value
+  const next = !showLandingChrome.value
+  closeAllRightDrawers()
+  if (next) store.selectNode(null)
+  showLandingChrome.value = next
 }
 
 function previewLandingTokens(payload: { css: string; colorMode: string }): void {
@@ -319,7 +325,8 @@ function onLandingMetaSaved(updated: SaasLanding, reloadIframe = false): void {
   activeLanding.value = updated
   emit('landing-updated', updated)
   if (reloadIframe && iframe.value) {
-    iframe.value.src = resolvedPreviewUrl.value + '&_t=' + Date.now()
+    const base = resolvedPreviewUrl.value
+    iframe.value.src = base + (base.includes('?') ? '&' : '?') + '_t=' + Date.now()
   }
 }
 
@@ -334,7 +341,7 @@ function openChrome(area: ChromeArea, scroll = false): void {
   }
   if (cleanPreview.value) setCleanPreviewMode(false)
   if (store.selectedId) store.selectNode(null)
-  showPageSettings.value = false
+  closeAllRightDrawers()
   chromeArea.value = area
   if (scroll) bridge.highlightChrome(area, true)
 }
@@ -343,10 +350,10 @@ watch(chromeArea, (area) => bridge.highlightChrome(area))
 function togglePageSettings(): void {
   if (cleanPreview.value) setCleanPreviewMode(false)
   const next = !showPageSettings.value
+  closeAllRightDrawers()
   if (next && store.selectedId) {
     store.selectNode(null)
   }
-  if (next) chromeArea.value = null
   showPageSettings.value = next
 }
 
@@ -354,8 +361,7 @@ function setCleanPreviewMode(next: boolean): void {
   cleanPreview.value = next
   if (next) {
     closeLeftDock()
-    showPageSettings.value = false
-    chromeArea.value = null
+    closeAllRightDrawers()
     if (store.selectedId) store.selectNode(null)
   }
   bridge.setCleanPreview(next)
@@ -366,8 +372,13 @@ watch(
   (id) => {
     if (id) {
       if (leftDock.value === 'add') closeLeftDock()
-      if (showPageSettings.value) showPageSettings.value = false
-      chromeArea.value = null
+      if (showPageSettings.value || showTokensDrawer.value || showLandingChrome.value || showAbDrawer.value || chromeArea.value) {
+        showPageSettings.value = false
+        showTokensDrawer.value = false
+        showLandingChrome.value = false
+        showAbDrawer.value = false
+        chromeArea.value = null
+      }
     }
     bridge.focusNodeInCanvas(id, false)
   },
@@ -552,8 +563,8 @@ function onKeydown(event: KeyboardEvent): void {
       setCleanPreviewMode(false)
       return
     }
-    if (showPageSettings.value) {
-      showPageSettings.value = false
+    if (showPageSettings.value || showTokensDrawer.value || showLandingChrome.value || showAiDrawer.value || showAbDrawer.value) {
+      closeAllRightDrawers()
       return
     }
     if (chromeArea.value && !typing) {
@@ -678,7 +689,6 @@ onBeforeUnmount(() => {
           v-if="isLandingMode && activeLanding"
           secondary
           type="primary"
-          size="small"
           @click="openAiDrawer"
         >
           <template #icon><LtIcon name="wand-sparkles" :size="15"/></template>

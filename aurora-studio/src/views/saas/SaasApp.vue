@@ -100,6 +100,7 @@ function onWorkspaceUpdated(updated: SaasWorkspace): void {
 }
 
 function openEditor(landing: SaasLanding): void {
+  activeTab.value = 'projects'
   editingLanding.value = landing
   editingPostId.value = landing.primaryPostId
   editingPreviewUrl.value = landing.previewUrl

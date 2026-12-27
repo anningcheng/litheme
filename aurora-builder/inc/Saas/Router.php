@@ -123,8 +123,8 @@ final class Router {
 			$raw = (string) get_query_var( Config::QUERY_LANDING );
 		} else {
 			$path = self::request_path();
-			if ( preg_match( '#^/p/([a-zA-Z0-9_-]+)/?$#', $path, $m ) ) {
-				$raw = $m[1];
+			if ( preg_match( '#^/p/([^/]+)/?$#', $path, $m ) ) {
+				$raw = rawurldecode( $m[1] );
 			}
 		}
 		return sanitize_title( $raw );
@@ -163,12 +163,30 @@ final class Router {
 			wp_die( 'Litheme SaaS 工作台前端尚未构建，请在 aurora-studio 目录运行 npm run build。', '工作台未就绪', array( 'response' => 503 ) );
 		}
 
-		$css_files = isset( $entry['css'] ) && is_array( $entry['css'] ) ? $entry['css'] : array();
-		foreach ( array( 'src/views/saas/SaasApp.vue', 'src/views/builder/BuilderApp.vue' ) as $chunk_key ) {
-			$chunk = Assets::manifest_entry( $chunk_key );
-			if ( $chunk && ! empty( $chunk['css'] ) && is_array( $chunk['css'] ) ) {
-				$css_files = array_merge( $css_files, $chunk['css'] );
+		$css_files = array();
+		$visited   = array();
+		$collect_css = static function ( string $key ) use ( &$collect_css, &$css_files, &$visited ): void {
+			if ( isset( $visited[ $key ] ) ) {
+				return;
 			}
+			$visited[ $key ] = true;
+			$chunk           = Assets::manifest_entry( $key );
+			if ( ! $chunk ) {
+				return;
+			}
+			if ( ! empty( $chunk['css'] ) && is_array( $chunk['css'] ) ) {
+				foreach ( $chunk['css'] as $c ) {
+					$css_files[] = $c;
+				}
+			}
+			if ( ! empty( $chunk['imports'] ) && is_array( $chunk['imports'] ) ) {
+				foreach ( $chunk['imports'] as $imp ) {
+					$collect_css( (string) $imp );
+				}
+			}
+		};
+		foreach ( array( 'src/main.ts', 'src/views/saas/SaasApp.vue', 'src/views/builder/BuilderApp.vue' ) as $chunk_key ) {
+			$collect_css( $chunk_key );
 		}
 		$css_files = array_values( array_unique( $css_files ) );
 

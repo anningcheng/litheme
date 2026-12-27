@@ -54,13 +54,23 @@ function config() {
   return window.LithemeStudio
 }
 
+function buildRestUrl(baseUrl: string, path: string): string {
+  const cleanBase = baseUrl.replace(/\/+$/, '')
+  const qIdx = path.indexOf('?')
+  if (qIdx === -1) return cleanBase + path
+  const routePart = path.slice(0, qIdx)
+  const queryPart = path.slice(qIdx + 1)
+  if (!queryPart) return cleanBase + routePart
+  const sep = cleanBase.includes('?') ? '&' : '?'
+  return `${cleanBase}${routePart}${sep}${queryPart}`
+}
+
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const cfg = config()
-  const base = cfg.restUrl.replace(/\/+$/, '')
   const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
   let response: Response
   try {
-    response = await fetch(base + path, {
+    response = await fetch(buildRestUrl(cfg.restUrl, path), {
       credentials: 'same-origin',
       ...init,
       headers: {

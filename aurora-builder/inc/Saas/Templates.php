@@ -138,6 +138,7 @@ final class Templates {
 			$user_id,
 			array(
 				'name'    => $name,
+				'slug'    => $tpl['slug'] . '-' . substr( bin2hex( random_bytes( 3 ) ), 0, 6 ),
 				'locale'  => $tpl['locale'],
 				'modules' => $tpl['modules'],
 			)

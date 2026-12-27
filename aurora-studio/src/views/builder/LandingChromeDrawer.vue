@@ -67,7 +67,8 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <StudioDrawer :show="show" title="单页导航与悬浮转化条" @close="show = false">
+  <StudioDrawer :show="show" title="单页导航与悬浮转化条" :width="390" @close="show = false">
+    <div class="lt-saas-drawer-body">
     <n-form label-placement="top" size="small">
       <n-form-item label="独立页头">
         <n-select
@@ -130,6 +131,7 @@ async function save(): Promise<void> {
         <n-input v-model:value="form.footerText" placeholder="© 2026 Your Brand. All rights reserved." />
       </n-form-item>
     </n-form>
+    </div>
 
     <template #footer>
       <n-space justify="end">

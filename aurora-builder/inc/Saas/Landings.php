@@ -835,17 +835,19 @@ final class Landings {
 
 	private static function unique_slug( string $source ): string {
 		global $wpdb;
-		$base = sanitize_title( $source );
+		// Strip percent-encoded UTF-8 sequences and non-ASCII chars so URLs stay clean & portable.
+		$ascii = strtolower( trim( preg_replace( '/[^a-zA-Z0-9]+/', '-', remove_accents( $source ) ) ?? '' ) );
+		$base  = trim( preg_replace( '/-+/', '-', $ascii ) ?? '', '-' );
 		if ( '' === $base || strlen( $base ) < 3 ) {
 			$base = 'lp-' . substr( bin2hex( random_bytes( 4 ) ), 0, 6 );
 		}
-		$base = substr( $base, 0, 64 );
+		$base = substr( $base, 0, 56 );
 		$tbl  = Config::table( 'landings' );
 		$slug = $base;
 		$i    = 0;
 		while ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tbl} WHERE slug = %s LIMIT 1", $slug ) ) ) {
 			$i++;
-			$slug = substr( $base, 0, 56 ) . '-' . substr( bin2hex( random_bytes( 3 ) ), 0, 6 );
+			$slug = substr( $base, 0, 48 ) . '-' . substr( bin2hex( random_bytes( 3 ) ), 0, 6 );
 			if ( $i > 10 ) {
 				$slug = 'lp-' . bin2hex( random_bytes( 6 ) );
 				break;

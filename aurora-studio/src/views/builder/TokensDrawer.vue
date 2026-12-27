@@ -128,8 +128,8 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <StudioDrawer :show="show" title="设计令牌 (Design Tokens)" @close="show = false">
-    <div style="display: flex; flex-direction: column; gap: 16px">
+  <StudioDrawer :show="show" title="设计令牌 (Design Tokens)" :width="390" @close="show = false">
+    <div class="lt-saas-drawer-body" style="display: flex; flex-direction: column; gap: 16px">
       <div>
         <div style="font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px">一键品牌色板</div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">

@@ -288,44 +288,32 @@ watch(statusFilter, () => { void load() })
 
               <n-tooltip v-if="canEdit">
                 <template #trigger>
-                  <n-button size="small" secondary @click="publishStatic(item)">
-                    <template #icon><LtIcon name="cloud-upload" :size="14" /></template>
-                  </n-button>
-                </template>
-                一键静态编译发布
-              </n-tooltip>
-
-              <n-tooltip v-if="canEdit">
-                <template #trigger>
-                  <n-button size="small" secondary @click="downloadZip(item)">
-                    <template #icon><LtIcon name="download" :size="14" /></template>
-                  </n-button>
-                </template>
-                导出纯静态 HTML ZIP 包
-              </n-tooltip>
-
-              <n-tooltip v-if="canEdit">
-                <template #trigger>
                   <n-button size="small" secondary @click="openLandingSettings(item)">
                     <template #icon><LtIcon name="settings" :size="14" /></template>
                   </n-button>
                 </template>
                 路径、SEO 与独立页头设置
               </n-tooltip>
+            </div>
 
-              <n-tooltip v-if="canEdit">
+            <div v-if="canEdit" class="lt-lp-card__tools">
+              <n-button size="tiny" quaternary @click="publishStatic(item)">
+                <template #icon><LtIcon name="cloud-upload" :size="13" /></template>
+                静态发布
+              </n-button>
+              <n-button size="tiny" quaternary @click="downloadZip(item)">
+                <template #icon><LtIcon name="download" :size="13" /></template>
+                导出 ZIP
+              </n-button>
+              <n-button size="tiny" quaternary @click="duplicateItem(item)">
+                <template #icon><LtIcon name="copy" :size="13" /></template>
+                复制
+              </n-button>
+              <n-popconfirm @positive-click="deleteItem(item)">
                 <template #trigger>
-                  <n-button size="small" secondary @click="duplicateItem(item)">
-                    <template #icon><LtIcon name="copy" :size="14" /></template>
-                  </n-button>
-                </template>
-                复制副本
-              </n-tooltip>
-
-              <n-popconfirm v-if="canEdit" @positive-click="deleteItem(item)">
-                <template #trigger>
-                  <n-button size="small" quaternary type="error">
-                    <template #icon><LtIcon name="trash-2" :size="14" /></template>
+                  <n-button size="tiny" quaternary type="error">
+                    <template #icon><LtIcon name="trash-2" :size="13" /></template>
+                    删除
                   </n-button>
                 </template>
                 确定永久删除落地页「{{ item.name }}」吗？
@@ -338,7 +326,7 @@ watch(statusFilter, () => { void load() })
       <div v-else class="lt-empty-box">
         <LtIcon name="rocket" :size="36" style="color: #2563eb" />
         <h3>创建你的第一个高转化落地页</h3>
-        <p>内置 32 个高颜值落地页模块与独立 Design Tokens，支持拖拽微调与一键发布。</p>
+        <p>内置 40 个高转化落地页模块与独立 Design Tokens，支持拖拽微调、AI 生成与一键静态发布。</p>
         <n-button v-if="canEdit" type="primary" @click="openCreateModal">
           <template #icon><LtIcon name="plus" :size="16" /></template>
           立即创建落地页

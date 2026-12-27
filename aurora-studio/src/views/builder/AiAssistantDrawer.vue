@@ -135,7 +135,8 @@ async function runTranslate(): Promise<void> {
 </script>
 
 <template>
-  <StudioDrawer :show="show" title="AI 智能建页助手" :width="400" @close="show = false">
+  <StudioDrawer :show="show" title="AI 智能建页助手" :width="390" @close="show = false">
+    <div class="lt-saas-drawer-body">
     <n-tabs v-model:value="tab" type="segment" size="small" style="margin-bottom: 14px">
       <n-tab-pane name="generate" tab="一键生页">
         <n-form label-placement="top" size="small" style="margin-top: 10px">
@@ -258,5 +259,6 @@ async function runTranslate(): Promise<void> {
         </n-form>
       </n-tab-pane>
     </n-tabs>
+    </div>
   </StudioDrawer>
 </template>

@@ -10,16 +10,33 @@
   color: #0f172a;
 }
 
+.lt-saas,
+.lt-saas *,
+.lt-saas *::before,
+.lt-saas *::after,
+.lt-saas-drawer-body,
+.lt-saas-drawer-body * {
+  box-sizing: border-box;
+}
+
+.lt-saas-drawer-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
 .lt-saas__sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   background: #ffffff;
   border-right: 1px solid #e2e8f0;
   padding: 18px 14px;
-  gap: 16px;
+  gap: 14px;
 }
 
 .lt-saas__brand {
@@ -331,6 +348,41 @@
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid #f1f5f9;
+}
+
+.lt-lp-card__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed #f1f5f9;
+}
+
+.lt-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.lt-plan-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.lt-plan-card__features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  flex: 1;
+  font-size: 12.5px;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* Media grid & uploader */

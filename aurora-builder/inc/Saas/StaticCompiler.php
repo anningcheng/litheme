@@ -105,13 +105,18 @@ final class StaticCompiler {
 
 		$beacon_url = $portable ? '' : esc_url_raw( rest_url( CoreRest::NS . '/public/beacon' ) );
 		$leads_url  = esc_url_raw( rest_url( CoreRest::NS . '/public/leads' ) );
-		$body_cls   = array_merge( array( 'lt-landing-page', 'lt-style-showcase' ), \Litheme\Core\Theme::first_module_body_classes( $tree ) );
+		$body_cls   = array_merge(
+			array( 'lt-landing-page', 'lt-style-showcase' ),
+			! empty( $chrome['stickyCtaEnabled'] ) ? array( 'has-sticky-cta' ) : array(),
+			\Litheme\Core\Theme::first_module_body_classes( $tree )
+		);
 
 		$chrome_css = '.lt-lp-header{position:sticky;top:0;z-index:40;backdrop-filter:blur(12px);background:rgba(255,255,255,.88);border-bottom:1px solid rgba(15,23,42,.08)}'
 			. 'html[data-lt-theme="dark"] .lt-lp-header{background:rgba(15,23,42,.85);border-color:rgba(255,255,255,.08)}'
 			. '.lt-lp-header__inner{max-width:var(--lt-container,1200px);margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}'
 			. '.lt-lp-header__brand{font-weight:700;font-size:17px;color:var(--lt-ink,#0f172a);text-decoration:none}'
 			. '.lt-lp-footer{padding:28px 20px;border-top:1px solid rgba(15,23,42,.08);text-align:center;font-size:13px;color:#64748b}'
+			. 'body.has-sticky-cta .lt-lp-footer{padding-bottom:88px}'
 			. '.lt-lp-footer__inner{max-width:var(--lt-container,1200px);margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;align-items:center}'
 			. '.lt-lp-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(37,99,235,.08);color:#2563eb;font-size:12px;font-weight:500;text-decoration:none}';
 

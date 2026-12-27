@@ -142,13 +142,12 @@ watch(() => props.workspace.id, () => { void load() }, { immediate: true })
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 20px">
+        <div class="lt-plan-grid">
           <div
             v-for="plan in billing.plans"
             :key="plan.tierCode"
-            class="lt-panel-card"
+            class="lt-panel-card lt-plan-card"
             :style="{
-              marginBottom: 0,
               borderColor: billing.currentTier.tierCode === plan.tierCode ? '#2563eb' : '#e2e8f0',
               borderWidth: billing.currentTier.tierCode === plan.tierCode ? '2px' : '1px',
             }"
@@ -160,7 +159,7 @@ watch(() => props.workspace.id, () => { void load() }, { immediate: true })
             <div style="font-size: 24px; font-weight: 700; margin: 10px 0 12px; color: #0f172a">
               {{ formatPrice(plan.priceCnyMonthly, plan.priceUsdMonthly) }}
             </div>
-            <ul style="list-style: none; padding: 0; margin: 0 0 16px; font-size: 12.5px; color: #475569; display: flex; flex-direction: column; gap: 6px">
+            <ul class="lt-plan-card__features">
               <li>✓ 落地页上限：{{ plan.maxPages < 0 ? '无限' : plan.maxPages + ' 页' }}</li>
               <li>✓ 自定义域名：{{ plan.maxDomains < 0 ? '无限' : plan.maxDomains + ' 个' }}</li>
               <li>✓ 媒体存储：{{ plan.maxStorageMb >= 1024 ? (plan.maxStorageMb / 1024).toFixed(0) + ' GB' : plan.maxStorageMb + ' MB' }}</li>
