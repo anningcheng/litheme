@@ -49,7 +49,7 @@ foreach ( \Litheme\Core\Theme::first_module_body_classes( $lt_tree ) as $cls ) {
 Icons::reset();
 ?>
 <!doctype html>
-<html lang="<?php echo esc_attr( str_replace( '_', '-', (string) ( $lt_landing['defaultLocale'] ?? 'zh-CN' ) ) ); ?>" data-lt-default="<?php echo esc_attr( $lt_mode ); ?>" data-lt-theme="<?php echo 'dark' === $lt_mode ? 'dark' : 'light'; ?>">
+<html lang="<?php echo esc_attr( str_replace( '_', '-', (string) ( $lt_landing['defaultLocale'] ?? 'zh-CN' ) ) ); ?>" data-lt-default="<?php echo esc_attr( $lt_mode ); ?>" data-lt-theme="<?php echo 'dark' === $lt_mode ? 'dark' : 'light'; ?>" data-lt-landing-id="<?php echo (int) ( $lt_landing['id'] ?? 0 ); ?>" data-lt-variant="A" data-lt-locale="<?php echo esc_attr( (string) ( $lt_landing['defaultLocale'] ?? 'zh-CN' ) ); ?>" data-lt-leads-api="<?php echo esc_url( rest_url( CoreRest::NS . '/public/leads' ) ); ?>" data-lt-beacon="<?php echo esc_url( rest_url( CoreRest::NS . '/public/beacon' ) ); ?>">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">

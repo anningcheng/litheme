@@ -440,3 +440,146 @@
   .lt-motion-orb { animation: none; }
   .lt-node[data-lt-animate] { opacity: 1 !important; transform: none !important; transition: none !important; }
 }
+
+/* Multi-Step Lead Capture Form */
+.lt-lead-card {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 32px;
+  border-radius: 18px;
+  background: var(--lt-canvas, #ffffff);
+  color: var(--lt-ink, #0f172a);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+}
+.lt-lead-card__title { margin: 0 0 8px; font-size: 24px; text-align: center; }
+.lt-lead-card__desc { margin: 0 0 22px; font-size: 14.5px; opacity: 0.78; text-align: center; line-height: 1.6; }
+.lt-lead-progress {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.lt-lead-progress span {
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.14);
+  opacity: 0.7;
+}
+.lt-lead-progress span.is-active {
+  background: rgba(37, 99, 235, 0.14);
+  color: var(--lt-primary, #2563eb);
+  opacity: 1;
+}
+.lt-lead-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.lt-lead-field__label { font-size: 13px; font-weight: 600; }
+.lt-lead-field__label em { font-style: normal; color: #e11d48; }
+.lt-lead-field__input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--lt-btn-radius, 8px);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+.lt-lead-field__input:focus {
+  outline: none;
+  border-color: var(--lt-primary, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.lt-lead-form__btn { width: 100%; justify-content: center; gap: 8px; margin-top: 6px; }
+.lt-lead-step__actions { display: flex; gap: 10px; margin-top: 8px; }
+.lt-lead-step__actions .lt-lead-form__btn { margin-top: 0; flex: 1; }
+.lt-lead-form__msg {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+.lt-lead-form__msg.is-error {
+  background: rgba(225, 29, 72, 0.1);
+  color: #be123c;
+}
+.lt-lead-card__note {
+  margin: 14px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+/* WeChat Lead Card */
+.lt-wx-lead {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px;
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: var(--lt-canvas, #ffffff);
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+.lt-wx-lead__qr img { width: 180px; height: 180px; object-fit: cover; border-radius: 12px; display: block; }
+.lt-wx-lead__placeholder {
+  width: 180px;
+  height: 180px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.lt-wx-lead__badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.lt-wx-lead__title { margin: 0 0 8px; font-size: 20px; }
+.lt-wx-lead__desc { margin: 0 0 14px; font-size: 14px; opacity: 0.78; line-height: 1.6; }
+.lt-wx-lead__copy { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lt-wx-lead__copy code {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.14);
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .lt-wx-lead { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .lt-wx-lead__copy { justify-content: center; }
+}
+
+/* Global Contact (WhatsApp / Calendly) */
+.lt-global-contact { display: flex; flex-direction: column; gap: 12px; }
+.lt-global-contact.lt-align-center { align-items: center; text-align: center; }
+.lt-global-contact__title { margin: 0; font-size: 24px; }
+.lt-global-contact__desc { margin: 0; max-width: 560px; opacity: 0.78; line-height: 1.6; }
+.lt-global-contact__actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.lt-btn--wa {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border-color: #16a34a !important;
+}
+.lt-btn--wa:hover { background: #15803d !important; }

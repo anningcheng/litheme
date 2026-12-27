@@ -142,10 +142,160 @@ function initStickyCta(): void {
   window.addEventListener('scroll', update, { passive: true })
 }
 
+function initLeadForms(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('[data-lt-lead-form]').forEach((card) => {
+    if (card.dataset.ltBound === '1') return
+    card.dataset.ltBound = '1'
+    const form = card.querySelector<HTMLFormElement>('form')
+    if (!form) return
+    const msgBox = card.querySelector<HTMLElement>('[data-lt-form-msg]')
+    const pane1 = card.querySelector<HTMLElement>('[data-step-pane="1"]')
+    const pane2 = card.querySelector<HTMLElement>('[data-step-pane="2"]')
+    const dots = Array.from(card.querySelectorAll<HTMLElement>('[data-step-dot]'))
+
+    const showMsg = (text: string, isError = false, htmlLink = '') => {
+      if (!msgBox) return
+      msgBox.hidden = false
+      msgBox.classList.toggle('is-error', isError)
+      msgBox.textContent = text
+      if (htmlLink) {
+        const a = document.createElement('a')
+        a.href = htmlLink
+        a.target = '_blank'
+        a.rel = 'noopener'
+        a.textContent = ' 点击立即下载资料 →'
+        a.style.fontWeight = '600'
+        a.style.marginLeft = '6px'
+        msgBox.appendChild(a)
+      }
+    }
+
+    const setStep = (step: 1 | 2) => {
+      if (pane1) pane1.hidden = step !== 1
+      if (pane2) pane2.hidden = step !== 2
+      dots.forEach((d) => d.classList.toggle('is-active', Number(d.dataset.stepDot) === step))
+    }
+
+    card.querySelector('[data-lt-step-next]')?.addEventListener('click', () => {
+      if (!pane1) return
+      const inputs = Array.from(pane1.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select'))
+      for (const el of inputs) {
+        if (el.hasAttribute('required') && !el.value.trim()) {
+          showMsg('请先完整填写第 1 步中的必填信息。', true)
+          el.focus()
+          return
+        }
+      }
+      if (msgBox) msgBox.hidden = true
+      setStep(2)
+    })
+
+    card.querySelector('[data-lt-step-prev]')?.addEventListener('click', () => setStep(1))
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      if (isPreview()) {
+        showMsg('编辑预览模式下不会真实入库；发布后访客提交将自动进入线索 CRM 并触发通知。', false)
+        return
+      }
+      const fd = new FormData(form)
+      const fields: Record<string, string> = {}
+      let hp = ''
+      fd.forEach((val, key) => {
+        if (key === '_lt_hp') hp = String(val)
+        else fields[key] = String(val).trim()
+      })
+      const requiredEls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[required]'))
+      for (const el of requiredEls) {
+        if (!el.value.trim()) {
+          showMsg('请完整填写所有必填项。', true)
+          el.focus()
+          return
+        }
+      }
+
+      const rootEl = document.documentElement
+      const landingId = Number(rootEl.dataset.ltLandingId || '0')
+      const endpoint = rootEl.dataset.ltLeadsApi || `${(window as any).LithemeFront?.restUrl || '/wp-json/litheme/v1/'}public/leads`
+      let utm: Record<string, string> = {}
+      try {
+        utm = JSON.parse(sessionStorage.getItem(`lt:utm:${landingId}`) || '{}')
+      } catch {}
+
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+      if (submitBtn) submitBtn.disabled = true
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            landingId,
+            formNodeId: card.dataset.ltLeadForm || '',
+            locale: rootEl.dataset.ltLocale || 'zh-CN',
+            variantKey: rootEl.dataset.ltVariant || 'A',
+            referrer: document.referrer,
+            utm,
+            _lt_hp: hp,
+            fields,
+          }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          showMsg(data?.message || '提交失败，请稍后重试。', true)
+          return
+        }
+        form.reset()
+        setStep(1)
+        const redirect = card.dataset.redirect || ''
+        const download = card.dataset.download || ''
+        showMsg(card.dataset.success || '提交成功！', false, download)
+        if (redirect) {
+          window.setTimeout(() => { window.location.href = redirect }, 900)
+        }
+      } catch {
+        showMsg('网络异常，请稍后重试。', true)
+      } finally {
+        if (submitBtn) submitBtn.disabled = false
+      }
+    })
+  })
+}
+
+function initCopyButtons(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-lt-copy-text]').forEach((btn) => {
+    if (btn.dataset.ltBound === '1') return
+    btn.dataset.ltBound = '1'
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.ltCopyText || ''
+      if (!text) return
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+      }
+      const span = btn.querySelector('span')
+      if (span) {
+        const orig = span.textContent
+        span.textContent = '已复制 ✓'
+        window.setTimeout(() => { span.textContent = orig }, 1800)
+      }
+    })
+  })
+}
+
 export function mountConversion(root: ParentNode = document): void {
   initPopups(root)
   initStickyShowcase(root)
   initAnimations(root)
+  initLeadForms(root)
+  initCopyButtons(root)
 }
 
 mountConversion(document)

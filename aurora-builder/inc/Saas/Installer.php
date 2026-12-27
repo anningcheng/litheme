@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.3.0';
+	public const VERSION = '1.4.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
@@ -37,7 +37,7 @@ final class Installer {
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger', 'leads', 'webhooks', 'webhook_logs', 'events' );
 	}
 
 	public static function maybe_install(): void {
@@ -229,6 +229,78 @@ final class Installer {
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY ws_created (workspace_id,created_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('leads')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			landing_id bigint(20) unsigned NOT NULL,
+			locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			variant_key varchar(16) NOT NULL DEFAULT 'A',
+			form_node_id varchar(64) NOT NULL DEFAULT '',
+			contact_name varchar(120) NOT NULL DEFAULT '',
+			contact_email varchar(190) NOT NULL DEFAULT '',
+			contact_phone varchar(40) NOT NULL DEFAULT '',
+			fields_json longtext NULL,
+			utm_json text NULL,
+			referrer varchar(500) NOT NULL DEFAULT '',
+			device varchar(32) NOT NULL DEFAULT 'desktop',
+			country varchar(32) NOT NULL DEFAULT '',
+			ip_hash char(64) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'new',
+			notes text NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_created (workspace_id,created_at),
+			KEY ws_landing (workspace_id,landing_id),
+			KEY ws_status (workspace_id,status),
+			KEY contact_email (contact_email)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('webhooks')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			landing_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			channel varchar(24) NOT NULL DEFAULT 'webhook',
+			name varchar(100) NOT NULL DEFAULT '',
+			config_encrypted longtext NULL,
+			events_json text NULL,
+			is_active tinyint(1) unsigned NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_active (workspace_id,is_active)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('webhook_logs')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			webhook_id bigint(20) unsigned NOT NULL,
+			event_type varchar(40) NOT NULL DEFAULT '',
+			ref_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			http_status int(11) NOT NULL DEFAULT 0,
+			response_snippet varchar(255) NOT NULL DEFAULT '',
+			attempt tinyint(3) unsigned NOT NULL DEFAULT 1,
+			next_retry_at datetime DEFAULT NULL,
+			status varchar(20) NOT NULL DEFAULT 'ok',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY wh_created (webhook_id,created_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('events')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			landing_id bigint(20) unsigned NOT NULL,
+			variant_key varchar(16) NOT NULL DEFAULT 'A',
+			locale varchar(16) NOT NULL DEFAULT 'zh-CN',
+			event_type varchar(24) NOT NULL DEFAULT 'pageview',
+			target_label varchar(80) NOT NULL DEFAULT '',
+			scroll_depth tinyint(3) unsigned NOT NULL DEFAULT 0,
+			utm_source varchar(64) NOT NULL DEFAULT '',
+			visitor_hash char(32) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_time (workspace_id,created_at),
+			KEY landing_event (landing_id,event_type,created_at)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {

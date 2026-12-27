@@ -269,6 +269,93 @@ final class Rest {
 			)
 		);
 
+		// Leads CRM & Webhooks
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/leads',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => self::guard( 'viewer' ),
+				'callback'            => array( self::class, 'list_leads' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/leads/(?P<lead_id>\d+)',
+			array(
+				array(
+					'methods'             => 'PATCH',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'update_lead' ),
+				),
+				array(
+					'methods'             => 'DELETE',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'delete_lead' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/webhooks',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_webhooks' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'admin' ),
+					'callback'            => array( self::class, 'create_webhook' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/webhooks/(?P<wh_id>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'delete_webhook' ),
+			)
+		);
+
+		// First-party Growth Analytics
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/analytics',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => self::guard( 'viewer' ),
+				'callback'            => array( self::class, 'get_analytics' ),
+			)
+		);
+
+		// Public Lead Capture & Beacon Telemetry
+		register_rest_route(
+			$ns,
+			'/public/leads',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => '__return_true',
+				'callback'            => array( self::class, 'public_submit_lead' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/public/beacon',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => '__return_true',
+				'callback'            => array( self::class, 'public_beacon' ),
+			)
+		);
+
 		// Template library
 		register_rest_route(
 			$ns,
@@ -583,6 +670,77 @@ final class Rest {
 
 	public static function ai_ledger( WP_REST_Request $request ): WP_REST_Response {
 		return new WP_REST_Response( array( 'items' => AiService::ledger( (int) $request['wid'] ) ), 200 );
+	}
+
+	public static function list_leads( WP_REST_Request $request ): WP_REST_Response {
+		$res = Leads::list_for_workspace(
+			(int) $request['wid'],
+			array(
+				'landingId' => $request->get_param( 'landingId' ),
+				'status'    => $request->get_param( 'status' ),
+				'search'    => $request->get_param( 'search' ),
+				'limit'     => $request->get_param( 'limit' ) ?: 50,
+				'offset'    => $request->get_param( 'offset' ) ?: 0,
+			)
+		);
+		return new WP_REST_Response( $res, 200 );
+	}
+
+	public static function update_lead( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$res = Leads::update( (int) $request['wid'], (int) $request['lead_id'], is_array( $p ) ? $p : array() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( array( 'item' => $res ), 200 );
+	}
+
+	public static function delete_lead( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ok = Leads::delete( (int) $request['wid'], (int) $request['lead_id'] );
+		return $ok ? new WP_REST_Response( array( 'deleted' => true ), 200 ) : new WP_Error( 'lt_lead_not_found', '线索不存在。', array( 'status' => 404 ) );
+	}
+
+	public static function list_webhooks( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( array( 'items' => Webhooks::list_for_workspace( (int) $request['wid'] ) ), 200 );
+	}
+
+	public static function create_webhook( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$res = Webhooks::create( (int) $request['wid'], is_array( $p ) ? $p : array() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function delete_webhook( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ok = Webhooks::delete( (int) $request['wid'], (int) $request['wh_id'] );
+		return $ok ? new WP_REST_Response( array( 'deleted' => true ), 200 ) : new WP_Error( 'lt_webhook_not_found', '通知规则不存在。', array( 'status' => 404 ) );
+	}
+
+	public static function get_analytics( WP_REST_Request $request ): WP_REST_Response {
+		$data = Analytics::summary(
+			(int) $request['wid'],
+			absint( $request->get_param( 'landingId' ) ?: 0 ),
+			(int) ( $request->get_param( 'days' ) ?: 30 )
+		);
+		return new WP_REST_Response( $data, 200 );
+	}
+
+	public static function public_submit_lead( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$res = Leads::submit_public( is_array( $p ) ? $p : array() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		$resp = new WP_REST_Response( $res, 201 );
+		$resp->header( 'Access-Control-Allow-Origin', '*' );
+		return $resp;
+	}
+
+	public static function public_beacon( WP_REST_Request $request ): WP_REST_Response {
+		$p = $request->get_json_params();
+		if ( ! is_array( $p ) ) {
+			$p = json_decode( (string) $request->get_body(), true );
+		}
+		Analytics::record_beacon( is_array( $p ) ? $p : array() );
+		$resp = new WP_REST_Response( array( 'ok' => true ), 202 );
+		$resp->header( 'Access-Control-Allow-Origin', '*' );
+		return $resp;
 	}
 
 	public static function list_templates( WP_REST_Request $request ): WP_REST_Response {

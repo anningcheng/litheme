@@ -7,11 +7,14 @@ import type {
   PageSettings,
   PreviewResult,
   PublishResult,
+  SaasAnalyticsSummary,
   SaasDomain,
   SaasLanding,
+  SaasLead,
   SaasMediaItem,
   SaasRelease,
   SaasTemplate,
+  SaasWebhook,
   SaasWorkspace,
   SaasWorkspaceMember,
   SavedModule,
@@ -329,6 +332,55 @@ export const saasApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     })
+  },
+
+  listLeads(wid: number, query: { landingId?: number; status?: string; search?: string } = {}): Promise<{ items: SaasLead[]; total: number }> {
+    const params = new URLSearchParams()
+    if (query.landingId) params.set('landingId', String(query.landingId))
+    if (query.status && query.status !== 'all') params.set('status', query.status)
+    if (query.search) params.set('search', query.search)
+    const qs = params.toString()
+    return api(`/saas/workspaces/${wid}/leads${qs ? `?${qs}` : ''}`)
+  },
+
+  updateLead(wid: number, leadId: number, payload: { status?: string; notes?: string }): Promise<{ item: SaasLead }> {
+    return api(`/saas/workspaces/${wid}/leads/${leadId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteLead(wid: number, leadId: number): Promise<{ deleted: boolean }> {
+    return api(`/saas/workspaces/${wid}/leads/${leadId}`, { method: 'DELETE' })
+  },
+
+  leadsCsvUrl(wid: number, landingId = 0): string {
+    const cfg = config()
+    const base = cfg.siteUrl.replace(/\/+$/, '') + '/'
+    return `${base}?lt_leads_csv=1&wid=${wid}&lid=${landingId}&_wpnonce=${encodeURIComponent(cfg.nonce)}`
+  },
+
+  listWebhooks(wid: number): Promise<{ items: SaasWebhook[] }> {
+    return api(`/saas/workspaces/${wid}/webhooks`)
+  },
+
+  createWebhook(wid: number, payload: { name: string; channel: string; target: string; landingId?: number; secret?: string }): Promise<{ item: SaasWebhook }> {
+    return api(`/saas/workspaces/${wid}/webhooks`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteWebhook(wid: number, whId: number): Promise<{ deleted: boolean }> {
+    return api(`/saas/workspaces/${wid}/webhooks/${whId}`, { method: 'DELETE' })
+  },
+
+  getAnalytics(wid: number, query: { landingId?: number; days?: number } = {}): Promise<SaasAnalyticsSummary> {
+    const params = new URLSearchParams()
+    if (query.landingId) params.set('landingId', String(query.landingId))
+    if (query.days) params.set('days', String(query.days))
+    const qs = params.toString()
+    return api(`/saas/workspaces/${wid}/analytics${qs ? `?${qs}` : ''}`)
   },
 
   listMedia(wid: number, query: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }> {

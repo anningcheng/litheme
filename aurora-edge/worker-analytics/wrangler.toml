@@ -1,0 +1,7 @@
+name = "litheme-analytics-beacon"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[analytics_engine_datasets]]
+binding = "LT_ANALYTICS"
+dataset = "litheme_landing_events"

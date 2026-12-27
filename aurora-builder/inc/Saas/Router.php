@@ -88,10 +88,14 @@ final class Router {
 			exit;
 		}
 
-		// 2b. Authenticated Static ZIP Export (?lt_lp_export={landing_id}&wid={wid}&_wpnonce=...)
+		// 2b. Authenticated Static ZIP Export & Leads CSV Export
 		$export_id = isset( $_GET['lt_lp_export'] ) ? absint( $_GET['lt_lp_export'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( $export_id > 0 ) {
 			self::download_static_export( $export_id );
+			exit;
+		}
+		if ( ! empty( $_GET['lt_leads_csv'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::download_leads_csv();
 			exit;
 		}
 
@@ -246,6 +250,20 @@ final class Router {
 				require LITHEME_DIR . '/templates/landing-standalone.php';
 			}
 		);
+	}
+
+	private static function download_leads_csv(): void {
+		$wid   = isset( $_GET['wid'] ) ? absint( $_GET['wid'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$lid   = isset( $_GET['lid'] ) ? absint( $_GET['lid'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! is_user_logged_in() || ! wp_verify_nonce( $nonce, 'wp_rest' ) || ! Workspaces::can( $wid, get_current_user_id(), 'viewer' ) ) {
+			wp_die( '无权导出线索数据。', '禁止访问', array( 'response' => 403 ) );
+		}
+		$csv = Leads::build_csv( $wid, $lid );
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="litheme-leads-' . gmdate( 'Ymd' ) . '.csv"' );
+		echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV download.
 	}
 
 	private static function download_static_export( int $landing_id ): void {

@@ -45,6 +45,9 @@ final class ModuleRegistry {
 		'popup-modal' => \Litheme\Modules\Conversion\PopupModalModule::class,
 		'sticky-showcase' => \Litheme\Modules\Conversion\StickyShowcaseModule::class,
 		'lottie-motion' => \Litheme\Modules\Conversion\LottieMotionModule::class,
+		'lead-form' => \Litheme\Modules\Conversion\LeadFormModule::class,
+		'wechat-lead' => \Litheme\Modules\Conversion\WechatLeadModule::class,
+		'global-contact' => \Litheme\Modules\Conversion\GlobalContactModule::class,
 	];
 
 	/**

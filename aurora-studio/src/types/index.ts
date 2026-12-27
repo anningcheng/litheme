@@ -256,6 +256,48 @@ export interface SaasRelease {
   createdAt: string
 }
 
+export interface SaasLead {
+  id: number
+  workspaceId: number
+  landingId: number
+  locale: string
+  variantKey: string
+  contactName: string
+  contactEmail: string
+  contactPhone: string
+  fields: Record<string, string>
+  utm: Record<string, string>
+  referrer: string
+  device: string
+  status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost' | 'spam'
+  notes: string
+  createdAt: string
+}
+
+export interface SaasWebhook {
+  id: number
+  workspaceId: number
+  landingId: number
+  channel: 'webhook' | 'wecom' | 'feishu' | 'dingtalk' | 'slack' | 'email'
+  name: string
+  targetPreview: string
+  isActive: boolean
+  createdAt: string
+}
+
+export interface SaasAnalyticsSummary {
+  days: number
+  pv: number
+  uv: number
+  conversions: number
+  conversionRate: number
+  funnel: Array<{ depth: number; users: number; rate: number }>
+  topClicks: Array<{ label: string; clicks: number }>
+  sources: Array<{ source: string; views: number; conversions: number; rate: number }>
+  daily: Array<{ date: string; pv: number; conversions: number }>
+  variants: Array<{ variantKey: string; uv: number; conversions: number; rate: number }>
+}
+
 export interface SaasDomain {
   id: number
   workspaceId: number

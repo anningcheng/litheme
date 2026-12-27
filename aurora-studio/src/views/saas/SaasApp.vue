@@ -4,6 +4,8 @@ import { NSpace, useMessage } from 'naive-ui'
 import LtIcon from '@/components/LtIcon.vue'
 import ProjectsView from './ProjectsView.vue'
 import TemplatesView from './TemplatesView.vue'
+import LeadsView from './LeadsView.vue'
+import AnalyticsView from './AnalyticsView.vue'
 import DomainsView from './DomainsView.vue'
 import MediaLibraryView from './MediaLibraryView.vue'
 import TeamSettingsView from './TeamSettingsView.vue'
@@ -18,7 +20,7 @@ const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp
 const config = window.LithemeStudio!
 const message = useMessage()
 
-type NavTab = 'projects' | 'templates' | 'domains' | 'media' | 'team'
+type NavTab = 'projects' | 'templates' | 'leads' | 'analytics' | 'domains' | 'media' | 'team'
 const activeTab = ref<NavTab>('projects')
 const workspaces = ref<SaasWorkspace[]>(config.workspaces || [])
 const activeWorkspaceId = ref<number>(config.activeWorkspaceId || workspaces.value[0]?.id || 0)
@@ -196,6 +198,26 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="lt-saas__nav-item"
+          :class="{ 'is-active': activeTab === 'leads' }"
+          @click="activeTab = 'leads'"
+        >
+          <LtIcon name="inbox" :size="16" />
+          <span>线索 CRM</span>
+        </button>
+
+        <button
+          type="button"
+          class="lt-saas__nav-item"
+          :class="{ 'is-active': activeTab === 'analytics' }"
+          @click="activeTab = 'analytics'"
+        >
+          <LtIcon name="chart-line" :size="16" />
+          <span>增长数据</span>
+        </button>
+
+        <button
+          type="button"
+          class="lt-saas__nav-item"
           :class="{ 'is-active': activeTab === 'domains' }"
           @click="activeTab = 'domains'"
         >
@@ -263,6 +285,14 @@ onBeforeUnmount(() => {
           v-else-if="activeTab === 'templates'"
           :workspace="activeWorkspace"
           @cloned="openEditor"
+        />
+        <LeadsView
+          v-else-if="activeTab === 'leads'"
+          :workspace="activeWorkspace"
+        />
+        <AnalyticsView
+          v-else-if="activeTab === 'analytics'"
+          :workspace="activeWorkspace"
         />
         <DomainsView
           v-else-if="activeTab === 'domains'"
