@@ -48,6 +48,8 @@ final class ModuleRegistry {
 		'lead-form' => \Litheme\Modules\Conversion\LeadFormModule::class,
 		'wechat-lead' => \Litheme\Modules\Conversion\WechatLeadModule::class,
 		'global-contact' => \Litheme\Modules\Conversion\GlobalContactModule::class,
+		'checkout-embed' => \Litheme\Modules\Conversion\CheckoutEmbedModule::class,
+		'waitlist-referral' => \Litheme\Modules\Conversion\WaitlistReferralModule::class,
 	];
 
 	/**

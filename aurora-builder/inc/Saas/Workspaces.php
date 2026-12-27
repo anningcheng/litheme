@@ -309,6 +309,11 @@ final class Workspaces {
 			return new WP_Error( 'lt_invalid_role', '无效的成员角色。', array( 'status' => 400 ) );
 		}
 
+		$quota_check = QuotaGuard::check_limit( $workspace_id, 'members', count( self::members( $workspace_id ) ) );
+		if ( is_wp_error( $quota_check ) ) {
+			return $quota_check;
+		}
+
 		$mem_table = Config::table( 'workspace_members' );
 		$user      = get_user_by( 'email', $email );
 		$user_id   = $user ? (int) $user->ID : 0;
@@ -356,9 +361,10 @@ final class Workspaces {
 			array( '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
 
-		$members = self::members( $workspace_id );
+		$member_id = (int) $wpdb->insert_id;
+		$members   = self::members( $workspace_id );
 		return array(
-			'memberId' => (int) $wpdb->insert_id,
+			'memberId' => $member_id,
 			'status'   => $status,
 			'items'    => $members,
 		);
@@ -432,6 +438,8 @@ final class Workspaces {
 			? json_decode( $row->brand_json, true )
 			: array();
 
+		$tier = QuotaGuard::tier_for_workspace( $ws_id );
+
 		return array(
 			'id'                => $ws_id,
 			'uuid'              => (string) $row->uuid,
@@ -443,10 +451,12 @@ final class Workspaces {
 			'brand'             => is_array( $brand ) ? $brand : array(),
 			'role'              => $role,
 			'status'            => (string) $row->status,
+			'tierCode'          => (string) $tier['tierCode'],
+			'tierName'          => (string) $tier['name'],
 			'storageUsedBytes'  => (int) $row->storage_used_bytes,
-			'storageLimitBytes' => Config::default_storage_quota_bytes(),
+			'storageLimitBytes' => (int) $tier['maxStorageMb'] * 1024 * 1024,
 			'landingCount'      => $landing_count,
-			'maxLandings'       => Config::default_max_landings(),
+			'maxLandings'       => (int) $tier['maxPages'],
 			'aiCredits'         => (int) $row->ai_credits_balance,
 			'createdAt'         => (string) $row->created_at,
 		);

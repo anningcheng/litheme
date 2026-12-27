@@ -28,6 +28,7 @@ final class Manager {
 			'hupijiao_alipay'  => [ 'class' => HupijiaoGateway::class, 'channel' => 'alipay', 'icon' => 'alipay' ],
 			'epay'             => [ 'class' => EpayGateway::class, 'icon' => 'epay' ],
 			'paypal'           => [ 'class' => PaypalGateway::class, 'icon' => 'paypal' ],
+			'stripe'           => [ 'class' => StripeGateway::class, 'icon' => 'stripe' ],
 		];
 	}
 

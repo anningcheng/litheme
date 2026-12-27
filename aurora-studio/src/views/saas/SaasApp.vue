@@ -7,6 +7,7 @@ import TemplatesView from './TemplatesView.vue'
 import LeadsView from './LeadsView.vue'
 import AnalyticsView from './AnalyticsView.vue'
 import DomainsView from './DomainsView.vue'
+import BillingView from './BillingView.vue'
 import MediaLibraryView from './MediaLibraryView.vue'
 import TeamSettingsView from './TeamSettingsView.vue'
 import TenantMediaModal from './TenantMediaModal.vue'
@@ -20,11 +21,13 @@ const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp
 const config = window.LithemeStudio!
 const message = useMessage()
 
-type NavTab = 'projects' | 'templates' | 'leads' | 'analytics' | 'domains' | 'media' | 'team'
+type NavTab = 'projects' | 'templates' | 'leads' | 'analytics' | 'domains' | 'billing' | 'media' | 'team'
 const activeTab = ref<NavTab>('projects')
 const workspaces = ref<SaasWorkspace[]>(config.workspaces || [])
 const activeWorkspaceId = ref<number>(config.activeWorkspaceId || workspaces.value[0]?.id || 0)
 const editingLanding = ref<SaasLanding | null>(null)
+const editingPostId = ref<number>(0)
+const editingPreviewUrl = ref<string>('')
 const mediaModal = ref<InstanceType<typeof TenantMediaModal> | null>(null)
 
 const showNewWs = ref(false)
@@ -98,10 +101,19 @@ function onWorkspaceUpdated(updated: SaasWorkspace): void {
 
 function openEditor(landing: SaasLanding): void {
   editingLanding.value = landing
+  editingPostId.value = landing.primaryPostId
+  editingPreviewUrl.value = landing.previewUrl
+}
+
+function onSwitchVariant(payload: { wpPostId: number; previewUrl: string }): void {
+  editingPostId.value = payload.wpPostId
+  editingPreviewUrl.value = payload.previewUrl
 }
 
 function exitEditor(): void {
   editingLanding.value = null
+  editingPostId.value = 0
+  editingPreviewUrl.value = ''
   void refreshWorkspaces()
 }
 
@@ -133,15 +145,16 @@ onBeforeUnmount(() => {
   <!-- Full-screen embedded visual editor when editing a landing page -->
   <template v-if="editingLanding && activeWorkspace">
     <BuilderApp
-      :key="editingLanding.primaryPostId"
-      :page-id="editingLanding.primaryPostId"
-      :preview-url="editingLanding.previewUrl"
+      :key="editingPostId || editingLanding.primaryPostId"
+      :page-id="editingPostId || editingLanding.primaryPostId"
+      :preview-url="editingPreviewUrl || editingLanding.previewUrl"
       mode="landing"
       :workspace-id="activeWorkspace.id"
       :landing="editingLanding"
       @exit="exitEditor"
       @published="refreshWorkspaces"
       @landing-updated="(lp) => (editingLanding = lp)"
+      @switch-variant="onSwitchVariant"
     />
   </template>
 
@@ -238,6 +251,16 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="lt-saas__nav-item"
+          :class="{ 'is-active': activeTab === 'billing' }"
+          @click="activeTab = 'billing'"
+        >
+          <LtIcon name="credit-card" :size="16" />
+          <span>套餐与账单</span>
+        </button>
+
+        <button
+          type="button"
+          class="lt-saas__nav-item"
           :class="{ 'is-active': activeTab === 'team' }"
           @click="activeTab = 'team'"
         >
@@ -297,6 +320,11 @@ onBeforeUnmount(() => {
         <DomainsView
           v-else-if="activeTab === 'domains'"
           :workspace="activeWorkspace"
+        />
+        <BillingView
+          v-else-if="activeTab === 'billing'"
+          :workspace="activeWorkspace"
+          @refresh="refreshWorkspaces"
         />
         <MediaLibraryView
           v-else-if="activeTab === 'media'"

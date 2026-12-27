@@ -583,3 +583,130 @@
   border-color: #16a34a !important;
 }
 .lt-btn--wa:hover { background: #15803d !important; }
+
+/* Embedded Checkout Card */
+.lt-checkout-card {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px;
+  border-radius: 20px;
+  background: var(--lt-canvas, #ffffff);
+  color: var(--lt-ink, #0f172a);
+  border: 2px solid var(--lt-primary, #2563eb);
+  box-shadow: 0 24px 60px rgba(37, 99, 235, 0.14);
+  text-align: center;
+}
+.lt-checkout-card__badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--lt-primary, #2563eb);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.lt-checkout-card__title { margin: 0 0 8px; font-size: 24px; }
+.lt-checkout-card__desc { margin: 0 0 18px; font-size: 14px; opacity: 0.78; line-height: 1.6; }
+.lt-checkout-card__price {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.lt-checkout-card__sym { font-size: 20px; font-weight: 700; }
+.lt-checkout-card__price strong { font-size: 46px; line-height: 1; letter-spacing: -0.03em; }
+.lt-checkout-card__period { font-size: 14px; opacity: 0.7; }
+.lt-checkout-card__price del { font-size: 15px; opacity: 0.48; margin-left: 6px; }
+.lt-checkout-card__list {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lt-checkout-card__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.lt-checkout-card__list svg { color: #16a34a; flex: none; }
+.lt-checkout-card__btn { width: 100%; justify-content: center; gap: 8px; }
+.lt-checkout-card__note {
+  margin: 12px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+/* Viral Waitlist Referral */
+.lt-waitlist-card {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 34px 28px;
+  border-radius: 20px;
+  background: var(--lt-canvas, #ffffff);
+  color: var(--lt-ink, #0f172a);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+}
+.lt-waitlist-card__badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--lt-primary, #2563eb);
+  margin-bottom: 10px;
+}
+.lt-waitlist-card__title { margin: 0 0 10px; font-size: 26px; }
+.lt-waitlist-card__desc { margin: 0 0 20px; font-size: 14.5px; opacity: 0.78; line-height: 1.65; }
+.lt-waitlist-form {
+  display: flex;
+  gap: 10px;
+  max-width: 500px;
+  margin: 0 auto;
+}
+.lt-waitlist-form .lt-btn { flex: none; gap: 6px; }
+@media (max-width: 560px) {
+  .lt-waitlist-form { flex-direction: column; }
+}
+.lt-waitlist-card__reward {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--lt-primary, #2563eb);
+  font-weight: 500;
+}
+.lt-waitlist-share {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.1);
+  color: #065f46;
+  font-size: 13.5px;
+}
+.lt-waitlist-share__row {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lt-waitlist-share__row code {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  font-size: 12.5px;
+  word-break: break-all;
+}

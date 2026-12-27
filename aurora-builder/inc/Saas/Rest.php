@@ -335,6 +335,75 @@ final class Rest {
 			)
 		);
 
+		// A/B Testing & Variants
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)/ab',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'get_ab_report' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'create_ab_variant' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)/ab/(?P<vid>\d+)/promote',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'promote_ab_winner' ),
+			)
+		);
+
+		// Billing, Plans & Tenant Direct Merchant Accounts
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/billing',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => self::guard( 'viewer' ),
+				'callback'            => array( self::class, 'get_billing' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/billing/activate',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'owner' ),
+				'callback'            => array( self::class, 'activate_plan' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/billing/merchants',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'save_tenant_merchant' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/billing/merchants/(?P<mid>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'delete_tenant_merchant' ),
+			)
+		);
+
 		// Public Lead Capture & Beacon Telemetry
 		register_rest_route(
 			$ns,
@@ -719,6 +788,58 @@ final class Rest {
 			(int) ( $request->get_param( 'days' ) ?: 30 )
 		);
 		return new WP_REST_Response( $data, 200 );
+	}
+
+	public static function get_ab_report( WP_REST_Request $request ): WP_REST_Response {
+		$days = (int) ( $request->get_param( 'days' ) ?: 30 );
+		return new WP_REST_Response( Variants::ab_report( (int) $request['wid'], (int) $request['lid'], $days ), 200 );
+	}
+
+	public static function create_ab_variant( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$p   = is_array( $p ) ? $p : array();
+		$res = Variants::create_ab_variant(
+			(int) $request['wid'],
+			(int) $request['lid'],
+			get_current_user_id(),
+			(string) ( $p['locale'] ?? '' ),
+			(string) ( $p['label'] ?? '' )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 201 );
+	}
+
+	public static function promote_ab_winner( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = Variants::promote_winner( (int) $request['wid'], (int) $request['lid'], (int) $request['vid'], get_current_user_id() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function get_billing( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( Billing::overview( (int) $request['wid'] ), 200 );
+	}
+
+	public static function activate_plan( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p    = $request->get_json_params();
+		$p    = is_array( $p ) ? $p : array();
+		$tier = sanitize_key( (string) ( $p['tierCode'] ?? '' ) );
+		$cyc  = (string) ( $p['cycle'] ?? 'monthly' );
+		// Paid tier activation via direct switch requires platform admin or free tier;
+		// commercial orders auto-activate via lt_order_paid hook.
+		if ( 'free' !== $tier && ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'lt_payment_required', '请通过支付收银台完成套餐订阅付款。', array( 'status' => 402 ) );
+		}
+		$res = Billing::activate_tier( (int) $request['wid'], $tier, $cyc, 'platform_admin', 'admin_' . time() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	public static function save_tenant_merchant( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p   = $request->get_json_params();
+		$res = Billing::save_tenant_payment( (int) $request['wid'], is_array( $p ) ? $p : array() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 201 );
+	}
+
+	public static function delete_tenant_merchant( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ok = Billing::delete_tenant_payment( (int) $request['wid'], (int) $request['mid'] );
+		return $ok ? new WP_REST_Response( array( 'deleted' => true ), 200 ) : new WP_Error( 'lt_merchant_not_found', '商户配置不存在。', array( 'status' => 404 ) );
 	}
 
 	public static function public_submit_lead( WP_REST_Request $request ): WP_REST_Response|WP_Error {

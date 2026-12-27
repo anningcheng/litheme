@@ -290,12 +290,71 @@ function initCopyButtons(root: ParentNode): void {
   })
 }
 
+function initWaitlists(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('[data-lt-waitlist]').forEach((card) => {
+    if (card.dataset.ltBound === '1') return
+    card.dataset.ltBound = '1'
+    const form = card.querySelector<HTMLFormElement>('form')
+    const shareBox = card.querySelector<HTMLElement>('[data-lt-waitlist-share]')
+    const linkEl = card.querySelector<HTMLElement>('[data-lt-ref-link]')
+    const copyBtn = card.querySelector<HTMLButtonElement>('[data-lt-ref-copy]')
+    if (!form) return
+
+    copyBtn?.addEventListener('click', async () => {
+      const txt = linkEl?.textContent || ''
+      if (!txt) return
+      try { await navigator.clipboard.writeText(txt) } catch {}
+      copyBtn.textContent = '已复制专属链接 ✓'
+      window.setTimeout(() => { copyBtn.textContent = '复制专属链接' }, 1800)
+    })
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const contactInput = form.querySelector<HTMLInputElement>('input[name="contact"]')
+      const contact = (contactInput?.value || '').trim()
+      if (!contact) return
+
+      const code = Math.random().toString(36).slice(2, 8).toUpperCase()
+      const refUrl = `${window.location.origin}${window.location.pathname}?ref=${code}`
+
+      if (!isPreview()) {
+        const rootEl = document.documentElement
+        const landingId = Number(rootEl.dataset.ltLandingId || '0')
+        const endpoint = rootEl.dataset.ltLeadsApi || `${(window as any).LithemeFront?.restUrl || '/wp-json/litheme/v1/'}public/leads`
+        const hp = form.querySelector<HTMLInputElement>('input[name="_lt_hp"]')?.value || ''
+        const invitedBy = new URLSearchParams(window.location.search).get('ref') || ''
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            landingId,
+            formNodeId: card.dataset.ltWaitlist || 'waitlist',
+            locale: rootEl.dataset.ltLocale || 'zh-CN',
+            variantKey: rootEl.dataset.ltVariant || 'A',
+            _lt_hp: hp,
+            fields: {
+              [contact.includes('@') ? 'email' : 'phone']: contact,
+              referral_code: code,
+              invited_by: invitedBy,
+            },
+          }),
+        }).catch(() => {})
+      }
+
+      if (linkEl) linkEl.textContent = refUrl
+      if (shareBox) shareBox.hidden = false
+      form.reset()
+    })
+  })
+}
+
 export function mountConversion(root: ParentNode = document): void {
   initPopups(root)
   initStickyShowcase(root)
   initAnimations(root)
   initLeadForms(root)
   initCopyButtons(root)
+  initWaitlists(root)
 }
 
 mountConversion(document)

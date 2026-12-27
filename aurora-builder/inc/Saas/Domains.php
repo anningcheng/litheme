@@ -60,6 +60,10 @@ final class Domains {
 		if ( ! $landing ) {
 			return new WP_Error( 'lt_landing_not_found', '所选落地页不存在。', array( 'status' => 404 ) );
 		}
+		$quota = QuotaGuard::check_limit( $workspace_id, 'domains', count( self::list_for_workspace( $workspace_id ) ) );
+		if ( is_wp_error( $quota ) ) {
+			return $quota;
+		}
 
 		$hostname = strtolower( trim( preg_replace( '#^https?://#i', '', $raw_hostname ) ) );
 		$hostname = rtrim( explode( '/', $hostname )[0], '.' );

@@ -193,6 +193,8 @@ export interface SaasWorkspace {
   brand: { showBadge?: boolean; logoUrl?: string }
   role: 'owner' | 'admin' | 'editor' | 'viewer' | null
   status: string
+  tierCode?: string
+  tierName?: string
   storageUsedBytes: number
   storageLimitBytes: number
   landingCount: number
@@ -296,6 +298,71 @@ export interface SaasAnalyticsSummary {
   sources: Array<{ source: string; views: number; conversions: number; rate: number }>
   daily: Array<{ date: string; pv: number; conversions: number }>
   variants: Array<{ variantKey: string; uv: number; conversions: number; rate: number }>
+}
+
+export interface SaasAbVariantRow {
+  id: number
+  variantKey: string
+  locale: string
+  label: string
+  wpPostId: number
+  previewUrl: string
+  trafficWeight: number
+  isControl: boolean
+  status: string
+  uv: number
+  conversions: number
+  rate: number
+  uplift: number
+  confidence: number
+}
+
+export interface SaasAbReport {
+  abEnabled: boolean
+  variants: SaasAbVariantRow[]
+  recommendedWinner: string | null
+}
+
+export interface SaasPlanTier {
+  planId: number
+  tierCode: string
+  name: string
+  priceCnyMonthly: number
+  priceUsdMonthly: number
+  maxPages: number
+  maxDomains: number
+  maxMonthlyUv: number
+  maxStorageMb: number
+  monthlyAiCredits: number
+  maxMembers: number
+  maxLocales: number
+  features: Record<string, boolean>
+  periodEnd?: string
+}
+
+export interface SaasTenantMerchant {
+  id: number
+  provider: string
+  label: string
+  accountPreview: string
+  isLive: boolean
+  status: string
+  updatedAt: string
+}
+
+export interface SaasBillingOverview {
+  currentTier: SaasPlanTier
+  plans: SaasPlanTier[]
+  gateways: Array<{ id: string; label: string; description: string; type: string }>
+  usage: {
+    landings: number
+    domains: number
+    members: number
+    storageUsedBytes: number
+    storageLimitBytes: number
+    aiCredits: number
+  }
+  tenantPayments: SaasTenantMerchant[]
 }
 
 export interface SaasDomain {

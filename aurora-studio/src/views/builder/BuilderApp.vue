@@ -23,6 +23,7 @@ import ChromePanel from './ChromePanel.vue'
 import TokensDrawer from './TokensDrawer.vue'
 import LandingChromeDrawer from './LandingChromeDrawer.vue'
 import AiAssistantDrawer from './AiAssistantDrawer.vue'
+import AbTestDrawer from './AbTestDrawer.vue'
 import LtIcon from '@/components/LtIcon.vue'
 import { cleanForApi } from '@/lib/tree'
 import { saasApi, setActiveWorkspaceId } from '@/services/api'
@@ -30,7 +31,7 @@ import { useBuilderStore } from '@/stores/builder'
 import { useSettingsStore } from '@/stores/settings'
 import { usePreviewBridge } from '@/composables/usePreviewBridge'
 import { useCanvasDrag } from '@/composables/useCanvasDrag'
-import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SaasLanding, SectionPreset } from '@/types'
+import type { ChromeArea, ModuleDefinition, ModuleNode, PageSettings, SaasAbVariantRow, SaasLanding, SectionPreset } from '@/types'
 import '@/styles/builder/index.css'
 
 const props = defineProps<{
@@ -44,6 +45,7 @@ const emit = defineEmits<{
   exit: []
   published: []
   'landing-updated': [landing: SaasLanding]
+  'switch-variant': [payload: { wpPostId: number; previewUrl: string }]
 }>()
 
 const HistoryModal = defineAsyncComponent(() => import('./HistoryModal.vue'))
@@ -72,6 +74,7 @@ const showPageSettings = ref(false)
 const showTokensDrawer = ref(false)
 const showLandingChrome = ref(false)
 const showAiDrawer = ref(false)
+const showAbDrawer = ref(false)
 const activeLanding = ref<SaasLanding | null>(props.landing || null)
 const chromeArea = ref<ChromeArea | null>(null)
 const settingsStore = useSettingsStore()
@@ -229,6 +232,21 @@ function toggleLeftDock(target: 'add' | 'outline'): void {
 function closeLeftDock(): void {
   leftDock.value = 'none'
   insertAfterNodeId.value = null
+}
+
+function openAbDrawer(): void {
+  if (cleanPreview.value) setCleanPreviewMode(false)
+  store.selectNode(null)
+  showPageSettings.value = false
+  showTokensDrawer.value = false
+  showLandingChrome.value = false
+  showAiDrawer.value = false
+  showAbDrawer.value = !showAbDrawer.value
+}
+
+function onSwitchVariant(v: SaasAbVariantRow): void {
+  showAbDrawer.value = false
+  emit('switch-variant', { wpPostId: v.wpPostId, previewUrl: v.previewUrl })
 }
 
 function openAiDrawer(): void {
@@ -666,6 +684,7 @@ onBeforeUnmount(() => {
           <template #icon><LtIcon name="wand-sparkles" :size="15"/></template>
           <span class="lt-wide-label">AI 助手</span>
         </n-button>
+        <ToolButton v-if="isLandingMode && activeLanding" label="A/B 测试与多语言变体" icon="split" :active="showAbDrawer" @click="openAbDrawer"/>
         <ToolButton v-if="isLandingMode && activeLanding" label="设计令牌 (换肤)" icon="palette" :active="showTokensDrawer" @click="openTokensDrawer"/>
         <ToolButton v-if="isLandingMode && activeLanding" label="单页导航与转化条" icon="panel-top" :active="showLandingChrome" @click="openLandingChromeDrawer"/>
         <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
@@ -685,7 +704,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || showTokensDrawer || showLandingChrome || showAiDrawer || chromeArea}">
+    <div class="lt-ve__body" :class="{'has-inspector': store.selectedId || showPageSettings || showTokensDrawer || showLandingChrome || showAiDrawer || showAbDrawer || chromeArea}">
       <div
         class="lt-ve__stage"
         :class="{
@@ -782,6 +801,16 @@ onBeforeUnmount(() => {
         @apply-rewritten="onAiRewritten"
         @apply-tokens="onAiTokens"
         @translated="(res) => onLandingMetaSaved(res.landing, false)"
+      />
+
+      <AbTestDrawer
+        v-if="isLandingMode && activeLanding && workspaceId"
+        v-model:show="showAbDrawer"
+        :workspace-id="workspaceId"
+        :landing="activeLanding"
+        :active-post-id="resolvedPageId"
+        @switch-variant="onSwitchVariant"
+        @landing-updated="(lp) => onLandingMetaSaved(lp, false)"
       />
 
       <PageSettingsDrawer

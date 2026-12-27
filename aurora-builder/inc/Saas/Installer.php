@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.4.0';
+	public const VERSION = '1.5.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
@@ -37,7 +37,7 @@ final class Installer {
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger', 'leads', 'webhooks', 'webhook_logs', 'events' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger', 'leads', 'webhooks', 'webhook_logs', 'events', 'plan_quotas', 'workspace_subs', 'tenant_payments' );
 	}
 
 	public static function maybe_install(): void {
@@ -301,6 +301,55 @@ final class Installer {
 			PRIMARY KEY  (id),
 			KEY ws_time (workspace_id,created_at),
 			KEY landing_event (landing_id,event_type,created_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('plan_quotas')} (
+			plan_id bigint(20) unsigned NOT NULL,
+			tier_code varchar(32) NOT NULL,
+			stripe_price_monthly varchar(100) NOT NULL DEFAULT '',
+			stripe_price_yearly varchar(100) NOT NULL DEFAULT '',
+			max_pages int(11) NOT NULL DEFAULT 5,
+			max_domains int(11) NOT NULL DEFAULT 1,
+			max_monthly_uv bigint(20) NOT NULL DEFAULT 5000,
+			max_storage_mb int(11) NOT NULL DEFAULT 200,
+			monthly_ai_credits int(11) NOT NULL DEFAULT 20,
+			max_members int(11) NOT NULL DEFAULT 2,
+			max_locales int(11) NOT NULL DEFAULT 2,
+			features_json longtext NULL,
+			PRIMARY KEY  (plan_id),
+			UNIQUE KEY tier_code (tier_code)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('workspace_subs')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			plan_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			provider varchar(24) NOT NULL DEFAULT 'commerce_oneoff',
+			external_sub_id varchar(128) NOT NULL DEFAULT '',
+			external_customer_id varchar(128) NOT NULL DEFAULT '',
+			billing_cycle varchar(16) NOT NULL DEFAULT 'monthly',
+			status varchar(24) NOT NULL DEFAULT 'active',
+			cancel_at_period_end tinyint(1) unsigned NOT NULL DEFAULT 0,
+			current_period_start datetime NOT NULL,
+			current_period_end datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_status (workspace_id,status),
+			KEY ext_sub (external_sub_id)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('tenant_payments')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			provider varchar(32) NOT NULL DEFAULT '',
+			label varchar(100) NOT NULL DEFAULT '',
+			credentials_encrypted longtext NULL,
+			is_live tinyint(1) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY ws_provider (workspace_id,provider)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {

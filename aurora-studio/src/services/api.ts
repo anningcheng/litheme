@@ -7,13 +7,16 @@ import type {
   PageSettings,
   PreviewResult,
   PublishResult,
+  SaasAbReport,
   SaasAnalyticsSummary,
+  SaasBillingOverview,
   SaasDomain,
   SaasLanding,
   SaasLead,
   SaasMediaItem,
   SaasRelease,
   SaasTemplate,
+  SaasTenantMerchant,
   SaasWebhook,
   SaasWorkspace,
   SaasWorkspaceMember,
@@ -381,6 +384,45 @@ export const saasApi = {
     if (query.days) params.set('days', String(query.days))
     const qs = params.toString()
     return api(`/saas/workspaces/${wid}/analytics${qs ? `?${qs}` : ''}`)
+  },
+
+  getAbReport(wid: number, lid: number, days = 30): Promise<SaasAbReport> {
+    return api(`/saas/workspaces/${wid}/landings/${lid}/ab?days=${days}`)
+  },
+
+  createAbVariant(wid: number, lid: number, payload: { locale?: string; label?: string } = {}): Promise<{ variantKey: string; wpPostId: number; previewUrl: string; landing: SaasLanding }> {
+    return api(`/saas/workspaces/${wid}/landings/${lid}/ab`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  promoteAbWinner(wid: number, lid: number, vid: number): Promise<{ winnerVariantId: number; landing: SaasLanding }> {
+    return api(`/saas/workspaces/${wid}/landings/${lid}/ab/${vid}/promote`, {
+      method: 'POST',
+    })
+  },
+
+  getBilling(wid: number): Promise<SaasBillingOverview> {
+    return api(`/saas/workspaces/${wid}/billing`)
+  },
+
+  activatePlan(wid: number, payload: { tierCode: string; cycle?: 'monthly' | 'yearly' }): Promise<SaasBillingOverview> {
+    return api(`/saas/workspaces/${wid}/billing/activate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  saveTenantMerchant(wid: number, payload: { provider: string; label: string; accountId: string; secret?: string; isLive?: boolean }): Promise<{ items: SaasTenantMerchant[] }> {
+    return api(`/saas/workspaces/${wid}/billing/merchants`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteTenantMerchant(wid: number, mid: number): Promise<{ deleted: boolean }> {
+    return api(`/saas/workspaces/${wid}/billing/merchants/${mid}`, { method: 'DELETE' })
   },
 
   listMedia(wid: number, query: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }> {

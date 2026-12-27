@@ -230,8 +230,9 @@ final class Landings {
 		if ( ! $ws ) {
 			return new WP_Error( 'lt_workspace_not_found', '工作空间不存在。', array( 'status' => 404 ) );
 		}
-		if ( $ws['landingCount'] >= $ws['maxLandings'] ) {
-			return new WP_Error( 'lt_quota_exceeded', '当前工作空间的落地页数量已达上限。', array( 'status' => 403 ) );
+		$quota = QuotaGuard::check_limit( $workspace_id, 'landings', (int) $ws['landingCount'] );
+		if ( is_wp_error( $quota ) ) {
+			return $quota;
 		}
 
 		$name = trim( sanitize_text_field( (string) ( $data['name'] ?? '' ) ) );
