@@ -17,11 +17,33 @@ function litheme_more_link(array $link, string $label = '查看更多'): string 
 }
 function litheme_section_header(array $args): string {
 	if (empty($args['title']) && empty($args['subtitle']) && empty($args['more']['url'])) return '';
-	$out = '<header class="lt-section-header lt-title-'.esc_attr(Settings::get('sec_title_style')).'">';
+	$style = Settings::get('sec_title_style');
+	$out = '<header class="lt-section-header lt-title-'.esc_attr($style).'">';
 	if (!empty($args['eyebrow'])) $out .= '<small>'.esc_html($args['eyebrow']).'</small>';
-	if (!empty($args['title'])) $out .= '<h2>'.esc_html($args['title']).'</h2>';
+	if (!empty($args['title'])) {
+		$title = esc_html($args['title']);
+		if ($style === '7' && preg_match('/^(.+?)(\p{Han}{2}|[a-zA-Z]+)$/u', $args['title'], $parts)) {
+			$title = esc_html($parts[1]).'<span>'.esc_html($parts[2]).'</span>';
+		}
+		$out .= '<h2>'.$title.'</h2>';
+	}
 	if (!empty($args['subtitle'])) $out .= '<p>'.esc_html($args['subtitle']).'</p>';
 	return apply_filters('litheme_module_title',$out.litheme_more_link($args['more'] ?? []).'</header>', $args);
+}
+function litheme_current_view(): string {
+	$view = $_GET['lt_view'] ?? '';
+	if ($view === 'list') return 'list';
+	return $view === 'grid' && !is_post_type_archive('lt_product') && !is_tax('lt_product_cat') ? 'grid' : '';
+}
+/** Preserve the current search, category and page when changing only the layout. */
+function litheme_view_switch(array $options, string $active): void {
+	echo '<nav class="lt-view-switch" aria-label="切换列表布局">';
+	foreach ($options as $key => [$icon, $label]) {
+		$url = add_query_arg('lt_view', $key === '' ? false : $key);
+		echo '<a href="'.esc_url($url).'" aria-label="'.esc_attr($label).'" title="'.esc_attr($label).'"'.
+			($key === $active ? ' aria-current="true"' : '').'>'.Icons::render($icon).'</a>';
+	}
+	echo '</nav>';
 }
 /** Print the site header or footer; the builder gets a wrapper it can refresh. */
 function litheme_chrome(string $part): void {
@@ -35,10 +57,12 @@ function litheme_brand(bool $footer = false): string {
 	$name = get_bloginfo('name');
 	$logo = Settings::get('logo');
 	$light = Settings::get('logo_light');
-	if ($footer && $light && Settings::get('footer_color') === '0') [$logo,$light] = [$light,''];
+	if ($light && $light === $logo) $light = '';
+	$inverse = $footer && $light && Settings::get('footer_color') === '0';
+	if ($inverse) [$logo,$light] = [$light,''];
 	if ($logo) {
-		$html = litheme_image($logo,$name,['class'=>'lt-site-logo','loading'=>$footer ? 'lazy' : 'eager']);
-		if ($light && !$footer) $html .= litheme_image($light,$name,['class'=>'lt-light-logo','loading'=>'eager']);
+		$html = litheme_image($logo,$name,['class'=>$inverse ? 'lt-site-logo lt-inverse' : 'lt-site-logo','loading'=>$footer ? 'lazy' : 'eager']);
+		if ($light) $html .= litheme_image($light,$name,['class'=>'lt-light-logo','loading'=>$footer ? 'lazy' : 'eager']);
 	} elseif (has_custom_logo()) {
 		return get_custom_logo();
 	} else {
@@ -64,7 +88,7 @@ function litheme_pagination(): void {
 	if (is_singular()) wp_link_pages(['before'=>'<nav class="lt-pagination">','after'=>'</nav>']);
 	else the_posts_pagination(['class'=>'lt-pagination','prev_text'=>'上一页','next_text'=>'下一页']);
 }
-function litheme_comments_pagination(array $args): void { the_comments_pagination($args+['class'=>'lt-pagination']); }
+function litheme_comments_pagination(): void { the_comments_pagination(['class'=>'lt-pagination','prev_text'=>'上一页','next_text'=>'下一页']); }
 function litheme_related_posts(int $id, int $count): void {
 	$tax = Settings::get('related_by') === '1' ? 'post_tag' : 'category';
 	$terms = wp_get_post_terms($id,$tax,['fields'=>'ids']);
@@ -77,7 +101,13 @@ function litheme_related_posts(int $id, int $count): void {
 		'ignore_sticky_posts'=>true,'orderby'=>Settings::get('related_order') === '0' ? 'modified' : 'date',
 		'tax_query'=>[['taxonomy'=>$tax,'terms'=>$terms]]]);
 	if (!$query->posts) return;
-	echo '<section class="lt-related"><h2>相关文章</h2>';
-	foreach ($query->posts as $post) echo '<a href="'.esc_url(get_permalink($post)).'"'.litheme_link_target().'>'.esc_html(get_the_title($post)).'</a>';
-	echo '</section>';
+	// Cards only when there is a picture to show; otherwise a plain dated list.
+	$cards = (bool) array_filter($query->posts,'has_post_thumbnail');
+	echo '<section class="lt-related'.($cards ? '' : ' lt-related--text').'"><h2>相关文章</h2><ul>';
+	foreach ($query->posts as $post) {
+		echo '<li><a href="'.esc_url(get_permalink($post)).'"'.litheme_link_target().'>'.
+			($cards ? '<figure>'.litheme_post_thumb($post->ID,'default').'</figure>' : '').
+			'<span>'.esc_html(get_the_title($post)).'</span><time datetime="'.esc_attr(get_the_date('c',$post)).'">'.esc_html(get_the_date('Y-m-d',$post)).'</time></a></li>';
+	}
+	echo '</ul></section>';
 }

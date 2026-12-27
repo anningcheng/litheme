@@ -30,6 +30,9 @@ final class Theme {
 		add_filter( 'excerpt_more', array( self::class, 'excerpt_more' ) );
 		add_filter( 'wp_handle_upload_prefilter', array( self::class, 'rename_upload_file' ) );
 		add_filter( 'use_block_editor_for_post', array( self::class, 'use_block_editor_for_post' ), 10, 2 );
+		add_filter( 'comments_open', array( self::class, 'filter_comments_open' ), 20, 2 );
+		add_action( 'pre_comment_on_post', array( self::class, 'block_comment_submission' ), 1 );
+		add_filter( 'rest_pre_insert_comment', array( self::class, 'block_rest_comment' ), 10, 2 );
 	}
 
 	/**
@@ -123,6 +126,7 @@ final class Theme {
 	 */
 	public static function header_classes(): array {
 		return array(
+			'lt-showcase'          => Settings::get( 'visual_style' ) === 'showcase',
 			'header-fixed'         => Settings::get( 'header_fixed' ) === '1',
 			'mobile-header-center' => Settings::get( 'mobile_header_style' ) === '1',
 			'lt-header-floating'   => Settings::get( 'header_layout' ) === 'floating',
@@ -157,6 +161,10 @@ final class Theme {
 		$classes[] = 'lt-theme';
 
 		$classes = array_merge( $classes, array_keys( array_filter( self::header_classes() ) ) );
+		if ( Settings::get( 'visual_style' ) === 'showcase' && ( is_search() || is_category() || is_tag() || is_home() ) ) {
+			$view = litheme_current_view();
+			if ( $view !== '' ) $classes[] = 'lt-view-' . $view;
+		}
 
 		$locale    = get_locale();
 		$classes[] = ( 0 === strpos( $locale, 'zh_' ) ) ? 'lang-cn' : 'lang-other';
@@ -172,11 +180,13 @@ final class Theme {
 
 		// Builder page: derive abs / menu-white / menu-default from first module.
 		$queried_id = (int) get_queried_object_id();
-		if ( $queried_id && is_page() && 'page-builder.php' === get_page_template_slug( $queried_id ) ) {
+		if ( Account::active() ) {
+			$classes[] = 'lt-account-active';
+		} elseif ( $queried_id && is_page() && 'page-builder.php' === get_page_template_slug( $queried_id ) ) {
 			$tree    = Tree::load( $queried_id );
 			$classes = array_merge( $classes, self::first_module_body_classes( $tree ) );
-		} else {
-			// Inner pages with banner_style === '2' (merged transparent header).
+		} elseif ( ! is_singular( [ Docs::TYPE, Products::TYPE ] ) && ( ! is_post_type_archive( Docs::TYPE ) || Settings::get( 'visual_style' ) === 'showcase' ) ) {
+			// Only templates that render a banner can have a merged transparent header.
 			if (
 				'1' === (string) Settings::get( 'enable_banner', '1' )
 				&& '2' === (string) Settings::get( 'banner_style', '1' )
@@ -260,7 +270,7 @@ final class Theme {
 			}
 		}
 
-		if ( '1' !== (string) Settings::get( 'seo_enable', '1' ) ) {
+		if ( Account::active() || '1' !== (string) Settings::get( 'seo_enable', '1' ) ) {
 			return;
 		}
 
@@ -288,13 +298,16 @@ final class Theme {
 				$desc = (string) get_bloginfo( 'description' );
 			}
 		} elseif ( is_singular() ) {
-			$post = get_queried_object();
-			if ( $post && isset( $post->post_content ) ) {
-				$desc = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ? $post->post_excerpt : $post->post_content ) ), 40, '' );
-			}
-			$tags = get_the_tags();
-			if ( is_array( $tags ) ) {
-				$kw = implode( ',', wp_list_pluck( $tags, 'name' ) );
+			$post      = get_queried_object();
+			$protected = $post instanceof \WP_Post ? post_password_required( $post ) : post_password_required();
+			if ( ! $protected ) {
+				if ( $post && isset( $post->post_content ) ) {
+					$desc = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ? $post->post_excerpt : $post->post_content ) ), 40, '' );
+				}
+				$tags = get_the_tags();
+				if ( is_array( $tags ) ) {
+					$kw = implode( ',', wp_list_pluck( $tags, 'name' ) );
+				}
 			}
 		} elseif ( is_category() || is_tag() || is_tax() ) {
 			$desc = trim( wp_strip_all_tags( (string) term_description() ) );
@@ -314,7 +327,7 @@ final class Theme {
 				echo '<meta property="og:description" content="' . esc_attr( $desc ) . '">' . "\n";
 			}
 			echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '">' . "\n";
-			if ( is_singular() && has_post_thumbnail() ) {
+			if ( is_singular() && ! post_password_required() && has_post_thumbnail() ) {
 				$thumb = get_the_post_thumbnail_url( get_queried_object_id(), 'large' );
 				if ( $thumb ) {
 					echo '<meta property="og:image" content="' . esc_url( $thumb ) . '">' . "\n";
@@ -381,6 +394,46 @@ final class Theme {
 		if ( '' !== trim( $code ) ) {
 			echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- admin-only custom footer snippet.
 		}
+	}
+
+	/**
+	 * Enforce global "启用文章评论区" toggle at WordPress core level.
+	 *
+	 * @param bool $open    Current open state.
+	 * @param int  $post_id Post ID.
+	 * @return bool
+	 */
+	public static function filter_comments_open( bool $open, $post_id ): bool {
+		if ( '1' !== (string) Settings::get( 'comments_open', '1' ) ) {
+			return false;
+		}
+		return $open;
+	}
+
+	/**
+	 * Block direct POST submissions to wp-comments-post.php when comments are disabled.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return void
+	 */
+	public static function block_comment_submission( int $post_id ): void {
+		if ( '1' !== (string) Settings::get( 'comments_open', '1' ) ) {
+			wp_die( '本站评论功能已关闭。', '评论已关闭', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
+	 * Block WP REST API comment submissions when comments are disabled.
+	 *
+	 * @param array|\WP_Error  $prepared_comment Prepared comment array.
+	 * @param \WP_REST_Request $request          REST request.
+	 * @return array|\WP_Error
+	 */
+	public static function block_rest_comment( $prepared_comment, $request ) {
+		if ( '1' !== (string) Settings::get( 'comments_open', '1' ) ) {
+			return new \WP_Error( 'lt_comments_closed', '本站评论功能已关闭。', array( 'status' => 403 ) );
+		}
+		return $prepared_comment;
 	}
 
 	/**

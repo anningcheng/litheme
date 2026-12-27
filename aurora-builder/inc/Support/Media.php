@@ -9,13 +9,19 @@ final class Media {
 	}
 
 	public static function url(mixed $src): string {
-		if (is_array($src)) $src = !empty($src['id']) ? $src['id'] : ($src['url'] ?? '');
-		if (is_numeric($src)) return (string) wp_get_attachment_image_url((int)$src, 'full');
+		$landing = class_exists(\Litheme\Saas\Context::class) && \Litheme\Saas\Context::is_landing_mode();
+		if (is_array($src)) {
+			$src = (!$landing && !empty($src['id'])) ? $src['id'] : ($src['url'] ?? '');
+		}
+		if (is_numeric($src)) {
+			return $landing ? '' : (string) wp_get_attachment_image_url((int)$src, 'full');
+		}
 		return Sanitizer::image_url($src);
 	}
 
 	public static function img(mixed $src, string $alt = '', array $attrs = []): string {
-		$id = is_array($src) ? (int)($src['id'] ?? 0) : (is_numeric($src) ? (int)$src : 0);
+		$landing = class_exists(\Litheme\Saas\Context::class) && \Litheme\Saas\Context::is_landing_mode();
+		$id = $landing ? 0 : (is_array($src) ? (int)($src['id'] ?? 0) : (is_numeric($src) ? (int)$src : 0));
 		$url = self::url($src);
 		if (!$url) return '';
 		$size = $attrs['size'] ?? 'full';

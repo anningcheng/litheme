@@ -23,12 +23,6 @@ final class VideoModule extends AbstractModule {
 		return '';
 	}
 
-	public function assets(array $s): array {
-		$a = parent::assets($s);
-		if (self::hls($s['url']) || self::embed($s['url'])) $a['js'][] = 'lt-video';
-		return $a;
-	}
-
 	protected function content(): array {
 		return [
 			'url'=>self::field('视频地址','upload','',['description'=>'支持 MP4、HLS、哔哩哔哩、腾讯视频和 YouTube']),

@@ -55,9 +55,10 @@ watch(() => settings.values, () => {
 }, { deep: true })
 
 async function save(): Promise<void> {
+  if (settings.saving || !settings.dirty) return
   try {
     await settings.save()
-    message.success('页眉页脚已保存，全站生效')
+    message.success(settings.dirty ? '页眉页脚已保存，保存期间的新修改尚未保存' : '页眉页脚已保存，全站生效')
   } catch (error) {
     message.error((error as Error).message || '保存失败，请重试。')
   }
@@ -93,7 +94,7 @@ async function save(): Promise<void> {
           <template #trigger><n-button :disabled="!settings.dirty || settings.saving">放弃修改</n-button></template>
           恢复到上次保存的页眉页脚？
         </n-popconfirm>
-        <n-button type="primary" :disabled="!settings.dirty" :loading="settings.saving" @click="save">保存到全站</n-button>
+        <n-button type="primary" :disabled="!settings.dirty || settings.saving" :loading="settings.saving" @click="save">保存到全站</n-button>
       </n-space>
     </template>
   </StudioDrawer>

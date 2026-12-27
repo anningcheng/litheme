@@ -1,7 +1,7 @@
 <?php
 namespace Litheme\Modules\Dynamic;
 
-use Litheme\Core\{AbstractModule,Renderer};
+use Litheme\Core\{AbstractModule,PostFilters,Renderer};
 use Litheme\Support\{Html,Icons,Media,Color};
 
 final class SearchBarModule extends AbstractModule {
@@ -18,6 +18,9 @@ final class SearchBarModule extends AbstractModule {
 	}
 
 	public function render(array $s, array $c, Renderer $r): string {
-		return '<form role="search" class="lt-search" action="'.esc_url(home_url('/')).'" method="get"><input name="s" type="search" aria-label="关键词" placeholder="'.esc_attr($s['placeholder']).'"><button type="submit" class="lt-btn">'.Icons::render('search').esc_html($s['button']).'</button></form>';
+		return '<form role="search" class="lt-search" action="'.esc_url(home_url('/')).'" method="get">'.
+			'<select name="lt_scope" class="lt-search-scope" aria-label="搜索范围">'.PostFilters::type_options().'</select>'.
+			'<input name="s" type="search" required maxlength="100" aria-label="关键词" placeholder="'.esc_attr($s['placeholder']).'">'.
+			'<button type="submit" class="lt-btn">'.Icons::render('search').esc_html($s['button']).'</button></form>';
 	}
 }

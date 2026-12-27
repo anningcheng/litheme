@@ -1,0 +1,174 @@
+.lt-swiper {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  container-type: inline-size;
+}
+.lt-swiper .swiper-wrapper {
+  display: flex;
+  position: relative;
+  width: 100%;
+  z-index: 1;
+  transition-property: transform;
+  box-sizing: content-box;
+}
+.lt-swiper:not(.swiper-initialized) {
+  touch-action: auto;
+  .swiper-wrapper {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .swiper-slide { scroll-snap-align: start; }
+}
+.lt-swiper .swiper-slide {
+  width: 100%;
+  flex: none;
+  position: relative;
+  transition-property: transform;
+}
+.lt-swiper.swiper-fade .swiper-slide {
+  pointer-events: none;
+  transition-property: opacity;
+}
+.lt-swiper.swiper-fade .swiper-slide-active {
+  pointer-events: auto;
+}
+.lt-swiper > button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  z-index: 2;
+  border-radius: 50%;
+  background: #ffffffed;
+  box-shadow: var(--lt-shadow);
+  color: #102c57;
+}
+.lt-swiper > .lt-prev {
+  left: 8px;
+}
+.lt-swiper > .lt-next {
+  right: 8px;
+}
+.lt-swiper:not(.swiper-initialized) > button,
+.lt-swiper > .swiper-button-lock {
+  display: none;
+}
+.lt-swiper > button:is(:hover, :focus-visible) {
+  color: var(--lt-primary-hover);
+}
+.lt-swiper-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto 0;
+  color: var(--lt-primary-hover);
+}
+.lt-swiper-pages {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  .swiper-pagination-bullet {
+    display: grid;
+    flex: none;
+    width: 28px;
+    height: 36px;
+    place-items: center;
+    cursor: pointer;
+    &::before {
+      content: '';
+      width: 13px;
+      height: 4px;
+      border-radius: 4px;
+      background: currentColor;
+      opacity: 0.38;
+      transition: width 0.2s, opacity 0.2s;
+    }
+    &:is(:hover, :focus-visible)::before {
+      opacity: 1;
+    }
+  }
+  .swiper-pagination-bullet-active::before {
+    width: 24px;
+    opacity: 1;
+  }
+}
+.lt-swiper-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  &:is(:hover, :focus-visible) {
+    background: var(--lt-tint);
+  }
+  &.lt-paused svg:first-child,
+  &:not(.lt-paused) svg:last-child {
+    display: none;
+  }
+}
+.lt-swiper-controls :focus-visible {
+  outline-offset: -3px;
+}
+.lt-swiper[data-multi='1'] {
+  > button {
+    top: auto;
+    bottom: 0;
+    transform: none;
+    box-shadow: none;
+    border: 1px solid var(--lt-line);
+    outline-offset: -3px;
+  }
+  .lt-swiper-controls {
+    min-height: 38px;
+    margin-inline: 54px;
+  }
+}
+.lt-slider .lt-swiper-controls {
+  position: absolute;
+  z-index: 2;
+  inset: auto 8px 12px;
+  margin-top: 0;
+  color: #fff;
+  .lt-swiper-play {
+    background: #061a3660;
+    &:is(:hover, :focus-visible) {
+      background: #061a36bd;
+    }
+  }
+}
+body.lt-showcase .lt-slider > button {
+  color: #fff;
+  background: #061a3660;
+  box-shadow: none;
+  &:is(:hover, :focus-visible) {
+    background: #061a36bd;
+  }
+}
+@media (min-width: 1025px) {
+  body:has(.lt-anchors-dots.lt-floating) .lt-slider > .lt-prev { left: 58px; }
+  body:has(.lt-anchors-dots.lt-floating) .lt-slider > .lt-next { right: 58px; }
+}
+@container (max-width: 700px) {
+  .lt-slider > button {
+    top: auto;
+    bottom: 11px;
+    transform: none;
+  }
+  .lt-slider .lt-swiper-controls {
+    inset-inline: 54px;
+  }
+}
+.lt-swiper .swiper-notification {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}

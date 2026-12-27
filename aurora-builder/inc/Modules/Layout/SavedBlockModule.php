@@ -11,18 +11,30 @@ final class SavedBlockModule extends AbstractModule {
 
 	// References are immutable library entries. Scope child IDs to each occurrence.
 	public function resolve(array $s,string $id): ?array {
-		$block = \Litheme\Core\SavedBlocks::get((int)$s['blockId']);
+		$ws_id = class_exists(\Litheme\Saas\Context::class) ? \Litheme\Saas\Context::workspace_id() : 0;
+		$block = \Litheme\Core\SavedBlocks::get((int)($s['blockId'] ?? 0), $ws_id);
 		if (!$block) return null;
 		$index = 0;
-		$scope = static function(array $entry) use (&$scope,&$index,$id): array {
-			if ($entry['type']==='saved-block') throw new \InvalidArgumentException('源模块不能包含引用');
-			$settings = $entry['settings'];
+		$scope = static function(array $entry) use (&$scope,&$index,$id): ?array {
+			$type = isset($entry['type']) && is_scalar($entry['type']) ? (string)$entry['type'] : '';
+			if ($type === '' || $type === 'saved-block') return null;
+			$module = \Litheme\Core\ModuleRegistry::get($type);
+			if (!$module) return null;
+			$settings = isset($entry['settings']) && is_array($entry['settings']) ? $entry['settings'] : [];
 			$settings['anchor'] = '';
-			$module = \Litheme\Core\ModuleRegistry::get($entry['type']);
 			$slots = [];
-			foreach ($module->container_slots($settings) as $name=>$slot) $slots[$name] = array_map($scope,$slot['children']);
+			foreach ($module->container_slots($settings) as $name=>$slot) {
+				$children = isset($slot['children']) && is_array($slot['children']) ? $slot['children'] : [];
+				$scoped = [];
+				foreach ($children as $child) {
+					if (!is_array($child)) continue;
+					$res = $scope($child);
+					if ($res !== null) $scoped[] = $res;
+				}
+				$slots[$name] = $scoped;
+			}
 			if ($slots) $settings = $module->with_container_slots($settings,$slots);
-			return ['id'=>$id.'-ref-'.(++$index),'type'=>$entry['type'],'settings'=>$settings];
+			return ['id'=>$id.'-ref-'.(++$index),'type'=>$type,'settings'=>$settings];
 		};
 		return $scope($block);
 	}

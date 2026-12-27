@@ -1,7 +1,7 @@
 import type { ModuleNode, SectionPreset } from '@/types'
 
 export interface RichSectionPreset extends SectionPreset {
-  preview: 'hero-light' | 'hero-blue' | 'features-4' | 'process-4' | 'stats-4' | 'pricing-3' | 'reviews-3' | 'faq' | 'cta-blue' | 'hero-dark' | 'split'
+  preview: 'hero-light' | 'hero-blue' | 'features-4' | 'process-4' | 'stats-4' | 'pricing-3' | 'reviews-3' | 'faq' | 'cta-blue' | 'hero-dark' | 'split' | 'articles' | 'products'
 }
 
 const center = {pc:'center',tablet:'center',mobile:'center'}
@@ -25,13 +25,18 @@ export const SECTION_PRESETS: RichSectionPreset[] = [
   {id:'light',name:'浅蓝首屏',category:'hero',description:'居中标题与双按钮',icon:'sun',preview:'hero-light',nodes:intro('把品牌故事讲给更多人听')},
   {id:'blue',name:'深蓝首屏',category:'hero',description:'深蓝背景与高对比按钮',icon:'moon',preview:'hero-blue',nodes:intro('为团队搭建专属网站',true)},
   {id:'immersive',name:'沉浸首屏',category:'hero',description:'深色大图，与透明页眉融为一体',icon:'mountain',preview:'hero-dark',
-    nodes:[node('section',{overlayHeader:'1',minHeight:{pc:680,tablet:560,mobile:500},padding:{pc:space(72),tablet:space(52),mobile:space(36)},
+    nodes:[node('section',{scene:'mountain',overlayHeader:'1',minHeight:{pc:680,tablet:560,mobile:500},padding:{pc:space(72),tablet:space(52),mobile:space(36)},
       background:{mode:'gradient',color:'#081a33',from:'#071325',to:'#0f3a6b',angle:150},modules:[
         node('heading',{title:'让每一次访问都值得停留',subtitle:'用一句话说明你能为客户解决什么问题',subtitleColor:'#c3d6ef',align:center,tag:'h1',textColor:'#ffffff',weight:700,fontSize:{pc:58,tablet:44,mobile:32}}),
         node('button-group',{align:center,margin:{pc:space(32,0),tablet:space(26,0),mobile:space(20,0)},items:[
           {title:'立即开始',link:{url:'#contact',newTab:false,nofollow:false},variant:'fill'},
           {title:'查看案例',link:{url:'#features',newTab:false,nofollow:false},textColor:'#ffffff',variant:'outline'}]})
       ]})]},
+  {id:'articles',name:'分类资讯',category:'feature',description:'文章分类切换、总数与分页',icon:'newspaper',preview:'articles',
+    nodes:section([node('post-collection',{title:'最新资讯',categoryFilter:'1',layout:'cards',number:6,pagination:'1'})])},
+  {id:'products',name:'分类产品',category:'feature',description:'独立产品库，四列分类网格',icon:'package',preview:'products',
+    nodes:section([node('product-showcase',{title:'最新产品',source:'product',productOrder:'date',categoryFilter:'1',number:8,pagination:'1',
+      columns:{...four,mobile:'2'},gap:{pc:18,tablet:16,mobile:12}})],'#f6f9fe')},
   {id:'about',name:'图文介绍',category:'feature',description:'左图右文，附要点清单',icon:'columns-2',preview:'split',
     nodes:section([node('grid',{columns:[12,12],vertical:'center',tabletColumns:'1',gap:{pc:56,tablet:32,mobile:24},grids:[
       [node('image',{ratio:'4:3',radius:14})],

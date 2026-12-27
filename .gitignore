@@ -1,7 +1,8 @@
-# 白名单：根目录默认全部忽略，只跟踪主题和构建器源码
+# 白名单：根目录默认全部忽略，只跟踪主题、构建器源码和开发清单
 /*
 !/.gitignore
 !/.gitattributes
+!/UPGRADE-TODO.md
 !/aurora-builder/
 !/aurora-studio/
 

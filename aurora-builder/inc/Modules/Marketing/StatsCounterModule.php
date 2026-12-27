@@ -8,7 +8,6 @@ final class StatsCounterModule extends AbstractModule {
 	protected const ID = 'stats-counter';
 	protected const LABEL = '数据指标';
 	protected const ICON = 'chart-column';
-	protected const JS = ['lt-counter'];
 
 	protected function content(): array {
 		return ['items'=>self::repeat('指标',[
@@ -26,6 +25,7 @@ final class StatsCounterModule extends AbstractModule {
 		foreach ($s['items'] as $row) {
 			$out .= '<div><strong>'.esc_html($row['prefix']).'<span data-lt-count="'.$row['value'].'">'.$row['value'].'</span>'.esc_html($row['suffix']).'</strong>'.esc_html($row['title']).'</div>';
 		}
-		return '<div class="lt-grid lt-stats" style="--lt-stat:'.$s['textColor'].';--lt-card:'.$s['cardColor'].'">'.$out.'</div>';
+		$pale = Color::pale($s['cardColor']) ? ' lt-stats-pale' : '';
+		return '<div class="lt-grid lt-stats'.$pale.'" style="--lt-stat:'.$s['textColor'].';--lt-card:'.$s['cardColor'].'">'.$out.'</div>';
 	}
 }

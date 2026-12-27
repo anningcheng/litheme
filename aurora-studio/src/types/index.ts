@@ -41,6 +41,7 @@ export interface ModuleDefinition {
   /** Optional tab groups used by ported Module definitions. */
   tabs?: Array<{ name: string; fields: Record<string, FieldSchema> }>
   source?: string
+  canDelete?: boolean
 }
 
 export interface ModuleNode {
@@ -58,6 +59,9 @@ export interface SavedModule {
   settings: Record<string, any>
   hash?: string
   updatedAt?: string
+  authorId?: number
+  canEdit?: boolean
+  canDelete?: boolean
 }
 
 export interface SaveModuleResult {
@@ -78,10 +82,16 @@ export interface PageSettings {
   setAsFront: boolean
   permalink?: string
   editUrl?: string
+  slug?: string
+  status?: string
 }
 
 export interface BuilderPayload {
   pageId: number
+  mode?: 'site' | 'landing'
+  workspaceId?: number
+  landingId?: number
+  landing?: SaasLanding
   revision: number
   modules: ModuleNode[]
   pageSettings: PageSettings
@@ -89,16 +99,10 @@ export interface BuilderPayload {
   savedModules?: SavedModule[]
 }
 
-export interface ScriptDescriptor {
-  handle: string
-  src: string
-}
-
 export interface PreviewResult {
   modules?: ModuleNode[]
   html: string
   css: string
-  scripts: ScriptDescriptor[]
   targetId: string | null
   bodyClasses?: string[]
 }
@@ -117,6 +121,11 @@ export interface PublishResult {
   savedAt: string
   title: string
   setAsFront: boolean
+  publicUrl?: string
+  releaseError?: string
+  submittedForReview?: boolean
+  reviewStatus?: string
+  reviewMessage?: string
 }
 
 export interface HistorySnapshotMeta {
@@ -149,6 +158,7 @@ export interface SectionPreset {
 
 export interface SettingsGroup {
   id: string
+  category?: string
   title: string
   description: string
   icon: string
@@ -171,26 +181,366 @@ export interface ActiveSlot {
   slot: string
 }
 
+export interface SaasUser {
+  id: number
+  name: string
+  email: string
+  avatar: string
+}
+
+export interface SaasWorkspace {
+  id: number
+  uuid: string
+  ownerUserId: number
+  name: string
+  slug: string
+  defaultLocale: string
+  region: 'global' | 'cn'
+  brand: { showBadge?: boolean; logoUrl?: string }
+  role: 'owner' | 'admin' | 'editor' | 'viewer' | null
+  status: string
+  tierCode?: string
+  tierName?: string
+  membershipExpired?: boolean
+  features?: Record<string, boolean>
+  commissionRate: number
+  storageUsedBytes: number
+  storageLimitBytes: number
+  landingCount: number
+  maxLandings: number
+  aiCredits: number
+  createdAt: string
+}
+
+export interface SaasWorkspaceMember {
+  id: number
+  userId: number
+  name: string
+  email: string
+  avatar: string
+  role: 'owner' | 'admin' | 'editor' | 'viewer'
+  status: 'active' | 'invited' | 'revoked'
+  joinedAt: string
+}
+
+export interface SaasLandingVariant {
+  id: number
+  wpPostId: number
+  locale: string
+  variantKey: string
+  label: string
+  trafficWeight: number
+  isControl: boolean
+  status: string
+  previewUrl: string
+}
+
+export interface SaasLanding {
+  id: number
+  uuid: string
+  workspaceId: number
+  name: string
+  slug: string
+  publicUrl: string
+  defaultLocale: string
+  status: 'draft' | 'pending_review' | 'published' | 'rejected' | 'paused' | 'banned'
+  availability?: 'draft' | 'pending_review' | 'published' | 'scheduled' | 'expired' | 'rejected' | 'paused' | 'banned'
+  publishAt?: string
+  expireAt?: string
+  reviewStatus?: 'none' | 'pending' | 'approved' | 'rejected'
+  reviewNote?: string
+  submittedAt?: string
+  reviewedAt?: string
+  activeReleaseId?: number
+  leadCount?: number
+  newLeadCount?: number
+  abEnabled?: boolean
+  primaryPostId: number
+  previewUrl: string
+  revision: number
+  variants: SaasLandingVariant[]
+  seo: { title: string; description: string; ogImage: string; noindex: boolean }
+  tokens: Record<string, any>
+  chrome: Record<string, any>
+  pixels?: { ga4Id?: string; metaPixelId?: string; tiktokPixelId?: string }
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SaasRelease {
+  id: number
+  versionNo: number
+  contentHash: string
+  edgeStatus: string
+  isActive: boolean
+  createdAt: string
+}
+
+export interface SaasLead {
+  id: number
+  workspaceId: number
+  landingId: number
+  locale: string
+  variantKey: string
+  contactName: string
+  contactEmail: string
+  contactPhone: string
+  fields: Record<string, string>
+  utm: Record<string, string>
+  referrer: string
+  device: string
+  status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost' | 'spam'
+  notes: string
+  createdAt: string
+}
+
+export interface SaasWebhook {
+  id: number
+  workspaceId: number
+  landingId: number
+  channel: 'webhook' | 'wecom' | 'feishu' | 'dingtalk' | 'slack' | 'email'
+  name: string
+  targetPreview: string
+  isActive: boolean
+  createdAt: string
+}
+
+export interface SaasAnalyticsSummary {
+  days: number
+  pv: number
+  uv: number
+  conversions: number
+  convertedVisitors: number
+  conversionRate: number
+  funnel: Array<{ depth: number; users: number; rate: number }>
+  topClicks: Array<{ label: string; clicks: number }>
+  sources: Array<{ source: string; views: number; uv: number; conversions: number; convertedVisitors: number; rate: number }>
+  daily: Array<{ date: string; pv: number; conversions: number }>
+  variants: Array<{ locale: string; variantKey: string; uv: number; conversions: number; convertedVisitors: number; rate: number }>
+}
+
+export interface SaasAbVariantRow {
+  id: number
+  variantKey: string
+  locale: string
+  label: string
+  wpPostId: number
+  previewUrl: string
+  trafficWeight: number
+  isControl: boolean
+  status: string
+  uv: number
+  conversions: number
+  convertedVisitors: number
+  rate: number
+  uplift: number
+  confidence: number
+}
+
+export interface SaasAbReport {
+  abEnabled: boolean
+  variants: SaasAbVariantRow[]
+  recommendedWinner: string | null
+}
+
+export interface SaasPlanTier {
+  planId: number
+  tierCode: string
+  name: string
+  priceCnyMonthly: number
+  priceUsdMonthly: number
+  maxPages: number
+  maxDomains: number
+  maxMonthlyUv: number
+  maxStorageMb: number
+  monthlyAiCredits: number
+  maxMembers: number
+  maxLocales: number
+  features: Record<string, boolean>
+  periodEnd?: string
+}
+
+export interface SaasTenantMerchant {
+  id: number
+  provider: string
+  label: string
+  accountPreview: string
+  isLive: boolean
+  status: string
+  updatedAt: string
+}
+
+export interface SaasBillingOverview {
+  currentTier: SaasPlanTier
+  plans: SaasPlanTier[]
+  gateways: Array<{ id: string; label: string; description: string; type: string }>
+  usage: {
+    landings: number
+    domains: number
+    members: number
+    storageUsedBytes: number
+    storageLimitBytes: number
+    aiCredits: number
+  }
+  tenantPayments: SaasTenantMerchant[]
+}
+
+export interface SaasDomain {
+  id: number
+  workspaceId: number
+  landingId: number
+  landingName: string
+  hostname: string
+  domainType: string
+  region: 'global' | 'cn'
+  cnameTarget: string
+  txtVerifyToken: string
+  dnsStatus: 'pending' | 'verified' | 'error'
+  sslStatus: 'pending' | 'active' | 'error'
+  lastCheckedAt: string
+  createdAt: string
+}
+
+export interface SaasTemplate {
+  id: number
+  slug: string
+  title: string
+  summary: string
+  category: string
+  industry: string
+  locale: string
+  tier: 'free' | 'pro'
+  usesCount: number
+  tags: string[]
+  tokens: Record<string, any>
+  chrome: Record<string, any>
+}
+
+export interface SaasMediaItem {
+  id: number
+  url: string
+  filename: string
+  mimeType: string
+  sizeBytes: number
+  width: number
+  height: number
+  createdAt: string
+}
+
+export interface SaasSettlementItem {
+  id: number
+  orderId: number
+  orderNo: string
+  landingId: number
+  landingName: string
+  grossAmount: number
+  platformFee: number
+  netAmount: number
+  commissionRate: number
+  status: 'pending' | 'settled' | 'cancelled'
+  settleAt: string
+  settledAt: string
+  createdAt: string
+}
+
+export interface SaasEarningsOverview {
+  statementMonth: string
+  paymentsEnabled: boolean
+  withdrawEnabled: boolean
+  withdrawMode: 'manual' | 'auto'
+  commissionRate: number
+  settleDays: number
+  walletBalance: number
+  walletUrl: string
+  membershipUrl: string
+  availableGateways: Array<{ id: string; label: string; description: string; type: string }>
+  summary: {
+    orders: number
+    gross: number
+    fee: number
+    settled: number
+    pending: number
+  }
+  items: SaasSettlementItem[]
+}
+
+export interface SaasReadiness {
+  enabled: boolean
+  paymentsEnabled: boolean
+  gatewayCount: number
+  guestGatewayCount: number
+  reviewMode: 'manual' | 'ai_then_manual' | 'ai_auto' | 'off'
+  aiConfigured: boolean
+  prettyPermalinks: boolean
+}
+
+export interface SaasReviewQueueItem {
+  id: number
+  name: string
+  slug: string
+  status: string
+  reviewStatus: string
+  reviewNote: string
+  submittedAt: string
+  publicUrl: string
+  previewUrl: string
+  creatorId: number
+  creatorName: string
+  creatorEmail: string
+  riskScore: number
+  lastDecision: string
+  lastReasons: string[]
+  history: Array<{
+    id: number
+    decision: string
+    reviewerId: number
+    riskScore: number
+    note: string
+    createdAt: string
+  }>
+}
+
 export interface AppConfig {
   icons: Record<string,string>
   palette: string[]
   userId: number
-  screen: 'builder' | 'settings'
+  screen: 'builder' | 'settings' | 'saas'
+  mode?: 'site' | 'landing'
   restUrl: string
   nonce: string
   pageId: number
   previewUrl: string
   siteUrl: string
+  appUrl?: string
+  accountUrl?: string
+  walletUrl?: string
+  membershipUrl?: string
+  referralsUrl?: string
+  inviteUrl?: string
+  reviewsUrl?: string
+  logoutUrl?: string
   settingsUrl: string
   builderUrl: string
   pagesUrl: string
   menusUrl: string
   canEditTheme: boolean
+  isPlatformAdmin?: boolean
+  canCreateLandings?: boolean
+  accessMessage?: string
+  reviewRequired?: boolean
+  reviewMode?: string
+  paymentsEnabled?: boolean
+  allowZipExport?: boolean
+  pendingReviews?: number
+  commissionRate?: number
   editUrl: string
   version: string
   themeName?: string
   logoUrl?: string
   brandUrl?: string
+  user?: SaasUser
+  workspaces?: SaasWorkspace[]
+  activeWorkspaceId?: number
 }
 
 export interface NavContext {

@@ -26,6 +26,13 @@ final class Admin {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_admin' ) );
 		add_filter( 'admin_body_class', array( self::class, 'admin_body_class' ) );
 		add_filter( 'page_row_actions', array( self::class, 'row_actions' ), 10, 2 );
+		foreach ( [ Products::TYPE, Docs::TYPE ] as $type ) {
+			add_filter( 'views_edit-' . $type, static function ( array $views ) use ( $type ): array {
+				$views['lt_archive'] = '<a href="' . esc_url( get_post_type_archive_link( $type ) ) . '" target="_blank" rel="noopener">' .
+					esc_html( get_post_type_object( $type )->labels->view_items ) . ' ↗</a>';
+				return $views;
+			} );
+		}
 		add_action( 'admin_bar_menu', array( self::class, 'admin_bar' ), 80 );
 	}
 

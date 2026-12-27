@@ -8,7 +8,6 @@ final class TabsModule extends AbstractModule {
 	protected const ID = 'tabs';
 	protected const LABEL = '选项卡';
 	protected const ICON = 'panels-top-left';
-	protected const JS = ['lt-tabs'];
 	protected const SLOT = 'tabs';
 
 	protected function content(): array {

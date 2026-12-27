@@ -18,6 +18,7 @@ litheme_banner();
 </div>
 <div class="container wrap <?php echo esc_attr(litheme_layout_classes()); ?>">
 	<main class="<?php echo esc_attr( $lt_class ); ?>">
+		<?php if ( is_home() ) get_template_part( 'templates/post-filters' ); ?>
 		<?php if ( have_posts() ) : ?>
 			<ul class="post-loop post-loop-default clearfix">
 				<?php

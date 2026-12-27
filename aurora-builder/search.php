@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 $lt_sidebar = is_active_sidebar('primary');
 $lt_class   = $lt_sidebar ? 'main' : 'main main-full';
-$lt_kw      = get_search_query();
+$lt_kw      = trim( get_search_query( false ) );
 
 get_header();
 litheme_banner();
@@ -19,6 +19,7 @@ litheme_banner();
 </div>
 <div class="container wrap <?php echo esc_attr(litheme_layout_classes()); ?>">
 	<main class="<?php echo esc_attr( $lt_class ); ?>">
+		<?php get_template_part( 'templates/post-filters' ); ?>
 		<?php if ( have_posts() && '' !== $lt_kw ) : ?>
 			<ul class="post-loop post-loop-default clearfix">
 				<?php

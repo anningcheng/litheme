@@ -33,10 +33,16 @@ final class HeadingModule extends AbstractModule {
 	public function render(array $s, array $c, Renderer $r): string {
 		$tag = $s['tag'];
 		$color = Color::css_background($s['textColor']);
-		$style = str_starts_with($color,'linear-') ? "background:$color;background-clip:text;color:transparent" : "color:$color";
+		$style = str_starts_with($color,'linear-') ? "background:$color;background-clip:text;color:transparent" : self::text_color($color);
 		$out = $s['showEyebrow'] ? '<small>'.esc_html($s['eyebrow']).'</small>' : '';
 		$out .= '<'.$tag.' style="'.esc_attr($style).';font-weight:'.$s['weight'].'">'.nl2br(esc_html($s['title'])).'</'.$tag.'>';
-		if ($s['subtitle']) $out .= '<div'.($s['subtitleColor'] ? ' style="color:'.$s['subtitleColor'].'"' : '').'>'.nl2br(esc_html($s['subtitle'])).'</div>';
+		if ($s['subtitle']) $out .= '<div'.($s['subtitleColor'] ? ' style="'.esc_attr(self::text_color($s['subtitleColor'])).'"' : '').'>'.nl2br(esc_html($s['subtitle'])).'</div>';
 		return '<div class="lt-heading">'.$out.'</div>';
+	}
+
+	private static function text_color(string $color): string {
+		if (!$color) return '';
+		return preg_match('/^#(?:[0-7]{3}|[0-7][\da-f][0-7][\da-f][0-7][\da-f])$/iD', $color)
+			? "color:var(--lt-heading-on-dark,$color)" : "color:$color";
 	}
 }

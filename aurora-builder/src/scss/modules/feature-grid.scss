@@ -1,0 +1,209 @@
+.lt-features article {
+  position: relative;
+  border-radius: var(--lt-radius);
+  overflow: hidden;
+}
+.lt-features article > span {
+  font-size: 32px;
+  color: var(--lt-mark);
+}
+.lt-features h3 {
+  font-size: 1.35em;
+  margin: 14px 0 8px;
+}
+.lt-features p {
+  opacity: 0.8;
+}
+.lt-features img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.lt-features-round {
+  text-align: center;
+}
+.lt-features-round span {
+  display: inline-grid;
+  place-items: center;
+  background: var(--lt-tint);
+  width: 2.25em;
+  height: 2.25em;
+  border-radius: 50%;
+}
+.lt-features-cards article {
+  padding: 28px;
+  border: 1px solid var(--lt-line);
+}
+.lt-features-split article {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.lt-features-split img {
+  width: 34%;
+  aspect-ratio: 1;
+}
+.lt-features-banner article {
+  isolation: isolate;
+  background: #153353;
+  color: white;
+  padding: 32px;
+  min-height: 260px;
+  display: grid;
+  align-content: end;
+}
+.lt-features-banner img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0.44;
+  z-index: -1;
+}
+.lt-features-accordion {
+  grid-template-columns: 1fr;
+}
+.lt-features summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+.lt-features-service article {
+  background: var(--lt-tint);
+  padding-bottom: 22px;
+}
+.lt-features-service article > :not(img) {
+  margin-inline: 20px;
+}
+
+// Link the whole tile when it has a destination. Keep the heading as the link's accessible name.
+:is(.lt-features-inline, .lt-features-media),
+.lt-showcase :is(.lt-features-round, .lt-features-cards) {
+  article {
+    border-radius: var(--lt-panel-radius, var(--lt-radius));
+    color: var(--lt-ink);
+  }
+  article:focus-within {
+    outline: 3px solid var(--lt-primary);
+    outline-offset: 3px;
+  }
+  h3 {
+    font-weight: 600;
+    font-size: 1.22em;
+    line-height: 1.45;
+  }
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  p {
+    opacity: 1;
+    color: var(--lt-muted);
+    line-height: 1.8;
+  }
+  p:empty {
+    display: none;
+  }
+}
+.lt-features-inline article,
+.lt-features-media article,
+.lt-showcase .lt-features-cards article {
+  background: var(--lt-surface, #fff);
+  border: var(--lt-panel-border, 1px solid var(--lt-line));
+  transition: border-color 0.2s, box-shadow 0.2s;
+  &:has(a):is(:hover, :focus-within) {
+    border-color: var(--lt-mark);
+    box-shadow: var(--lt-panel-shadow, var(--lt-shadow));
+  }
+}
+.lt-features-inline article {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 18px;
+  > span,
+  > img {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: min(64px, 100%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--lt-tint);
+    font-size: 25px;
+  }
+  > div {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  h3 {
+    margin: 0 0 5px;
+  }
+}
+.lt-features-media article {
+  figure {
+    position: relative;
+  }
+  figure > span {
+    position: absolute;
+    right: 16px;
+    bottom: -17px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 18px;
+    color: var(--lt-mark);
+    background: var(--lt-surface, #fff);
+    box-shadow: 0 2px 8px #0c254518;
+  }
+  > span {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    background: var(--lt-tint);
+    font-size: clamp(32px, 4vw, 54px);
+  }
+  > div {
+    padding: 22px 18px 20px;
+  }
+  h3 {
+    margin-top: 0;
+  }
+}
+.lt-showcase .lt-features-round {
+  article {
+    padding: 14px clamp(8px, 2vw, 30px);
+  }
+  article > span {
+    font-size: 30px;
+    background: var(--lt-surface);
+    box-shadow: 0 0 0 7px var(--lt-tint), 0 0 0 8px var(--lt-line);
+    transition: box-shadow 0.2s;
+  }
+  article:has(a):is(:hover, :focus-within) > span {
+    box-shadow: 0 0 0 7px var(--lt-tint), 0 0 0 8px var(--lt-mark);
+  }
+  h3 {
+    margin: 28px 0 10px;
+    font-size: 1.4em;
+  }
+}
+.lt-showcase .lt-features-cards {
+  article {
+    padding: clamp(16px, 2vw, 28px);
+  }
+  article > span {
+    display: inline-grid;
+    place-items: center;
+    padding: 12px;
+    font-size: 23px;
+    border-radius: var(--lt-radius);
+    background: var(--lt-tint);
+  }
+  img {
+    border-radius: var(--lt-radius);
+  }
+}

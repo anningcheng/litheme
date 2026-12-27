@@ -1,1 +1,0 @@
-.lt-tracks{grid-template-columns:var(--lt-tracks)}@media(max-width:1024px){.lt-tracks{grid-template-columns:repeat(var(--lt-tablet),minmax(0,1fr))}}@media(max-width:700px){.lt-tracks{grid-template-columns:repeat(var(--lt-phone),minmax(0,1fr))}}

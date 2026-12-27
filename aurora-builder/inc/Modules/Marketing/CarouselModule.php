@@ -8,7 +8,6 @@ final class CarouselModule extends AbstractModule {
 	protected const ID = 'carousel';
 	protected const LABEL = '卡片轮播';
 	protected const ICON = 'gallery-horizontal';
-	protected const JS = ['lt-slider'];
 
 	protected function content(): array {
 		return ['items'=>self::repeat('轮播内容',[

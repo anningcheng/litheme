@@ -18,7 +18,9 @@ final class CodeEmbedModule extends AbstractModule {
 	}
 
 	public function render(array $s, array $c, Renderer $r): string {
-		$html = $s['mode'] === 'shortcode' ? do_shortcode($s['code']) : $s['code'];
-		return '<div class="lt-embed">'.wp_kses_post($html).'</div>';
+		$mode = isset($s['mode']) ? (string) $s['mode'] : 'html';
+		$code = isset($s['code']) ? (string) $s['code'] : '';
+		$html = $mode === 'shortcode' ? do_shortcode($code) : $code;
+		return '<div class="lt-embed">'.$html.'</div>';
 	}
 }

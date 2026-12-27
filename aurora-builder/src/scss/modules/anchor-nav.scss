@@ -1,0 +1,113 @@
+.lt-node--anchor-nav:has(> .lt-stick) {
+  position: sticky;
+  top: var(--lt-header-height);
+  z-index: 12;
+  background: white;
+}
+.lt-anchors {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding-block: 6px;
+}
+.lt-anchors a {
+  padding: 8px 16px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.lt-anchors [aria-current] {
+  border-color: currentColor;
+  color: var(--lt-primary);
+}
+.lt-anchors-pill [aria-current] {
+  background: var(--lt-primary);
+  color: white;
+  border-radius: 40px;
+}
+.lt-anchors-vertical {
+  flex-direction: column;
+}
+
+.lt-anchor-toggle {
+  display: none;
+}
+.lt-anchors-dots a {
+  flex: none;
+  padding-inline: 12px;
+}
+@media (min-width: 1025px) {
+  // Section and container modules isolate their children from following sections.
+  .lt-page > .lt-node:has(.lt-anchors-dots.lt-floating) {
+    z-index: 22;
+  }
+  .lt-anchors-dots.lt-floating {
+    position: fixed;
+    top: 50%;
+    left: clamp(4px, var(--lt-edge) - 42px, 14px);
+    transform: translateY(-50%);
+    z-index: 22;
+    flex-direction: column;
+    gap: 0;
+    padding: 3px;
+    max-height: 62vh;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    background: var(--lt-surface, #fff);
+    color: var(--lt-ink);
+    border: 1px solid var(--lt-line);
+    border-radius: 18px;
+    box-shadow: var(--lt-shadow);
+    font-size: 14px;
+
+    a, button {
+      display: flex;
+      align-items: center;
+      flex: none;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: 14px;
+      outline-offset: -2px;
+      &:is(:hover, :focus-visible, [aria-current]) {
+        color: var(--lt-primary-hover);
+        background: var(--lt-tint);
+      }
+    }
+    button {
+      position: sticky;
+      top: -3px;
+      background: var(--lt-surface, #fff);
+      justify-content: center;
+    }
+    button[aria-expanded='true']::after {
+      content: '收起';
+      margin-left: 5px;
+      font-size: 12px;
+    }
+    a::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      margin-inline: 12px;
+      border-radius: 50%;
+      background: var(--lt-muted);
+    }
+    a[aria-current]::before {
+      background: var(--lt-primary);
+      box-shadow: 0 0 0 2px var(--lt-surface, #fff), 0 0 0 3px var(--lt-primary);
+    }
+    a span {
+      max-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &:has([aria-expanded='true'], a:hover, a:focus-visible) a span {
+      max-width: 14em;
+      margin-right: 14px;
+    }
+    body:has(.action-pos-1) & {
+      left: auto;
+      right: clamp(4px, var(--lt-edge) - 42px, 14px);
+    }
+  }
+}

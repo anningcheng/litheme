@@ -1,1 +1,0 @@
-.lt-heading{text-align:var(--lt-align)}.lt-heading>small{display:block;margin-bottom:10px;color:var(--lt-primary)}.lt-heading>:is(h1,h2,h3,h4,h5,h6,p){font-size:var(--lt-fontSize);line-height:var(--lt-lineHeight);letter-spacing:var(--lt-letterSpacing)}.lt-heading>div{font-size:1.15em;color:var(--lt-muted);margin-top:14px}

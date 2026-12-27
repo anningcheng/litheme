@@ -1,0 +1,274 @@
+// Share the paper surface, but keep a whole list together unless the reader selected the grid.
+@mixin paper {
+  background: var(--lt-surface);
+  border: var(--lt-panel-border);
+  border-radius: var(--lt-panel-radius);
+  box-shadow: var(--lt-panel-shadow);
+}
+
+body.lt-showcase .lt-layout:has(> main > .post-loop-default),
+body.lt-showcase.single-post .lt-layout {
+  --reading-inset: clamp(18px, 2.6vw, 32px);
+  gap: clamp(20px, 2.2vw, 32px);
+
+  > .main, > .lt-sidebar {
+    min-width: 0;
+  }
+  > .lt-sidebar .widget {
+    @include paper;
+    padding: clamp(16px, 1.6vw, 24px);
+    + .widget {
+      margin-top: 18px;
+    }
+    :is(.widget-title, .wp-block-heading, .wp-block-search__label) {
+      font-size: 17px;
+      font-weight: 600;
+      padding-bottom: 14px;
+    }
+    .wp-block-search__input {
+      min-width: 0;
+    }
+  }
+}
+
+body.lt-showcase .lt-reading-filters {
+  @include paper;
+  margin-bottom: 18px;
+  padding-inline: var(--reading-inset);
+  .lt-filters {
+    padding-block: 20px;
+  }
+  .lt-filters-query, .lt-filters > select, .lt-filters-query select {
+    background-color: color-mix(in srgb, var(--lt-page-bg) 72%, var(--lt-surface));
+  }
+  .lt-reading-bar, .lt-results-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+  .lt-reading-bar {
+    padding-block: 10px;
+    border-top: 1px solid var(--lt-line);
+    justify-content: space-between;
+  }
+  .lt-results-meta {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+  }
+  .lt-results-meta strong {
+    color: var(--lt-primary-hover);
+  }
+}
+
+body.lt-showcase .lt-layout > main > .post-loop-default {
+  .post-item {
+    gap: clamp(18px, 2.5vw, 32px);
+    padding: var(--reading-inset);
+    border: 0;
+  }
+  .item-img {
+    flex-basis: min(31%, 280px);
+    aspect-ratio: 16 / 10;
+    background: var(--lt-tint);
+    a:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+  .item-content {
+    flex: 1;
+  }
+  .item-title {
+    font-size: clamp(18px, 1.6vw, 23px);
+    line-height: 1.45;
+    font-weight: 600;
+  }
+  .item-excerpt {
+    font-size: 15px;
+    line-height: 1.85;
+    margin-block: 10px 16px;
+    max-width: 68em;
+    -webkit-line-clamp: 2;
+  }
+  .item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 18px;
+    font-size: 13px;
+  }
+  .lt-comment-count {
+    margin-left: auto;
+  }
+  .lt-result-type {
+    margin-right: 0;
+    padding-right: 0;
+    border: 0;
+    color: var(--lt-primary-hover);
+    font-weight: 600;
+  }
+  .post-loop-empty {
+    @include paper;
+    grid-column: 1 / -1;
+    padding: 28px var(--reading-inset) 46px;
+    img {
+      width: min(50%, 190px);
+      margin-bottom: 12px;
+    }
+  }
+}
+
+body.lt-showcase:not(.lt-view-grid) .lt-layout > main > .post-loop-default:has(.post-item) {
+  @include paper;
+  .post-item + .post-item {
+    border-top: 1px solid var(--lt-line);
+  }
+  .post-item:focus-within .item-title a {
+    color: var(--lt-primary-hover);
+  }
+}
+
+body.lt-showcase.lt-view-grid .lt-layout > main > .post-loop-default {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  .post-item {
+    @include paper;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+    &:is(:hover, :focus-within) {
+      border-color: var(--lt-primary);
+    }
+  }
+  .item-img {
+    margin: 0;
+    aspect-ratio: 16 / 9;
+    flex: none;
+    border-radius: var(--lt-panel-radius) var(--lt-panel-radius) 0 0;
+  }
+  .item-content {
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+  }
+  .item-title {
+    font-size: 18px;
+  }
+  .item-excerpt {
+    -webkit-line-clamp: 3;
+  }
+  .item-meta {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--lt-line);
+    gap: 6px 12px;
+  }
+}
+
+body.lt-showcase.lt-view-list .lt-layout > main > .post-loop-default {
+  .post-item {
+    padding-block: 16px;
+  }
+  .item-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    align-items: baseline;
+  }
+  .item-title {
+    font-size: 16px;
+    flex: 1 0 min(300px, 100%);
+  }
+}
+
+body.lt-showcase.single-post .lt-layout > .main {
+  > :is(.entry, .lt-related, .entry-comments) {
+    @include paper;
+    padding: var(--reading-inset);
+  }
+  .lt-related, .entry-comments {
+    margin-top: 20px;
+  }
+  .lt-byline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--lt-line);
+    font-size: 14px;
+    color: var(--lt-muted);
+    > span {
+      color: var(--lt-ink);
+      font-weight: 600;
+    }
+    img {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+    }
+    a {
+      margin-left: auto;
+      color: var(--lt-primary-hover);
+    }
+  }
+  .entry-meta:has(+ .lt-byline) {
+    border: 0;
+    margin-bottom: 0;
+    padding-bottom: 12px;
+  }
+  .lt-article-toc {
+    background: var(--lt-page-bg);
+    border: 1px solid var(--lt-line);
+    border-radius: var(--lt-radius);
+  }
+  .entry-content > h2:not(.has-background) {
+    border-left: 4px solid var(--lt-primary);
+    background: var(--lt-page-bg);
+    padding: 0.55em 0.85em;
+    font-size: 1.3em;
+  }
+  .entry-content > h3 {
+    font-size: 1.15em;
+  }
+  .entry-page a {
+    background-color: var(--lt-page-bg);
+    &:hover {
+      border-color: var(--lt-primary);
+    }
+  }
+  .comment-respond {
+    padding: 0;
+    background: none;
+  }
+  #comments, #respond {
+    scroll-margin-top: calc(var(--lt-header-total) + var(--wp-admin--admin-bar--height, 0px) + 20px);
+  }
+}
+
+@media (max-width: 700px) {
+  body.lt-showcase .lt-reading-filters .lt-filters {
+    padding-block: 14px;
+  }
+  body.lt-showcase .lt-layout > main > .post-loop-default {
+    .item-img {
+      aspect-ratio: 16 / 9;
+    }
+    .item-meta {
+      gap: 5px 12px;
+    }
+    .lt-comment-count {
+      margin: 0;
+    }
+    .post-loop-empty p {
+      margin-inline: auto;
+      max-width: calc(100% - 50px);
+    }
+  }
+}

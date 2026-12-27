@@ -28,8 +28,8 @@ litheme_banner();
 				<?php endif; ?>
 				<div class="entry-content">
 					<?php the_content(); ?>
-					<?php litheme_pagination(); ?>
 				</div>
+				<?php litheme_pagination(); ?>
 			</article>
 			<?php
 		endwhile;

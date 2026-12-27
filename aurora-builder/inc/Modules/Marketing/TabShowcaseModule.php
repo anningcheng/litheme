@@ -8,7 +8,6 @@ final class TabShowcaseModule extends AbstractModule {
 	protected const ID = 'tab-showcase';
 	protected const LABEL = '切换图文';
 	protected const ICON = 'panel-left';
-	protected const JS = ['lt-tabs'];
 
 	protected function content(): array {
 		return ['items'=>self::repeat('内容',[

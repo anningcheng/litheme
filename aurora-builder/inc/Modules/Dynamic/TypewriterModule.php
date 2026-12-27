@@ -8,7 +8,6 @@ final class TypewriterModule extends AbstractModule {
 	protected const ID = 'typewriter';
 	protected const LABEL = '打字机动效';
 	protected const ICON = 'type';
-	protected const JS = ['lt-typewriter'];
 
 	protected function content(): array {
 		return [

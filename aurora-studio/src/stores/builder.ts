@@ -33,6 +33,7 @@ interface Snapshot {
   modules: ModuleNode[]
   pageSettings: PageSettings
   serialized?: string
+  staleBaseRevision?: number | null
 }
 
 const HISTORY_LIMIT = 60
@@ -93,6 +94,8 @@ export const useBuilderStore = defineStore('builder', () => {
   const device = ref<'pc'|'tablet'|'mobile'>('pc')
   const schema = shallowRef<ModuleDefinition[]>([])
   const revision = ref(0)
+  const staleBaseRevision = ref<number | null>(null)
+  const baseRevision = computed(() => staleBaseRevision.value ?? revision.value)
   const selectedId = ref<string | null>(null)
   const activeSlot = ref<ActiveSlot>({ ...ROOT_SLOT })
   const savedState = ref('')
@@ -153,6 +156,7 @@ export const useBuilderStore = defineStore('builder', () => {
       modules: mods,
       pageSettings: ps,
       serialized: withSerialized ? serializeState(mods, ps) : undefined,
+      staleBaseRevision: staleBaseRevision.value,
     }
   }
 
@@ -175,6 +179,7 @@ export const useBuilderStore = defineStore('builder', () => {
   function restoreSnapshot(snap: Snapshot): void {
     modules.value = cloneJson(snap.modules)
     pageSettings.value = cloneJson(snap.pageSettings)
+    staleBaseRevision.value = snap.staleBaseRevision ?? null
     editBaseline.value = null
     sanitizeSelection()
   }
@@ -186,6 +191,7 @@ export const useBuilderStore = defineStore('builder', () => {
     schema.value = cloneJson(payload.modulesSchema || []).map((def) => markRaw(def))
     savedModules.value = Array.isArray(payload.savedModules) ? cloneJson(payload.savedModules) : []
     revision.value = payload.revision
+    staleBaseRevision.value = null
     savedState.value = serializeState(modules.value, pageSettings.value)
     past.value = []
     future.value = []
@@ -415,13 +421,11 @@ export const useBuilderStore = defineStore('builder', () => {
     const before = snapshot(`插入 ${saved.label}`)
     const ids = collectIds(modules.value)
     const node: ModuleNode = {
-      id: newModuleId(ids),
+      id: '',
       type: saved.type,
       settings: cloneJson(saved.settings || def.defaults || {}),
     }
-    for (const children of childSlotArrays(node)) {
-      for (const child of children) reassignIds(child, ids)
-    }
+    reassignIds(node, ids)
     insertNode(node, target, index)
     pushHistorySnapshot(before)
     editBaseline.value = null
@@ -630,6 +634,20 @@ export const useBuilderStore = defineStore('builder', () => {
     },mode==='append'?'追加模块':'替换页面模块')
   }
 
+  /** Restore a local session draft while preserving its optimistic-lock base revision. */
+  function restoreDraft(draftModules: ModuleNode[], draftSettings: PageSettings, draftRevision?: number): void {
+    finishEdit(true)
+    const before = snapshot('恢复草稿')
+    modules.value = cloneJson(draftModules || [])
+    pageSettings.value = cloneJson(draftSettings || pageSettings.value)
+    const validRev =
+      typeof draftRevision === 'number' && Number.isInteger(draftRevision) && draftRevision > 0 ? draftRevision : 0
+    staleBaseRevision.value = validRev !== revision.value ? validRev : null
+    pushHistorySnapshot(before)
+    editBaseline.value = null
+    sanitizeSelection()
+  }
+
   /** Roll back canvas to a historical published snapshot (undoable via Ctrl+Z). */
   function restoreHistoryModules(snapshotModules: ModuleNode[], revisionNum: number): void {
     finishEdit(true)
@@ -728,15 +746,31 @@ export const useBuilderStore = defineStore('builder', () => {
     pushHistorySnapshot(before)
   }
 
-  function markSaved(result: PublishResult): void {
+  function markSaved(
+    result: PublishResult,
+    publishedModules?: ModuleNode[],
+    publishedPageSettings?: PageSettings,
+  ): void {
     revision.value = result.revision
-    pageSettings.value = {
-      ...pageSettings.value,
+    staleBaseRevision.value = null
+    const sentSettings = publishedPageSettings ?? pageSettings.value
+    const persistedSettings: PageSettings = {
+      ...sentSettings,
       title: result.title,
       setAsFront: result.setAsFront,
     }
-    savedState.value = serializeState(modules.value, pageSettings.value)
-    editBaseline.value = null
+    // Preserve any pageSettings edits made while publish was in flight.
+    const nextPageSettings: PageSettings = { ...pageSettings.value }
+    if (nextPageSettings.title === sentSettings.title) {
+      nextPageSettings.title = result.title
+    }
+    if (nextPageSettings.setAsFront === sentSettings.setAsFront) {
+      nextPageSettings.setAsFront = result.setAsFront
+    }
+    pageSettings.value = nextPageSettings
+    savedState.value = serializeState(publishedModules ?? modules.value, persistedSettings)
+    // Do not wipe editBaseline: publish() flushed pre-publish edits beforehand,
+    // so any active baseline belongs to edits started while publish was in flight.
   }
 
   return {
@@ -745,6 +779,7 @@ export const useBuilderStore = defineStore('builder', () => {
     pageSettings,
     schema,
     revision,
+    baseRevision,
     selectedId,
     activeSlot,
     hydrated,
@@ -782,6 +817,7 @@ export const useBuilderStore = defineStore('builder', () => {
     findNodeLocation,
     exportNodeJson,
     applyImport,
+    restoreDraft,
     restoreHistoryModules,
     applyOrder,
     normalizeSelectedStructure,

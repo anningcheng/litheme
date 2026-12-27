@@ -1,0 +1,11 @@
+.lt-rich {
+  line-height: var(--lt-lineHeight);
+  text-align: var(--lt-align);
+  margin-inline: auto;
+}
+.lt-rich > * + * {
+  margin-top: var(--lt-gap);
+}
+.lt-rich a {
+  color: var(--lt-primary);
+}

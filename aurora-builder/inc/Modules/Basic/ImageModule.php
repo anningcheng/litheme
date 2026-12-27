@@ -8,12 +8,6 @@ final class ImageModule extends AbstractModule {
 	protected const ID = 'image';
 	protected const LABEL = '图片';
 	protected const ICON = 'image';
-	public function assets(array $s): array {
-		$a = parent::assets($s);
-		if ($s['lightbox']) $a['js'][] = 'lt-lightbox';
-		return $a;
-	}
-
 	protected function content(): array {
 		return [
 			'image'=>self::field('选择图片','media',self::MEDIA),
