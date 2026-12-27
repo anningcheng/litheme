@@ -88,6 +88,13 @@ final class Router {
 			exit;
 		}
 
+		// 2b. Authenticated Static ZIP Export (?lt_lp_export={landing_id}&wid={wid}&_wpnonce=...)
+		$export_id = isset( $_GET['lt_lp_export'] ) ? absint( $_GET['lt_lp_export'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $export_id > 0 ) {
+			self::download_static_export( $export_id );
+			exit;
+		}
+
 		// 3. Public Standalone Landing Page (/p/{slug} or ?lt_lp={slug})
 		$slug = self::detect_landing_slug();
 		if ( '' !== $slug ) {
@@ -241,6 +248,25 @@ final class Router {
 		);
 	}
 
+	private static function download_static_export( int $landing_id ): void {
+		$wid   = isset( $_GET['wid'] ) ? absint( $_GET['wid'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! is_user_logged_in() || ! wp_verify_nonce( $nonce, 'wp_rest' ) || ! Workspaces::can( $wid, get_current_user_id(), 'editor' ) ) {
+			wp_die( '无权导出该落地页源码包。', '禁止访问', array( 'response' => 403 ) );
+		}
+		$landing = Landings::get( $landing_id, $wid );
+		$zip     = StaticCompiler::build_export_zip( $wid, $landing_id );
+		if ( is_wp_error( $zip ) || ! $landing ) {
+			wp_die( is_wp_error( $zip ) ? $zip->get_error_message() : '导出失败。', '导出错误', array( 'response' => 400 ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $landing['slug'] . '-static.zip' ) . '"' );
+		header( 'Content-Length: ' . (string) filesize( $zip ) );
+		readfile( $zip ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+		@unlink( $zip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	}
+
 	private static function render_public_landing( string $slug ): void {
 		$landing = Landings::get_by_slug( $slug );
 		if ( ! $landing || empty( $landing['primaryPostId'] ) ) {
@@ -252,6 +278,19 @@ final class Router {
 		if ( 'published' !== $landing['status'] && ! $can_preview_draft ) {
 			status_header( 404 );
 			wp_die( '该落地页尚未发布。', '页面未发布', array( 'response' => 404 ) );
+		}
+
+		// Fast path: serve precompiled static release directly when published & no A/B split active.
+		if ( 'published' === $landing['status'] && empty( $landing['abEnabled'] ) ) {
+			$locale = isset( $_GET['lang'] ) && is_string( $_GET['lang'] ) ? sanitize_text_field( wp_unslash( $_GET['lang'] ) ) : (string) $landing['defaultLocale']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$static = StaticCompiler::local_static_file( $landing, $locale, 'A' );
+			if ( $static ) {
+				status_header( 200 );
+				header( 'Content-Type: text/html; charset=utf-8' );
+				header( 'X-Litheme-Static: HIT' );
+				readfile( $static ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+				return;
+			}
 		}
 
 		$lt_landing    = $landing;

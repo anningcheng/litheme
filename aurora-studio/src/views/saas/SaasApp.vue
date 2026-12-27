@@ -4,6 +4,7 @@ import { NSpace, useMessage } from 'naive-ui'
 import LtIcon from '@/components/LtIcon.vue'
 import ProjectsView from './ProjectsView.vue'
 import TemplatesView from './TemplatesView.vue'
+import DomainsView from './DomainsView.vue'
 import MediaLibraryView from './MediaLibraryView.vue'
 import TeamSettingsView from './TeamSettingsView.vue'
 import TenantMediaModal from './TenantMediaModal.vue'
@@ -17,7 +18,7 @@ const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp
 const config = window.LithemeStudio!
 const message = useMessage()
 
-type NavTab = 'projects' | 'templates' | 'media' | 'team'
+type NavTab = 'projects' | 'templates' | 'domains' | 'media' | 'team'
 const activeTab = ref<NavTab>('projects')
 const workspaces = ref<SaasWorkspace[]>(config.workspaces || [])
 const activeWorkspaceId = ref<number>(config.activeWorkspaceId || workspaces.value[0]?.id || 0)
@@ -195,6 +196,16 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="lt-saas__nav-item"
+          :class="{ 'is-active': activeTab === 'domains' }"
+          @click="activeTab = 'domains'"
+        >
+          <LtIcon name="globe" :size="16" />
+          <span>自定义域名</span>
+        </button>
+
+        <button
+          type="button"
+          class="lt-saas__nav-item"
           :class="{ 'is-active': activeTab === 'media' }"
           @click="activeTab = 'media'"
         >
@@ -252,6 +263,10 @@ onBeforeUnmount(() => {
           v-else-if="activeTab === 'templates'"
           :workspace="activeWorkspace"
           @cloned="openEditor"
+        />
+        <DomainsView
+          v-else-if="activeTab === 'domains'"
+          :workspace="activeWorkspace"
         />
         <MediaLibraryView
           v-else-if="activeTab === 'media'"

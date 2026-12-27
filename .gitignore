@@ -4,6 +4,7 @@
 !/.gitattributes
 !/aurora-builder/
 !/aurora-studio/
+!/aurora-edge/
 
 # 依赖与打包产物（aurora-builder/assets/build 是主题运行所需，保留）
 node_modules/

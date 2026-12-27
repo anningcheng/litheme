@@ -7,8 +7,10 @@ import type {
   PageSettings,
   PreviewResult,
   PublishResult,
+  SaasDomain,
   SaasLanding,
   SaasMediaItem,
+  SaasRelease,
   SaasTemplate,
   SaasWorkspace,
   SaasWorkspaceMember,
@@ -253,6 +255,51 @@ export const saasApi = {
     return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings/from-template`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+
+  listReleases(wid: number, lid: number): Promise<{ items: SaasRelease[] }> {
+    return api<{ items: SaasRelease[] }>(`/saas/workspaces/${wid}/landings/${lid}/releases`)
+  },
+
+  publishRelease(wid: number, lid: number): Promise<{ item: Record<string, any> }> {
+    return api<{ item: Record<string, any> }>(`/saas/workspaces/${wid}/landings/${lid}/releases`, {
+      method: 'POST',
+    })
+  },
+
+  rollbackRelease(wid: number, lid: number, rid: number): Promise<{ activeReleaseId: number; versionNo: number; rolledBack: boolean }> {
+    return api<{ activeReleaseId: number; versionNo: number; rolledBack: boolean }>(`/saas/workspaces/${wid}/landings/${lid}/releases/${rid}/rollback`, {
+      method: 'POST',
+    })
+  },
+
+  exportZipUrl(wid: number, lid: number): string {
+    const cfg = config()
+    const base = cfg.siteUrl.replace(/\/+$/, '') + '/'
+    return `${base}?lt_lp_export=${lid}&wid=${wid}&_wpnonce=${encodeURIComponent(cfg.nonce)}`
+  },
+
+  listDomains(wid: number): Promise<{ items: SaasDomain[] }> {
+    return api<{ items: SaasDomain[] }>(`/saas/workspaces/${wid}/domains`)
+  },
+
+  createDomain(wid: number, payload: { landingId: number; hostname: string; region?: 'global' | 'cn' }): Promise<{ item: SaasDomain }> {
+    return api<{ item: SaasDomain }>(`/saas/workspaces/${wid}/domains`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  verifyDomain(wid: number, did: number): Promise<{ item: SaasDomain }> {
+    return api<{ item: SaasDomain }>(`/saas/workspaces/${wid}/domains/${did}/verify`, {
+      method: 'POST',
+    })
+  },
+
+  deleteDomain(wid: number, did: number): Promise<{ deleted: boolean }> {
+    return api<{ deleted: boolean }>(`/saas/workspaces/${wid}/domains/${did}`, {
+      method: 'DELETE',
     })
   },
 

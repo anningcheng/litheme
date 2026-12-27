@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.2.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
@@ -37,7 +37,7 @@ final class Installer {
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains' );
 	}
 
 	public static function maybe_install(): void {
@@ -178,6 +178,40 @@ final class Installer {
 			PRIMARY KEY  (id),
 			UNIQUE KEY slug (slug),
 			KEY cat_status (status,category,sort_order)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('releases')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			landing_id bigint(20) unsigned NOT NULL,
+			version_no int(10) unsigned NOT NULL DEFAULT 1,
+			content_hash char(64) NOT NULL DEFAULT '',
+			artifact_prefix varchar(255) NOT NULL DEFAULT '',
+			manifest_json longtext NULL,
+			edge_status varchar(20) NOT NULL DEFAULT 'live',
+			published_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY landing_ver (landing_id,version_no)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('domains')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			workspace_id bigint(20) unsigned NOT NULL,
+			landing_id bigint(20) unsigned NOT NULL,
+			hostname varchar(253) NOT NULL,
+			domain_type varchar(16) NOT NULL DEFAULT 'custom',
+			region varchar(16) NOT NULL DEFAULT 'global',
+			cname_target varchar(253) NOT NULL DEFAULT '',
+			txt_verify_token varchar(64) NOT NULL DEFAULT '',
+			dns_status varchar(20) NOT NULL DEFAULT 'pending',
+			ssl_status varchar(20) NOT NULL DEFAULT 'pending',
+			edge_hostname_id varchar(100) NOT NULL DEFAULT '',
+			last_checked_at datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY hostname (hostname),
+			KEY ws_domains (workspace_id),
+			KEY landing_domains (landing_id)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {

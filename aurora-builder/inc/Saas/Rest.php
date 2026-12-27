@@ -142,6 +142,72 @@ final class Rest {
 			)
 		);
 
+		// Static releases & rollback
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)/releases',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_releases' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'editor' ),
+					'callback'            => array( self::class, 'publish_release' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/landings/(?P<lid>\d+)/releases/(?P<rid>\d+)/rollback',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'editor' ),
+				'callback'            => array( self::class, 'rollback_release' ),
+			)
+		);
+
+		// Custom Domains
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/domains',
+			array(
+				array(
+					'methods'             => 'GET',
+					'permission_callback' => self::guard( 'viewer' ),
+					'callback'            => array( self::class, 'list_domains' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'permission_callback' => self::guard( 'admin' ),
+					'callback'            => array( self::class, 'create_domain' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/domains/(?P<did>\d+)/verify',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'verify_domain' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/domains/(?P<did>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'permission_callback' => self::guard( 'admin' ),
+				'callback'            => array( self::class, 'delete_domain' ),
+			)
+		);
+
 		// Template library
 		register_rest_route(
 			$ns,
@@ -336,6 +402,64 @@ final class Rest {
 			return $res;
 		}
 		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function list_releases( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response(
+			array( 'items' => StaticCompiler::list_releases( (int) $request['wid'], (int) $request['lid'] ) ),
+			200
+		);
+	}
+
+	public static function publish_release( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = StaticCompiler::publish_release( (int) $request['wid'], (int) $request['lid'], get_current_user_id() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function rollback_release( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = StaticCompiler::rollback( (int) $request['wid'], (int) $request['lid'], (int) $request['rid'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( $res, 200 );
+	}
+
+	public static function list_domains( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( array( 'items' => Domains::list_for_workspace( (int) $request['wid'] ) ), 200 );
+	}
+
+	public static function create_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$params = is_array( $params ) ? $params : array();
+		$res    = Domains::create(
+			(int) $request['wid'],
+			(int) ( $params['landingId'] ?? 0 ),
+			(string) ( $params['hostname'] ?? '' ),
+			(string) ( $params['region'] ?? 'global' )
+		);
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
+	public static function verify_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = Domains::verify( (int) $request['wid'], (int) $request['did'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( array( 'item' => $res ), 200 );
+	}
+
+	public static function delete_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$ok = Domains::delete( (int) $request['wid'], (int) $request['did'] );
+		if ( ! $ok ) {
+			return new WP_Error( 'lt_domain_not_found', '域名记录不存在。', array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'deleted' => true ), 200 );
 	}
 
 	public static function list_templates( WP_REST_Request $request ): WP_REST_Response {

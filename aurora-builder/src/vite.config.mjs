@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 // Account CSS also styles the server-rendered forms while the Vue chunk is loading.
 const entries = {
   main: 'main.ts',
+  'landing-runtime': 'ts/landing-runtime.ts',
   account: 'scss/account.scss',
   preview: 'ts/preview.ts',
   'menu-meta': 'ts/menu-meta.ts',

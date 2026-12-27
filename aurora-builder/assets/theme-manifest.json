@@ -7,6 +7,13 @@
       "_naive-BW-fpGD8.js"
     ]
   },
+  "_conversion-BIsPhj0u.js": {
+    "file": "js/chunks/conversion-BIsPhj0u.js",
+    "name": "conversion",
+    "dynamicImports": [
+      "ts/slider.ts"
+    ]
+  },
   "_naive-BW-fpGD8.js": {
     "file": "js/chunks/naive-BW-fpGD8.js",
     "name": "naive",
@@ -23,9 +30,11 @@
     "name": "main",
     "src": "main.ts",
     "isEntry": true,
+    "imports": [
+      "_conversion-BIsPhj0u.js"
+    ],
     "dynamicImports": [
       "ts/qrcode.ts",
-      "ts/slider.ts",
       "vue/AvatarCropper.vue",
       "_account-Cnrc9EDA.js"
     ],
@@ -41,6 +50,18 @@
     ],
     "src": "scss/account.scss",
     "isEntry": true
+  },
+  "ts/landing-runtime.ts": {
+    "file": "js/landing-runtime.js",
+    "name": "landing-runtime",
+    "src": "ts/landing-runtime.ts",
+    "isEntry": true,
+    "imports": [
+      "_conversion-BIsPhj0u.js"
+    ],
+    "css": [
+      "css/landing-runtime.css"
+    ]
   },
   "ts/menu-meta.ts": {
     "file": "js/menu-meta.js",

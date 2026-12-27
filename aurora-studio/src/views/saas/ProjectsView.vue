@@ -160,6 +160,20 @@ async function saveLandingSettings(): Promise<void> {
   }
 }
 
+async function publishStatic(item: SaasLanding): Promise<void> {
+  try {
+    const res = await saasApi.publishRelease(props.workspace.id, item.id)
+    message.success(`已编译并发布静态版本 v${res.item.versionNo}`)
+    await load()
+  } catch (error) {
+    message.error((error as Error).message || '静态发布失败')
+  }
+}
+
+function downloadZip(item: SaasLanding): void {
+  window.open(saasApi.exportZipUrl(props.workspace.id, item.id), '_blank', 'noopener')
+}
+
 async function duplicateItem(item: SaasLanding): Promise<void> {
   try {
     const res = await saasApi.duplicateLanding(props.workspace.id, item.id)
@@ -270,6 +284,24 @@ watch(statusFilter, () => { void load() })
                   </n-button>
                 </template>
                 打开公开页面
+              </n-tooltip>
+
+              <n-tooltip v-if="canEdit">
+                <template #trigger>
+                  <n-button size="small" secondary @click="publishStatic(item)">
+                    <template #icon><LtIcon name="cloud-upload" :size="14" /></template>
+                  </n-button>
+                </template>
+                一键静态编译发布
+              </n-tooltip>
+
+              <n-tooltip v-if="canEdit">
+                <template #trigger>
+                  <n-button size="small" secondary @click="downloadZip(item)">
+                    <template #icon><LtIcon name="download" :size="14" /></template>
+                  </n-button>
+                </template>
+                导出纯静态 HTML ZIP 包
               </n-tooltip>
 
               <n-tooltip v-if="canEdit">

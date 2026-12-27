@@ -1,0 +1,14 @@
+name = "litheme-edge-router"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "DOMAIN_MAP"
+id = "REPLACE_WITH_YOUR_KV_ID"
+
+[[r2_buckets]]
+binding = "RELEASES_BUCKET"
+bucket_name = "litheme-releases"
+
+[vars]
+DEFAULT_SUBDOMAIN_ROOT = "yourpages.site"

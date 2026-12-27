@@ -233,6 +233,8 @@ export interface SaasLanding {
   publicUrl: string
   defaultLocale: string
   status: 'draft' | 'published' | 'paused' | 'banned'
+  activeReleaseId?: number
+  abEnabled?: boolean
   primaryPostId: number
   previewUrl: string
   revision: number
@@ -240,8 +242,34 @@ export interface SaasLanding {
   seo: { title: string; description: string; ogImage: string; noindex: boolean }
   tokens: Record<string, any>
   chrome: Record<string, any>
+  pixels?: { ga4Id?: string; metaPixelId?: string; tiktokPixelId?: string }
   createdAt: string
   updatedAt: string
+}
+
+export interface SaasRelease {
+  id: number
+  versionNo: number
+  contentHash: string
+  edgeStatus: string
+  isActive: boolean
+  createdAt: string
+}
+
+export interface SaasDomain {
+  id: number
+  workspaceId: number
+  landingId: number
+  landingName: string
+  hostname: string
+  domainType: string
+  region: 'global' | 'cn'
+  cnameTarget: string
+  txtVerifyToken: string
+  dnsStatus: 'pending' | 'verified' | 'error'
+  sslStatus: 'pending' | 'active' | 'error'
+  lastCheckedAt: string
+  createdAt: string
 }
 
 export interface SaasTemplate {

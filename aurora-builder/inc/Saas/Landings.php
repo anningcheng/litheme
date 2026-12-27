@@ -553,6 +553,19 @@ final class Landings {
 			$formats[]             = '%s';
 		}
 
+		if ( array_key_exists( 'pixels', $data ) && is_array( $data['pixels'] ) ) {
+			$ga4  = isset( $data['pixels']['ga4Id'] ) ? strtoupper( trim( (string) $data['pixels']['ga4Id'] ) ) : '';
+			$meta = isset( $data['pixels']['metaPixelId'] ) ? trim( (string) $data['pixels']['metaPixelId'] ) : '';
+			$tt   = isset( $data['pixels']['tiktokPixelId'] ) ? trim( (string) $data['pixels']['tiktokPixelId'] ) : '';
+			$clean_px = array(
+				'ga4Id'         => preg_match( '/^G-[A-Z0-9]{4,20}$/', $ga4 ) ? $ga4 : '',
+				'metaPixelId'   => preg_match( '/^\d{8,20}$/', $meta ) ? $meta : '',
+				'tiktokPixelId' => preg_match( '/^[A-Za-z0-9]{8,30}$/', $tt ) ? $tt : '',
+			);
+			$fields['pixels_json'] = wp_json_encode( $clean_px, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			$formats[]             = '%s';
+		}
+
 		if ( ! empty( $fields ) ) {
 			$fields['updated_at'] = Config::now();
 			$formats[]            = '%s';
@@ -796,23 +809,26 @@ final class Landings {
 		$revision = $primary_post_id > 0 ? max( 1, (int) get_post_meta( $primary_post_id, Tree::REVISION_KEY, true ) ) : 1;
 
 		return array(
-			'id'            => $id,
-			'uuid'          => (string) $row->uuid,
-			'workspaceId'   => (int) $row->workspace_id,
-			'name'          => (string) $row->name,
-			'slug'          => $slug,
-			'publicUrl'     => Config::landing_url( $slug ),
-			'defaultLocale' => (string) $row->default_locale,
-			'status'        => (string) $row->status,
-			'primaryPostId' => $primary_post_id,
-			'previewUrl'    => $primary_post_id > 0 ? self::preview_url( $primary_post_id ) : '',
-			'revision'      => $revision,
-			'variants'      => $variant_list,
-			'seo'           => $decode( $row->seo_json ?? null, array( 'title' => (string) $row->name, 'description' => '', 'ogImage' => '', 'noindex' => false ) ),
-			'tokens'        => $decode( $row->tokens_json ?? null, self::default_tokens() ),
-			'chrome'        => $decode( $row->chrome_json ?? null, self::default_chrome() ),
-			'createdAt'     => (string) $row->created_at,
-			'updatedAt'     => (string) $row->updated_at,
+			'id'              => $id,
+			'uuid'            => (string) $row->uuid,
+			'workspaceId'     => (int) $row->workspace_id,
+			'name'            => (string) $row->name,
+			'slug'            => $slug,
+			'publicUrl'       => Config::landing_url( $slug ),
+			'defaultLocale'   => (string) $row->default_locale,
+			'status'          => (string) $row->status,
+			'activeReleaseId' => (int) ( $row->active_release_id ?? 0 ),
+			'abEnabled'       => ! empty( $row->ab_enabled ),
+			'primaryPostId'   => $primary_post_id,
+			'previewUrl'      => $primary_post_id > 0 ? self::preview_url( $primary_post_id ) : '',
+			'revision'        => $revision,
+			'variants'        => $variant_list,
+			'seo'             => $decode( $row->seo_json ?? null, array( 'title' => (string) $row->name, 'description' => '', 'ogImage' => '', 'noindex' => false ) ),
+			'tokens'          => $decode( $row->tokens_json ?? null, self::default_tokens() ),
+			'chrome'          => $decode( $row->chrome_json ?? null, self::default_chrome() ),
+			'pixels'          => $decode( $row->pixels_json ?? null, array( 'ga4Id' => '', 'metaPixelId' => '', 'tiktokPixelId' => '' ) ),
+			'createdAt'       => (string) $row->created_at,
+			'updatedAt'       => (string) $row->updated_at,
 		);
 	}
 
