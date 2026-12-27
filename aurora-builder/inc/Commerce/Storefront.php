@@ -825,9 +825,11 @@ final class Storefront {
 			$heading = '订单已超时';
 		}
 
-		$cards            = [];
-		$delivery_content = '';
-		$product_exists   = false;
+		$cards             = [];
+		$delivery_content  = '';
+		$delivery_url      = '';
+		$landing_url       = '';
+		$product_exists    = false;
 		$delivery_type    = '';
 		$article_url      = '';
 		$entitlement_label = '';
@@ -886,6 +888,19 @@ final class Storefront {
 			if ( $membership_url !== '' ) {
 				$rebuy_url = $membership_url;
 			}
+		} elseif ( 'landing' === $o['item_type'] ) {
+			$meta        = is_array( $order['meta'] ?? null ) ? $order['meta'] : [];
+			$landing_url = isset( $meta['landing_url'] ) && is_string( $meta['landing_url'] ) ? esc_url_raw( $meta['landing_url'] ) : '';
+			if ( 'paid' === $o['status'] && 'done' === $o['fulfillment'] ) {
+				$delivery_content = trim( (string) ( $meta['delivery_content'] ?? '' ) );
+				$delivery_url     = isset( $meta['delivery_url'] ) && is_string( $meta['delivery_url'] ) ? esc_url_raw( $meta['delivery_url'] ) : '';
+				if ( ! empty( $meta['card_product_id'] ) ) {
+					$cards = Orders::delivered_cards( $o['id'] );
+				}
+			}
+			if ( $landing_url !== '' ) {
+				$rebuy_url = $landing_url;
+			}
 		}
 
 		$card_waiting    = 'paid' === $state && 'card' === $o['item_type'] && ! $cards && $delivery_content === '' && $product_exists && 'cards' === $delivery_type && 'done' !== $o['fulfillment'] && 'failed' !== $o['fulfillment'];
@@ -907,6 +922,12 @@ final class Storefront {
 				}
 			} elseif ( 'membership' === $o['item_type'] ) {
 				$message = '会员权益已开通，可在会员中心查看当前有效期。';
+			} elseif ( 'landing' === $o['item_type'] ) {
+				$message = match ( true ) {
+					'failed' === $o['fulfillment'] => '支付已成功，自动交付未完成，请凭订单号联系站长处理。',
+					! empty( $cards ) || $delivery_content !== '' || $delivery_url !== '' => '支付成功，已为您解锁下方交付内容，请妥善保存。',
+					default => '支付成功，订单已完成，创作者将按页面说明为您提供服务。',
+				};
 			} elseif ( $article_url !== '' ) {
 				$message = '购买成功，相应权限已解锁，现在可以返回文章继续使用。';
 			} else {
@@ -941,6 +962,9 @@ final class Storefront {
 		if ( 'paid' === $state ) {
 			if ( 'membership' === $o['item_type'] && $membership_url !== '' ) {
 				$actions[] = [ 'label' => '前往会员中心', 'url' => $membership_url, 'primary' => true ];
+				$actions[] = $shop_action;
+			} elseif ( 'landing' === $o['item_type'] && $landing_url !== '' ) {
+				$actions[] = [ 'label' => '返回活动页面', 'url' => $landing_url, 'primary' => true ];
 				$actions[] = $shop_action;
 			} elseif ( $article_url !== '' ) {
 				$actions[] = [ 'label' => $entitlement_label, 'url' => $article_url, 'primary' => true ];
@@ -988,6 +1012,8 @@ final class Storefront {
 				'heading'            => $heading,
 				'message'            => $message,
 				'cards'              => $cards,
+				'delivery_url'       => $delivery_url,
+				'landing_url'        => $landing_url,
 				'delivery_content'   => $delivery_content,
 				'delivery_type'      => $delivery_type,
 				'card_waiting'       => $card_waiting,

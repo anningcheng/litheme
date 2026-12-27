@@ -9,6 +9,7 @@
 
 namespace Litheme\Saas;
 
+use Litheme\Commerce\Db;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -37,18 +38,23 @@ final class Workspaces {
 	}
 
 	/**
-	 * Ensure the given user has at least one active workspace, creating a
-	 * personal default workspace if none exists yet.
+	 * The first active workspace owned by this user is their personal workspace.
+	 * A team invitation must never redirect the user's purchases to another owner.
 	 *
 	 * @return array|WP_Error
 	 */
 	public static function ensure_personal( int $user_id ): array|WP_Error {
+		global $wpdb;
 		if ( $user_id <= 0 ) {
 			return new WP_Error( 'lt_unauthorized', '请先登录账号。', array( 'status' => 401 ) );
 		}
-		$list = self::for_user( $user_id );
-		if ( ! empty( $list ) ) {
-			return $list[0];
+		$table = Config::table( 'workspaces' );
+		$sql   = $wpdb->prepare(
+			"SELECT * FROM {$table} WHERE owner_user_id = %d AND status = 'active' ORDER BY id LIMIT 1", $user_id
+		);
+		$personal = $wpdb->get_row( $sql );
+		if ( $personal ) {
+			return self::format( $personal, 'owner' );
 		}
 		$user = get_userdata( $user_id );
 		if ( ! $user ) {
@@ -56,7 +62,66 @@ final class Workspaces {
 		}
 		$display = trim( (string) $user->display_name );
 		$name    = '' !== $display ? $display . ' 的工作空间' : '我的工作空间';
-		return self::create( $user_id, $name );
+		try {
+			return Db::tx(
+				static function () use ( $wpdb, $user_id, $sql, $name ) {
+					// Serialize first access from the storefront and the workspace dashboard.
+					if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE ID = %d FOR UPDATE", $user_id ) ) ) {
+						throw new \RuntimeException( '无法锁定工作空间所有者。' );
+					}
+					$existing = $wpdb->get_row( $sql . ' FOR UPDATE' );
+					return $existing ? self::format( $existing, 'owner' ) : Db::ensure( self::create( $user_id, $name ) );
+				}
+			);
+		} catch ( \RuntimeException $e ) {
+			return new WP_Error( 'lt_db_error', $e->getMessage(), array( 'status' => 500 ) );
+		}
+	}
+
+	/** Apply or reverse an order snapshot inside the caller's locked order transaction. */
+	public static function apply_pack( array $order, bool $refund = false ): void {
+		global $wpdb;
+		$ws_id = (int) $order['meta']['workspace_id'];
+		$units = (int) $order['meta']['pack_units'];
+		$table = Config::table( 'workspaces' );
+		$row   = $wpdb->get_row( $wpdb->prepare(
+			"SELECT * FROM {$table} WHERE id = %d AND owner_user_id = %d FOR UPDATE", $ws_id, $order['user_id']
+		) );
+		if ( ! $row || ( ! $refund && 'active' !== $row->status ) || $units < 1 ) {
+			throw new \RuntimeException( '个人工作空间或权益数量无效。' );
+		}
+
+		$delta = $refund ? -$units : $units;
+		$now   = Config::now();
+		if ( 'ai_credits' === $order['item_key'] ) {
+			$fields = AiService::monthly_balance( $row, QuotaGuard::tier_for_workspace( $ws_id ) );
+			$fields['ai_credits_balance'] += $delta;
+			// A refund after consumption may leave a debt. Offset it once against available or future credits.
+			$fields['ai_pack_balance'] = max( $fields['ai_pack_balance'] + $delta, min( 0, $fields['ai_credits_balance'] ) );
+			$inserted = $wpdb->insert(
+				Config::table( 'ai_ledger' ),
+				array(
+					'workspace_id'  => $ws_id,
+					'user_id'       => $order['user_id'],
+					'order_id'      => $order['id'],
+					'action'        => $refund ? 'refund' : 'recharge',
+					'credits_delta' => $delta,
+					'created_at'    => $now,
+				),
+				array( '%d', '%d', '%d', '%s', '%d', '%s' )
+			);
+			if ( false === $inserted ) {
+				throw new \RuntimeException( 'AI 点数流水写入失败。' );
+			}
+		} elseif ( 'page_bonus' === $order['item_key'] && (int) $row->page_bonus + $delta >= 0 ) {
+			$fields = array( 'page_bonus' => (int) $row->page_bonus + $delta );
+		} else {
+			throw new \RuntimeException( '工作空间权益包数据无效。' );
+		}
+		$fields['updated_at'] = $now;
+		if ( false === $wpdb->update( $table, $fields, array( 'id' => $ws_id ) ) ) {
+			throw new \RuntimeException( '工作空间权益更新失败。' );
+		}
 	}
 
 	/**
@@ -108,7 +173,7 @@ final class Workspaces {
 
 		$ws_id = (int) $wpdb->insert_id;
 		$user  = get_userdata( $owner_id );
-		$wpdb->insert(
+		$attached = $wpdb->insert(
 			$mem_table,
 			array(
 				'workspace_id' => $ws_id,
@@ -122,6 +187,9 @@ final class Workspaces {
 			),
 			array( '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
 		);
+		if ( false === $attached ) {
+			return new WP_Error( 'lt_db_error', '添加工作空间所有者失败。', array( 'status' => 500 ) );
+		}
 
 		$ws = self::get( $ws_id, $owner_id );
 		return $ws ?: new WP_Error( 'lt_not_found', '读取新建工作空间失败。', array( 'status' => 500 ) );
@@ -453,11 +521,14 @@ final class Workspaces {
 			'status'            => (string) $row->status,
 			'tierCode'          => (string) $tier['tierCode'],
 			'tierName'          => (string) $tier['name'],
+			'features'          => $tier['features'],
+			'membershipExpired' => ! empty( $tier['membershipExpired'] ),
+			'commissionRate'    => (int) $tier['commissionRate'],
 			'storageUsedBytes'  => (int) $row->storage_used_bytes,
 			'storageLimitBytes' => (int) $tier['maxStorageMb'] * 1024 * 1024,
 			'landingCount'      => $landing_count,
 			'maxLandings'       => (int) $tier['maxPages'],
-			'aiCredits'         => (int) $row->ai_credits_balance,
+			'aiCredits'         => AiService::monthly_balance( $row, $tier )['ai_credits_balance'],
 			'createdAt'         => (string) $row->created_at,
 		);
 	}

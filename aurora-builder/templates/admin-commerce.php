@@ -8,7 +8,9 @@
 defined( 'ABSPATH' ) || exit;
 
 use Litheme\Commerce\Admin;
+use Litheme\Commerce\Memberships;
 use Litheme\Commerce\Money;
+use Litheme\Commerce\Shop;
 
 $view        = isset( $data['view'] ) && is_string( $data['view'] ) ? $data['view'] : 'overview';
 $installed   = ! empty( $data['installed'] );
@@ -76,9 +78,11 @@ $voucher_tones = array(
 	'disabled'  => 'neutral',
 );
 $withdraw_tones = array(
-	'pending'  => 'warning',
-	'paid'     => 'success',
-	'rejected' => 'danger',
+	'pending'    => 'warning',
+	'queued'     => 'info',
+	'processing' => 'warning',
+	'paid'       => 'success',
+	'rejected'   => 'danger',
 );
 $commission_tones = array(
 	'available' => 'success',
@@ -99,7 +103,7 @@ $delivery_label = static function ( string $type ): string {
 	$labels = array(
 		'cards'   => '卡密交付',
 		'content' => '内容交付',
-	);
+	) + Shop::PACK_TYPES;
 	return $labels[ $type ] ?? $type;
 };
 
@@ -222,6 +226,89 @@ $normalize_hex = static function ( string $color ): string {
 			</span>
 		</a>
 	</div>
+
+	<?php if ( is_array( $data['landing_finances'] ?? null ) ) : ?>
+		<?php
+		$lf         = $data['landing_finances'];
+		$lf_items   = is_array( $lf['items'] ?? null ) ? $lf['items'] : array();
+		$lf_unres   = (int) ( $lf['unresolved'] ?? 0 );
+		$lf_page    = max( 1, (int) ( $lf['page'] ?? 1 ) );
+		$lf_base    = Admin::page_url( 'lt-commerce' );
+		?>
+		<section class="lt-card" id="lt-landing-finances">
+			<div class="lt-card__head">
+				<div>
+					<h2>落地页资金总览</h2>
+					<p>汇总平台落地页收款成交、服务费、冷静期待结算池与待补缴冲正台账；提现按有落地页收款记录的创作者钱包合计（共用钱包不区分资金来源）。</p>
+				</div>
+				<a class="lt-link" href="<?php echo esc_url( Admin::page_url( 'lt-commerce-affiliates' ) ); ?>">提现管理 <span aria-hidden="true">→</span></a>
+			</div>
+			<div class="lt-stats-grid">
+				<div class="lt-stat lt-stat--plain">
+					<span class="lt-stat__icon lt-stat__icon--blue dashicons dashicons-chart-bar" aria-hidden="true"></span>
+					<span class="lt-stat__body">
+						<span class="lt-stat__label">累计落地页成交额</span>
+						<strong class="lt-stat__value"><?php echo esc_html( Money::format( (int) ( $lf['gross'] ?? 0 ) ) ); ?></strong>
+						<span class="lt-stat__sub">平台服务费收入 <?php echo esc_html( Money::format( (int) ( $lf['fee'] ?? 0 ) ) ); ?></span>
+					</span>
+				</div>
+				<div class="lt-stat lt-stat--plain">
+					<span class="lt-stat__icon lt-stat__icon--amber dashicons dashicons-clock" aria-hidden="true"></span>
+					<span class="lt-stat__body">
+						<span class="lt-stat__label">冷静期待结算池</span>
+						<strong class="lt-stat__value"><?php echo esc_html( Money::format( (int) ( $lf['pending'] ?? 0 ) ) ); ?></strong>
+						<span class="lt-stat__sub">到期自动转入创作者钱包</span>
+					</span>
+				</div>
+				<div class="lt-stat lt-stat--plain">
+					<span class="lt-stat__icon lt-stat__icon--teal dashicons dashicons-money-alt" aria-hidden="true"></span>
+					<span class="lt-stat__body">
+						<span class="lt-stat__label">创作者已提现 / 待审</span>
+						<strong class="lt-stat__value"><?php echo esc_html( Money::format( (int) ( $lf['paid'] ?? 0 ) ) ); ?></strong>
+						<span class="lt-stat__sub">待人工审 <?php echo esc_html( Money::format( (int) ( $lf['review'] ?? 0 ) ) ); ?> · 自动打款中 <?php echo esc_html( Money::format( (int) ( $lf['processing'] ?? 0 ) ) ); ?></span>
+					</span>
+				</div>
+				<div class="lt-stat lt-stat--plain">
+					<span class="lt-stat__icon lt-stat__icon--violet dashicons dashicons-warning" aria-hidden="true"></span>
+					<span class="lt-stat__body">
+						<span class="lt-stat__label">待补缴退款冲正</span>
+						<strong class="lt-stat__value"><?php echo esc_html( Money::format( (int) ( $lf['debt'] ?? 0 ) ) ); ?></strong>
+						<span class="lt-stat__sub">未结清 <?php echo $lf_unres; ?> 笔（期间暂停提现）</span>
+					</span>
+				</div>
+			</div>
+			<?php if ( $lf_items ) : ?>
+				<div class="lt-table-wrap" style="margin-top:16px">
+					<table class="lt-table">
+						<thead>
+							<tr>
+								<th>待补缴退款订单</th>
+								<th>创作者</th>
+								<th>待扣回金额</th>
+								<th>操作</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $lf_items as $debt_row ) : ?>
+								<?php
+								$debt_no  = (string) ( $debt_row['order_no'] ?? '' );
+								$debt_uid = (int) ( $debt_row['creator_user_id'] ?? 0 );
+								$debt_amt = (int) ( $debt_row['net_amount'] ?? 0 );
+								?>
+								<tr>
+									<td><a class="lt-order-no" href="<?php echo esc_url( Admin::page_url( 'lt-commerce-orders', array( 'order_no' => $debt_no ) ) ); ?>"><?php echo esc_html( $debt_no ); ?></a></td>
+									<td><a href="<?php echo esc_url( admin_url( 'user-edit.php?user_id=' . $debt_uid ) ); ?>">用户 #<?php echo $debt_uid; ?></a></td>
+									<td><span class="lt-money"><?php echo esc_html( Money::format( $debt_amt ) ); ?></span></td>
+									<td><a class="button button-small" href="<?php echo esc_url( Admin::page_url( 'lt-commerce-orders', array( 'order_no' => $debt_no ) ) . '#lt-order-refund' ); ?>">查看并重试冲正</a></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<?php echo Admin::pagination( $lf_unres, 10, $lf_page, $lf_base, 'debt_page' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside pagination(). ?>
+			<?php endif; ?>
+		</section>
+	<?php endif; ?>
 
 	<div class="lt-overview-grid">
 		<section class="lt-card lt-card--table">
@@ -468,7 +555,15 @@ $normalize_hex = static function ( string $color ): string {
 						</dl>
 					</section>
 
-					<?php if ( 'card' === $item_type ) : ?>
+					<?php if ( 'workspace_pack' === $item_type ) : ?>
+						<section class="lt-card">
+							<h2><?php echo esc_html( $delivery_label( $order['item_key'] ) ); ?></h2>
+							<p>个人工作空间 #<?php echo (int) $order['meta']['workspace_id']; ?> · 本单共 <?php echo (int) $order['meta']['pack_units']; ?> <?php echo 'ai_credits' === $order['item_key'] ? '点' : '页'; ?></p>
+							<?php if ( 'refunded' === $o_status ) : ?>
+								<p><?php echo 'done' === $order['fulfillment'] ? '已扣回本单权益。' : '本单未发放权益，无需扣回。'; ?></p>
+							<?php endif; ?>
+						</section>
+					<?php elseif ( 'card' === $item_type ) : ?>
 						<?php if ( $product && 'content' === ( $product['delivery_type'] ?? '' ) ) : ?>
 							<section class="lt-card">
 								<div class="lt-card__head">
@@ -647,18 +742,14 @@ $normalize_hex = static function ( string $color ): string {
 						</dl>
 					</section>
 
-					<section class="lt-card lt-card--soft">
+					<section class="lt-card lt-card--soft" id="lt-order-refund">
 						<div class="lt-card__head">
 							<div>
 								<h2>履约与售后</h2>
-								<p>后台不会自动发起支付渠道退款</p>
+								<p>后台标记退款不会自动向支付渠道打款，请先在原支付渠道完成退款</p>
 							</div>
 						</div>
 						<div class="lt-note-list">
-							<div class="lt-note-list__item">
-								<span class="lt-note-list__icon dashicons dashicons-yes-alt" aria-hidden="true"></span>
-								<p>已支付订单不会自动退款。如需退款或售后，请按原支付渠道人工处理并核对流水。</p>
-							</div>
 							<?php if ( 'pending' === $o_status ) : ?>
 								<div class="lt-note-list__item">
 									<span class="lt-note-list__icon dashicons dashicons-clock" aria-hidden="true"></span>
@@ -671,7 +762,86 @@ $normalize_hex = static function ( string $color ): string {
 									<p>履约失败：订单仍为已支付，请查看元数据中的失败原因，人工补发卡密或权益。</p>
 								</div>
 							<?php endif; ?>
+							<?php if ( 'paid' === $o_status ) : ?>
+								<div class="lt-note-list__item">
+									<span class="lt-note-list__icon dashicons dashicons-info-outline" aria-hidden="true"></span>
+									<p>如已在原支付渠道完成全额退款，可在下方标记退款。系统将自动触发落地页分账取消/钱包扣回或权益包扣回。</p>
+								</div>
+							<?php elseif ( 'refunded' === $o_status ) : ?>
+								<?php
+								$refund_reason     = is_array( $meta ) ? (string) ( $meta['refund_reason'] ?? '' ) : '';
+								$refunded_at       = is_array( $meta ) ? (string) ( $meta['refunded_at'] ?? '' ) : '';
+								$settlement_status = (string) ( $data['settlement_status'] ?? '' );
+								$settle_labels     = array(
+									'cancelled'        => '待结算分账已取消',
+									'reversed'         => '已从创作者钱包扣回',
+									'clawback_pending' => '钱包余额不足，待补缴冲正（已暂停创作者提现）',
+									'pending'          => '分账待结算',
+									'settled'          => '分账已入账',
+								);
+								?>
+								<div class="lt-note-list__item">
+									<span class="lt-note-list__icon dashicons dashicons-undo" aria-hidden="true"></span>
+									<p>
+										<strong>已标记退款</strong>
+										<?php if ( '' !== $refunded_at ) : ?>
+											（<?php echo esc_html( $format_dt( $refunded_at, 'Y-m-d H:i:s' ) ); ?>）
+										<?php endif; ?>
+										<?php if ( '' !== $refund_reason ) : ?>
+											<br>退款原因：<?php echo esc_html( $refund_reason ); ?>
+										<?php endif; ?>
+										<?php if ( 'landing' === $item_type && '' !== $settlement_status ) : ?>
+											<br>分账冲正状态：<strong><?php echo esc_html( $settle_labels[ $settlement_status ] ?? $settlement_status ); ?></strong>
+										<?php endif; ?>
+									</p>
+								</div>
+								<?php if ( 'landing' === $item_type && 'clawback_pending' === $settlement_status ) : ?>
+									<?php
+									$open_form(
+										'retry_clawback',
+										array(
+											'order_id' => $order_id,
+											'order_no' => $order_no,
+										),
+										'lt-inline-form',
+										'确认创作者钱包余额已充足并重试扣回分账金额？'
+									);
+									?>
+									<button type="submit" class="button button-primary">重试分账冲正</button>
+									<?php $close_form(); ?>
+								<?php endif; ?>
+							<?php endif; ?>
 						</div>
+						<?php if ( 'paid' === $o_status ) : ?>
+							<hr class="lt-divider">
+							<?php
+							$open_form(
+								'refund_order',
+								array(
+									'order_id' => $order_id,
+									'order_no' => $order_no,
+								),
+								'lt-refund-form',
+								'确认已向买家全额退款并标记此订单为已退款？落地页订单将自动取消待结算分账或从创作者钱包扣回，操作不可撤销。'
+							);
+							?>
+							<div class="lt-form-grid lt-form-grid--single">
+								<div class="lt-field">
+									<label for="lt-refund-reason">退款原因 <span class="lt-req">*</span></label>
+									<input type="text" id="lt-refund-reason" name="refund_reason" class="lt-input" maxlength="300" placeholder="例如：买家申请售后，已原路全额退回" required>
+								</div>
+								<div class="lt-field">
+									<label>
+										<input type="checkbox" name="refund_confirmed" value="1" required>
+										我确认已通过原支付渠道向买家完成全额退款
+									</label>
+								</div>
+								<div>
+									<button type="submit" class="button lt-btn-danger">确认标记退款</button>
+								</div>
+							</div>
+							<?php $close_form(); ?>
+						<?php endif; ?>
 					</section>
 				</div>
 			</div>
@@ -818,6 +988,9 @@ $normalize_hex = static function ( string $color ): string {
 										<td>
 											<div class="lt-row-actions">
 												<a class="button button-small" href="<?php echo esc_url( $detail_url ); ?>">查看详情</a>
+												<?php if ( 'paid' === $row_status ) : ?>
+													<a class="button button-small lt-btn-danger-ghost" href="<?php echo esc_url( $detail_url . '#lt-order-refund' ); ?>">标记退款</a>
+												<?php endif; ?>
 												<?php if ( 'pending' === $row_status ) : ?>
 													<?php
 													$open_form(
@@ -878,7 +1051,7 @@ $normalize_hex = static function ( string $color ): string {
 				<div class="lt-page-actions">
 					<?php if ( ! $is_new ) : ?>
 						<a class="button" href="<?php echo esc_url( Admin::page_url( 'lt-commerce-products', array( 'view' => 'inventory', 'product_id' => (int) $product['id'] ) ) ); ?>">
-							<span class="dashicons dashicons-archive" aria-hidden="true"></span><?php echo 'content' === $product['delivery_type'] ? '查看库存' : '管理卡密库存'; ?>
+						<span class="dashicons dashicons-archive" aria-hidden="true"></span><?php echo 'cards' === $product['delivery_type'] ? '管理卡密库存' : '查看库存'; ?>
 						</a>
 					<?php endif; ?>
 					<a class="button" href="<?php echo esc_url( $back_url ); ?>">返回列表</a>
@@ -945,6 +1118,9 @@ $normalize_hex = static function ( string $color ): string {
 								<select id="lt-product-delivery-type" name="delivery_type" class="lt-input" data-lt-delivery-select>
 									<option value="cards" <?php echo 'cards' === $product['delivery_type'] ? ' selected' : ''; ?>>卡密交付（导入卡密库存）</option>
 									<option value="content" <?php echo 'content' === $product['delivery_type'] ? ' selected' : ''; ?>>内容交付（固定内容 / 多次可售）</option>
+									<?php foreach ( Shop::PACK_TYPES as $key => $label ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $key, $product['delivery_type'] ); ?>><?php echo esc_html( $label ); ?></option>
+									<?php endforeach; ?>
 								</select>
 							</div>
 							<div class="lt-field">
@@ -957,7 +1133,7 @@ $normalize_hex = static function ( string $color ): string {
 							<div class="lt-field">
 								<label for="lt-product-stock-limit">库存上限</label>
 								<input type="number" id="lt-product-stock-limit" name="stock_limit" class="lt-input" value="<?php echo (int) $product['stock_limit']; ?>" min="-1" step="1">
-								<p class="lt-help">内容交付模式按「库存上限 − 已售」计算可售量；-1 表示不限。卡密模式库存以可用卡密为准。</p>
+								<p class="lt-help">内容和权益包按库存上限减去已售数量计算，-1 表示不限。卡密库存以可用卡密为准。</p>
 							</div>
 							<div class="lt-field">
 								<label for="lt-product-max-per-order">每单限购</label>
@@ -972,9 +1148,16 @@ $normalize_hex = static function ( string $color ): string {
 							</div>
 							<div class="lt-field lt-field--full" data-lt-delivery-panel="content">
 								<label for="lt-product-delivery-content">交付内容</label>
-								<textarea id="lt-product-delivery-content" name="delivery_content" class="lt-input" rows="6" placeholder="买家付款后在订单详情中看到的内容，例如下载地址、群号或使用说明。"><?php echo esc_textarea( (string) $product['delivery_content'] ); ?></textarea>
+								<textarea id="lt-product-delivery-content" name="delivery_content" class="lt-input" rows="6" placeholder="买家付款后在订单详情中看到的内容，例如下载地址、群号或使用说明。"><?php echo 'content' === $product['delivery_type'] ? esc_textarea( (string) $product['delivery_content'] ) : ''; ?></textarea>
 								<p class="lt-help">仅内容交付模式必填。请勿在此填写会失效的一次性卡密。</p>
 							</div>
+							<?php foreach ( Shop::PACK_TYPES as $key => $label ) : ?>
+								<div class="lt-field lt-field--full" data-lt-delivery-panel="<?php echo esc_attr( $key ); ?>">
+									<label for="lt-product-<?php echo esc_attr( $key ); ?>"><?php echo 'ai_credits' === $key ? '每份 AI 点数' : '每份新增页数'; ?> <span class="lt-req">*</span></label>
+									<input type="number" class="lt-input" min="1" max="999999" step="1" id="lt-product-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo $key === $product['delivery_type'] ? (int) $product['delivery_content'] : ''; ?>">
+									<p class="lt-help">开启落地页平台后可售。仅限登录购买，付款后自动叠加到个人工作空间，退款时扣回。<?php echo 'ai_credits' === $key ? '优先消耗每月赠送的点数，购买的点数可跨月使用。' : '只增加可建页数，仍需满足站点的建页资格。'; ?></p>
+								</div>
+							<?php endforeach; ?>
 						</div>
 					</section>
 				</div>
@@ -1228,13 +1411,13 @@ $normalize_hex = static function ( string $color ): string {
 						<span class="lt-stat__body"><span class="lt-stat__label">库存上限</span><strong class="lt-stat__value"><?php echo (int) $product['stock_limit'] < 0 ? '不限' : esc_html( number_format_i18n( (int) $product['stock_limit'] ) ); ?></strong><span class="lt-stat__sub">可在编辑商品中修改</span></span>
 					</div>
 					<div class="lt-stat lt-stat--plain">
-						<span class="lt-stat__body"><span class="lt-stat__label">交付方式</span><strong class="lt-stat__value lt-stat__value--sm">内容交付</strong><span class="lt-stat__sub">付款后展示固定内容</span></span>
+						<span class="lt-stat__body"><span class="lt-stat__label">交付方式</span><strong class="lt-stat__value lt-stat__value--sm"><?php echo esc_html( $delivery_label( $product['delivery_type'] ) ); ?></strong><span class="lt-stat__sub"><?php echo 'content' === $product['delivery_type'] ? '付款后展示固定内容' : '付款后发放至个人工作空间'; ?></span></span>
 					</div>
 				</div>
 				<section class="lt-card">
 					<div class="lt-card__head">
 						<div>
-							<h2>内容交付库存说明</h2>
+							<h2>商品库存说明</h2>
 							<p>此商品无需导入卡密，库存由「库存上限 − 累计销量」计算</p>
 						</div>
 						<a class="button" href="<?php echo esc_url( Admin::page_url( 'lt-commerce-products', array( 'view' => 'edit', 'product_id' => (int) $product['id'] ) ) ); ?>">修改库存上限</a>
@@ -1247,7 +1430,9 @@ $normalize_hex = static function ( string $color ): string {
 						</div>
 					</div>
 					<h3 class="lt-subhead">交付内容预览（仅管理员可见）</h3>
-					<?php if ( '' !== trim( (string) ( $product['delivery_content'] ?? '' ) ) ) : ?>
+					<?php if ( isset( Shop::PACK_TYPES[ $product['delivery_type'] ] ) ) : ?>
+						<p>每份 <?php echo (int) $product['delivery_content']; ?> <?php echo 'ai_credits' === $product['delivery_type'] ? '点' : '页'; ?></p>
+					<?php elseif ( '' !== trim( (string) ( $product['delivery_content'] ?? '' ) ) ) : ?>
 						<pre class="lt-pre"><?php echo esc_html( (string) $product['delivery_content'] ); ?></pre>
 					<?php else : ?>
 						<p class="lt-soft-text">尚未填写交付内容，请编辑商品补充，否则买家付款后无法获得有效交付物。</p>
@@ -1302,6 +1487,9 @@ $normalize_hex = static function ( string $color ): string {
 					<option value="">全部交付方式</option>
 					<option value="cards" <?php echo 'cards' === $type ? ' selected' : ''; ?>>卡密交付</option>
 					<option value="content" <?php echo 'content' === $type ? ' selected' : ''; ?>>内容交付</option>
+						<?php foreach ( Shop::PACK_TYPES as $key => $label ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $key, $type ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
 				</select>
 				<button type="submit" class="button">筛选</button>
 				<?php if ( '' !== $search || '' !== $status || '' !== $type ) : ?>
@@ -1533,6 +1721,38 @@ $normalize_hex = static function ( string $color ): string {
 							</div>
 						</div>
 					</section>
+					<?php if ( class_exists( \Litheme\Saas\QuotaGuard::class ) && \Litheme\Saas\Config::enabled() ) : ?>
+						<?php $vip_defaults = \Litheme\Saas\QuotaGuard::vip_benefits( array() ); ?>
+						<section class="lt-card">
+							<div class="lt-card__head">
+								<div>
+									<h2>落地页创作者权益</h2>
+									<p>留空时沿用主题设置中的有效会员默认值。数值 0 或选择关闭会覆盖默认值。</p>
+								</div>
+							</div>
+							<div class="lt-form-grid">
+								<?php foreach ( Memberships::SAAS_LIMITS as $key => [ $label, $min, $max ] ) : ?>
+									<div class="lt-field">
+										<label for="lt-plan-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+										<input type="number" class="lt-input" id="lt-plan-<?php echo esc_attr( $key ); ?>" name="saas_meta[<?php echo esc_attr( $key ); ?>]"
+											value="<?php echo esc_attr( (string) ( $plan['saas_meta'][ $key ] ?? '' ) ); ?>" placeholder="默认 <?php echo (int) $vip_defaults[ $key ]; ?>"
+											min="<?php echo (int) $min; ?>" max="<?php echo (int) $max; ?>" step="1">
+									</div>
+								<?php endforeach; ?>
+								<?php foreach ( Memberships::SAAS_SWITCHES as $key => $label ) : ?>
+									<?php $choice = isset( $plan['saas_meta'][ $key ] ) ? (int) $plan['saas_meta'][ $key ] : -1; ?>
+									<div class="lt-field">
+										<label for="lt-plan-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+										<select class="lt-input" id="lt-plan-<?php echo esc_attr( $key ); ?>" name="saas_meta[<?php echo esc_attr( $key ); ?>]">
+											<option value="" <?php selected( $choice, -1 ); ?>>沿用默认（<?php echo $vip_defaults[ $key ] ? '开启' : '关闭'; ?>）</option>
+											<option value="1" <?php selected( $choice, 1 ); ?>>开启</option>
+											<option value="0" <?php selected( $choice, 0 ); ?>>关闭</option>
+										</select>
+									</div>
+								<?php endforeach; ?>
+							</div>
+						</section>
+					<?php endif; ?>
 				</div>
 
 				<div class="lt-editor-side">
@@ -1982,11 +2202,18 @@ $normalize_hex = static function ( string $color ): string {
 		),
 		static fn( $value ) => '' !== $value
 	);
+	$wd_all_count = (int) $summary['withdraw_pending_count']
+		+ (int) ( $summary['withdraw_queued_count'] ?? 0 )
+		+ (int) ( $summary['withdraw_processing_count'] ?? 0 )
+		+ (int) $summary['withdraw_paid_count']
+		+ (int) $summary['withdraw_rejected_count'];
 	$wd_tabs = array(
-		''         => array( '全部', (int) $summary['withdraw_pending_count'] + (int) $summary['withdraw_paid_count'] + (int) $summary['withdraw_rejected_count'] ),
-		'pending'  => array( '待处理', (int) $summary['withdraw_pending_count'] ),
-		'paid'     => array( '已打款', (int) $summary['withdraw_paid_count'] ),
-		'rejected' => array( '已拒绝', (int) $summary['withdraw_rejected_count'] ),
+		''           => array( '全部', $wd_all_count ),
+		'pending'    => array( '待人工审核', (int) $summary['withdraw_pending_count'] ),
+		'queued'     => array( '待自动打款', (int) ( $summary['withdraw_queued_count'] ?? 0 ) ),
+		'processing' => array( '渠道对账中', (int) ( $summary['withdraw_processing_count'] ?? 0 ) ),
+		'paid'       => array( '已打款', (int) $summary['withdraw_paid_count'] ),
+		'rejected'   => array( '已退回', (int) $summary['withdraw_rejected_count'] ),
 	);
 	$ref_tabs = array(
 		''          => '全部',
@@ -2117,6 +2344,12 @@ $normalize_hex = static function ( string $color ): string {
 								</td>
 								<td>
 									<?php echo Admin::badge( Admin::withdraw_status_label( $w_status ), $withdraw_tones[ $w_status ] ?? 'neutral' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside badge(). ?>
+									<?php if ( ! empty( $withdrawal['payout_no'] ) ) : ?>
+										<span class="lt-sub">打款单号 <code class="lt-code"><?php echo esc_html( (string) $withdrawal['payout_no'] ); ?></code></span>
+									<?php endif; ?>
+									<?php if ( ! empty( $withdrawal['payout_ref'] ) ) : ?>
+										<span class="lt-sub">渠道凭证 <code class="lt-code"><?php echo esc_html( (string) $withdrawal['payout_ref'] ); ?></code></span>
+									<?php endif; ?>
 									<?php if ( '' !== trim( (string) ( $withdrawal['note'] ?? '' ) ) ) : ?>
 										<span class="lt-sub">备注：<?php echo esc_html( (string) $withdrawal['note'] ); ?></span>
 									<?php endif; ?>
@@ -2156,6 +2389,35 @@ $normalize_hex = static function ( string $color ): string {
 											<button type="submit" class="button button-small lt-btn-danger-ghost"<?php echo $wallet_ready ? '' : ' disabled'; ?>>拒绝并退款</button>
 											<?php $close_form(); ?>
 										</div>
+									<?php elseif ( 'queued' === $w_status ) : ?>
+										<span class="lt-muted">待自动打款队列执行</span>
+									<?php elseif ( 'processing' === $w_status ) : ?>
+										<details class="lt-details">
+											<summary>人工渠道对账</summary>
+											<?php
+											$open_form(
+												'reconcile_payout',
+												array_merge(
+													array(
+														'withdrawal_id' => $w_id,
+														'payout_no'     => (string) ( $withdrawal['payout_no'] ?? '' ),
+													),
+													$action_ctx
+												),
+												'lt-reconcile-form',
+												'确认已核对支付渠道后台记录并按所选结果完成对账？操作不可撤销。'
+											);
+											?>
+											<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;min-width:210px">
+												<select name="payout_result" class="lt-input" required>
+													<option value="paid">核实渠道已到账</option>
+													<option value="failed">核实打款失败并退回余额</option>
+												</select>
+												<input type="text" name="payout_ref" class="lt-input" maxlength="80" value="<?php echo esc_attr( (string) ( $withdrawal['payout_ref'] ?? '' ) ); ?>" placeholder="渠道凭证号（标记已到账必填）">
+												<button type="submit" class="button button-small button-primary">提交对账</button>
+											</div>
+											<?php $close_form(); ?>
+										</details>
 									<?php else : ?>
 										<span class="lt-muted">已处理</span>
 									<?php endif; ?>

@@ -7,6 +7,10 @@
 
 namespace Litheme\Commerce;
 
+use Litheme\Commerce\Payouts\PayoutQueue;
+use Litheme\Saas\Config as SaasConfig;
+use Litheme\Saas\Settlements;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -309,9 +313,11 @@ final class Admin {
 
 	public static function withdraw_status_label( string $status ): string {
 		$labels = array(
-			'pending'  => '待处理',
+			'pending'  => '待人工审核',
+			'queued'   => '待自动打款',
+			'processing' => '渠道对账中',
 			'paid'     => '已打款',
-			'rejected' => '已拒绝',
+			'rejected' => '已退回',
 		);
 		return $labels[ $status ] ?? $status;
 	}
@@ -321,6 +327,7 @@ final class Admin {
 			'wechat' => '微信',
 			'alipay' => '支付宝',
 			'bank'   => '银行卡',
+			'paypal' => 'PayPal',
 		);
 		return $labels[ $method ] ?? $method;
 	}
@@ -328,7 +335,9 @@ final class Admin {
 	public static function item_type_label( string $type ): string {
 		$labels = array(
 			'card'       => '卡密商品',
+			'workspace_pack' => '工作空间权益包',
 			'membership' => '会员方案',
+			'landing'    => '落地页商品',
 			'read'       => '全文阅读',
 			'copy'       => '复制权限',
 			'download'   => '付费下载',
@@ -418,6 +427,9 @@ final class Admin {
 			'plan_inactive'      => array( 'warning', '该方案已有订阅记录，已改为下架并保留历史订阅，未删除方案。' ),
 			'voucher_disabled'   => array( 'success', '代金券已禁用。' ),
 			'order_cancelled'    => array( 'success', '待支付订单已取消，预留卡密已释放；未发生扣款或退款。' ),
+			'order_refunded'     => array( 'success', '已标记退款。此操作只记录退款，不会向买家打款。' ),
+			'clawback_done'      => array( 'success', '分账冲正已完成。' ),
+			'payout_reconciled'  => array( 'success', '已根据原渠道凭证完成对账。' ),
 			'withdrawal_paid'    => array( 'success', '提现申请已标记为已打款，请确认已线下完成打款。' ),
 			'withdrawal_rejected' => array( 'success', '提现申请已拒绝，冻结金额已退回用户钱包余额。' ),
 			'group_saved'        => array( 'success', '用户分组已保存。' ),
@@ -545,6 +557,17 @@ final class Admin {
 				return self::action_disable_voucher( $input );
 			case 'cancel_order':
 				return self::action_cancel_order( $input );
+			case 'refund_order':
+			case 'retry_clawback':
+				return self::action_refund_order( $input, 'retry_clawback' === $action );
+			case 'reconcile_payout':
+				$result = PayoutQueue::reconcile(
+					self::parse_int( self::in_str( $input, 'withdrawal_id' ), 1, PHP_INT_MAX ) ?? 0,
+					self::in_text( $input, 'payout_no' ),
+					self::in_text( $input, 'payout_result' ),
+					self::in_text( $input, 'payout_ref' )
+				);
+				return is_wp_error( $result ) ? $result : self::fallback_target( $action, $input ) + array( 'notice' => 'payout_reconciled' );
 			case 'mark_withdraw_paid':
 				return self::action_mark_withdraw_paid( $input );
 			case 'reject_withdraw':
@@ -587,6 +610,8 @@ final class Admin {
 			case 'generate_vouchers':
 			case 'disable_voucher':
 				return array( 'page' => 'lt-commerce-vouchers', 'args' => self::copy_filters( $input, array( 'status', 'q', 'paged' ) ) );
+			case 'refund_order':
+			case 'retry_clawback':
 			case 'cancel_order':
 				if ( 'list' === self::in_str( $input, 'from' ) ) {
 					return array( 'page' => 'lt-commerce-orders', 'args' => self::copy_filters( $input, array( 'status', 'q', 'paged' ) ) );
@@ -595,6 +620,7 @@ final class Admin {
 				return '' !== $order_no
 					? array( 'page' => 'lt-commerce-orders', 'args' => array( 'order_no' => $order_no ) )
 					: array( 'page' => 'lt-commerce-orders', 'args' => array() );
+			case 'reconcile_payout':
 			case 'mark_withdraw_paid':
 			case 'reject_withdraw':
 				return array(
@@ -766,9 +792,44 @@ final class Admin {
 		);
 	}
 
+	private static function landing_finances(): ?array {
+		if ( ! get_option( 'lt_saas_db_version' ) ) {
+			return null;
+		}
+		$tbl = SaasConfig::table( 'settlements' );
+		$wd  = Db::table( 'withdrawals' );
+		$sums = self::db_rows(
+			"SELECT SUM(CASE WHEN status IN ('pending','settled') THEN gross_amount ELSE 0 END) AS gross,
+			        SUM(CASE WHEN status IN ('pending','settled') THEN platform_fee ELSE 0 END) AS fee,
+			        SUM(CASE WHEN status = 'pending' THEN net_amount ELSE 0 END) AS pending,
+			        SUM(CASE WHEN status = 'clawback_pending' THEN net_amount ELSE 0 END) AS debt,
+			        COUNT(CASE WHEN status = 'clawback_pending' THEN 1 END) AS unresolved
+			 FROM {$tbl}"
+		);
+		// A shared wallet does not track which income source funded each withdrawal.
+		$withdrawn = self::db_rows(
+			"SELECT SUM(CASE WHEN w.status = 'paid' THEN w.amount ELSE 0 END) AS paid,
+			        SUM(CASE WHEN w.status = 'pending' THEN w.amount ELSE 0 END) AS review,
+			        SUM(CASE WHEN w.status IN ('queued','processing') THEN w.amount ELSE 0 END) AS processing
+			 FROM {$wd} w WHERE EXISTS (SELECT 1 FROM {$tbl} s WHERE s.creator_user_id = w.user_id)"
+		);
+		if ( ! $sums || ! $withdrawn ) {
+			throw new \RuntimeException( '落地页资金汇总查询失败。' );
+		}
+		$data = array_map( 'intval', $sums[0] + $withdrawn[0] );
+		$data['page'] = max( 1, min( self::query_absint( 'debt_page' ), (int) ceil( $data['unresolved'] / 10 ) ) );
+		$data['items'] = self::db_rows(
+			"SELECT order_no, creator_user_id, net_amount FROM {$tbl}
+			 WHERE status = 'clawback_pending' ORDER BY id DESC LIMIT 10 OFFSET %d",
+			array( ( $data['page'] - 1 ) * 10 )
+		);
+		return $data;
+	}
+
 	private static function build_overview_data(): array {
 		$data = array(
 			'stats'         => self::overview_stats(),
+			'landing_finances' => self::landing_finances(),
 			'recent_orders' => array(),
 			'orders_error'  => '',
 		);
@@ -884,6 +945,10 @@ final class Admin {
 		}
 		$data['order'] = $order;
 		$id            = (int) $order['id'];
+		if ( 'landing' === $order['item_type'] && 'refunded' === $order['status'] ) {
+			$tbl = SaasConfig::table( 'settlements' );
+			$data['settlement_status'] = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$tbl} WHERE order_id = %d", $id ) );
+		}
 
 		try {
 			$cards = Orders::delivered_cards( $id );
@@ -943,7 +1008,7 @@ final class Admin {
 			$status = '';
 		}
 		$type = self::query_key( 'type' );
-		if ( ! in_array( $type, array( 'cards', 'content' ), true ) ) {
+		if ( ! in_array( $type, Shop::DELIVERY_TYPES, true ) ) {
 			$type = '';
 		}
 		$search = self::query_text( 'q' );
@@ -1262,6 +1327,7 @@ final class Admin {
 			'badge'          => '',
 			'features'       => '',
 			'features_text'  => '',
+			'saas_meta'      => array(),
 			'discount_rate'  => 100,
 			'status'         => 'active',
 			'sort_order'     => 0,
@@ -1386,7 +1452,7 @@ final class Admin {
 	private static function build_affiliates_data(): array {
 		global $wpdb;
 		$wd_status = self::query_key( 'wd_status' );
-		if ( ! in_array( $wd_status, array( 'pending', 'paid', 'rejected' ), true ) ) {
+		if ( ! in_array( $wd_status, array( 'pending', 'queued', 'processing', 'paid', 'rejected' ), true ) ) {
 			$wd_status = '';
 		}
 		$wd_search = self::query_text( 'wd_q' );
@@ -1419,10 +1485,12 @@ final class Admin {
 			'withdraw_paid_count'      => 0,
 			'withdraw_paid_amount'     => 0,
 			'withdraw_rejected_count'  => 0,
+			'withdraw_queued_count'    => 0,
+			'withdraw_processing_count' => 0,
 		);
 		foreach ( self::db_rows( "SELECT status, COUNT(*) AS total, COALESCE(SUM(amount), 0) AS amount FROM {$wd_t} GROUP BY status" ) as $row ) {
 			$key = (string) $row['status'];
-			if ( in_array( $key, array( 'pending', 'paid', 'rejected' ), true ) ) {
+			if ( in_array( $key, array( 'pending', 'queued', 'processing', 'paid', 'rejected' ), true ) ) {
 				$summary[ 'withdraw_' . $key . '_count' ] = (int) $row['total'];
 				if ( 'rejected' !== $key ) {
 					$summary[ 'withdraw_' . $key . '_amount' ] = (int) $row['amount'];
@@ -1713,10 +1781,12 @@ final class Admin {
 		}
 
 		$delivery_type = self::in_str( $input, 'delivery_type' );
-		if ( ! in_array( $delivery_type, array( 'cards', 'content' ), true ) ) {
+		if ( ! in_array( $delivery_type, Shop::DELIVERY_TYPES, true ) ) {
 			return new \WP_Error( 'invalid_delivery_type', '请选择有效的交付方式。' );
 		}
-		$delivery_content = sanitize_textarea_field( self::in_str( $input, 'delivery_content' ) );
+		$delivery_content = isset( Shop::PACK_TYPES[ $delivery_type ] )
+			? self::in_str( $input, $delivery_type )
+			: sanitize_textarea_field( self::in_str( $input, 'delivery_content' ) );
 		if ( self::too_long( $delivery_content, 50000 ) ) {
 			return new \WP_Error( 'invalid_delivery_content', '交付内容过长，请精简后重试。' );
 		}
@@ -1981,6 +2051,9 @@ final class Admin {
 		if ( $id > 0 ) {
 			$data['id'] = $id;
 		}
+		if ( array_key_exists( 'saas_meta', $input ) ) {
+			$data['saas_meta'] = $input['saas_meta'];
+		}
 		$saved = Memberships::save_plan( $data );
 		if ( is_wp_error( $saved ) ) {
 			return $saved;
@@ -2214,6 +2287,34 @@ final class Admin {
 			return "'" . $value;
 		}
 		return $value;
+	}
+
+	private static function action_refund_order( array $input, bool $retry ): array|\WP_Error {
+		$id = self::parse_int( self::in_str( $input, 'order_id' ), 1, PHP_INT_MAX );
+		$order = $id ? Orders::get( $id ) : null;
+		if ( ! $order || $order['order_no'] !== self::in_text( $input, 'order_no' ) ) {
+			return new \WP_Error( 'order_not_found', '订单号与订单不匹配，请刷新页面。' );
+		}
+		if ( $retry ) {
+			if ( 'landing' !== $order['item_type'] || 'refunded' !== $order['status'] ) {
+				return new \WP_Error( 'lt_not_refunded', '仅已退款落地页订单可重试冲正。' );
+			}
+			$result = Settlements::reverse_settlement( $id, (string) ( $order['meta']['refund_reason'] ?? '' ) );
+			if ( 'clawback_pending' === $result ) {
+				return new \WP_Error( 'lt_pending', '扣回未完成，请核对钱包余额及流水。' );
+			}
+		} else {
+			$reason = trim( self::in_text( $input, 'refund_reason' ) );
+			if ( '' === $reason || self::too_long( $reason, 300 ) || '1' !== self::in_str( $input, 'refund_confirmed' ) ) {
+				return new \WP_Error( 'refund_reason_required', '请确认已向买家全额退款并填写退款原因，最多 300 字。' );
+			}
+			$result = Orders::mark_refunded( $id, $reason );
+		}
+		return is_wp_error( $result ) ? $result : array(
+			'page'   => 'lt-commerce-orders',
+			'args'   => array( 'order_no' => $order['order_no'] ),
+			'notice' => $retry ? 'clawback_done' : 'order_refunded',
+		);
 	}
 
 	private static function action_cancel_order( array $input ): array|\WP_Error {

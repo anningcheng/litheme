@@ -176,26 +176,37 @@ function initLeadForms(root: ParentNode): void {
       dots.forEach((d) => d.classList.toggle('is-active', Number(d.dataset.stepDot) === step))
     }
 
-    card.querySelector('[data-lt-step-next]')?.addEventListener('click', () => {
-      if (!pane1) return
-      const inputs = Array.from(pane1.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select'))
-      for (const el of inputs) {
-        if (el.hasAttribute('required') && !el.value.trim()) {
-          showMsg('请先完整填写第 1 步中的必填信息。', true)
+    const english = document.documentElement.lang.startsWith('en')
+    const validate = (scope: HTMLElement) => {
+      for (const el of scope.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('.lt-lead-field__input')) {
+        if ((el.required && !el.value.trim()) || !el.validity.valid) {
+          if (pane2) setStep(pane1?.contains(el) ? 1 : 2)
+          const label = el.labels?.[0]?.textContent?.replace(/\s*\*$/, '') || el.name
+          showMsg(english ? `Please check “${label}”.` : `请检查「${label}」的填写内容。`, true)
           el.focus()
-          return
+          el.reportValidity()
+          return false
         }
       }
+      return true
+    }
+    const next = () => {
+      if (!pane1 || !validate(pane1)) return
       if (msgBox) msgBox.hidden = true
       setStep(2)
-    })
+      pane2?.querySelector<HTMLElement>('.lt-lead-field__input')?.focus()
+    }
+    card.querySelector('[data-lt-step-next]')?.addEventListener('click', next)
 
     card.querySelector('[data-lt-step-prev]')?.addEventListener('click', () => setStep(1))
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault()
-      if (isPreview()) {
-        showMsg('编辑预览模式下不会真实入库；发布后访客提交将自动进入线索 CRM 并触发通知。', false)
+      if (pane2 && !pane1?.hidden) return next()
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+      if (submitBtn?.disabled || !validate(form)) return
+      if (isPreview() || document.body.classList.contains('lt-draft-preview')) {
+        showMsg(english ? 'Preview only. Nothing was submitted.' : '当前为预览，表单不会提交。发布后可在线索跟进中查看。')
         return
       }
       const fd = new FormData(form)
@@ -205,15 +216,6 @@ function initLeadForms(root: ParentNode): void {
         if (key === '_lt_hp') hp = String(val)
         else fields[key] = String(val).trim()
       })
-      const requiredEls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[required]'))
-      for (const el of requiredEls) {
-        if (!el.value.trim()) {
-          showMsg('请完整填写所有必填项。', true)
-          el.focus()
-          return
-        }
-      }
-
       const rootEl = document.documentElement
       const landingId = Number(rootEl.dataset.ltLandingId || '0')
       const endpoint = rootEl.dataset.ltLeadsApi || `${(window as any).LithemeFront?.restUrl || '/wp-json/litheme/v1/'}public/leads`
@@ -222,7 +224,6 @@ function initLeadForms(root: ParentNode): void {
         utm = JSON.parse(sessionStorage.getItem(`lt:utm:${landingId}`) || '{}')
       } catch {}
 
-      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]')
       if (submitBtn) submitBtn.disabled = true
       try {
         const res = await fetch(endpoint, {
@@ -240,8 +241,8 @@ function initLeadForms(root: ParentNode): void {
           }),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok) {
-          showMsg(data?.message || '提交失败，请稍后重试。', true)
+        if (!res.ok || data?.ok !== true) {
+          showMsg(english ? 'Could not submit. Please try again.' : data?.message || '提交失败，请稍后重试。', true)
           return
         }
         form.reset()
@@ -253,7 +254,7 @@ function initLeadForms(root: ParentNode): void {
           window.setTimeout(() => { window.location.href = redirect }, 900)
         }
       } catch {
-        showMsg('网络异常，请稍后重试。', true)
+        showMsg(english ? 'Network error. Please try again.' : '网络异常，请稍后重试。', true)
       } finally {
         if (submitBtn) submitBtn.disabled = false
       }
@@ -317,7 +318,7 @@ function initWaitlists(root: ParentNode): void {
       const code = Math.random().toString(36).slice(2, 8).toUpperCase()
       const refUrl = `${window.location.origin}${window.location.pathname}?ref=${code}`
 
-      if (!isPreview()) {
+      if (!isPreview() && !document.body.classList.contains('lt-draft-preview')) {
         const rootEl = document.documentElement
         const landingId = Number(rootEl.dataset.ltLandingId || '0')
         const endpoint = rootEl.dataset.ltLeadsApi || `${(window as any).LithemeFront?.restUrl || '/wp-json/litheme/v1/'}public/leads`
@@ -348,6 +349,145 @@ function initWaitlists(root: ParentNode): void {
   })
 }
 
+function initCheckoutCards(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('[data-lt-checkout-card][data-pay-mode="platform"]').forEach((card) => {
+    if (card.dataset.ltBound === '1') return
+    card.dataset.ltBound = '1'
+    const btn = card.querySelector<HTMLButtonElement>('[data-lt-checkout-btn]')
+    const inlineBox = card.querySelector<HTMLElement>('[data-lt-checkout-inline]')
+    const emailInput = card.querySelector<HTMLInputElement>('input[name="buyerEmail"]')
+    const nameInput = card.querySelector<HTMLInputElement>('input[name="buyerName"]')
+    const coupon = card.querySelector<HTMLInputElement>('input[name="couponCode"]')
+    const sku = card.querySelector<HTMLSelectElement>('[data-lt-sku]')
+    const price = card.querySelector<HTMLElement>('[data-lt-price]')
+    const countdown = card.querySelector<HTMLElement>('[data-lt-countdown]')
+    const msgBox = card.querySelector<HTMLElement>('[data-lt-checkout-msg]')
+    if (!btn) return
+
+    const english = document.documentElement.lang.startsWith('en')
+    const showMsg = (text: string, isError = false) => {
+      if (!msgBox) return
+      msgBox.hidden = false
+      msgBox.classList.toggle('is-error', isError)
+      msgBox.textContent = text
+    }
+
+    let busy = false
+    const refreshOffer = (initial = false) => {
+      if (!sku) {
+        btn.disabled = busy
+        return false
+      }
+      const now = Math.floor(Date.now() / 1000)
+      let ticking = false
+      for (const option of sku.options) {
+        const deadline = Number(option.dataset.deadline)
+        if (deadline && deadline <= now) option.disabled = true
+        if (!option.disabled && deadline > now) ticking = true
+      }
+      // Do not silently switch a visitor to another price if their offer expires.
+      if (initial) sku.selectedIndex = Array.from(sku.options).findIndex(option => !option.disabled)
+      const selected = sku.selectedOptions[0]
+      const closed = !selected || selected.disabled
+      const deadline = Number(selected?.dataset.deadline)
+      sku.disabled = busy
+      btn.disabled = busy || closed
+      if (price && selected) price.textContent = selected.dataset.price || ''
+      if (countdown) {
+        countdown.hidden = !closed && !deadline
+        if (closed) {
+          countdown.textContent = english ? 'Sale ended or unavailable' : '已停售或暂无库存'
+        } else if (deadline) {
+          const remaining = deadline - now
+          const clock = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
+            .map(value => String(value).padStart(2, '0')).join(':')
+          countdown.textContent = (english ? 'Sale ends in ' : '距停售还剩 ') + clock
+        }
+      }
+      return ticking
+    }
+    sku?.addEventListener('change', () => {
+      if (msgBox) msgBox.hidden = true
+      refreshOffer()
+    })
+    if (refreshOffer(true)) {
+      const timer = window.setInterval(() => {
+        if (!card.isConnected || !refreshOffer()) window.clearInterval(timer)
+      }, 1000)
+    }
+
+    btn.addEventListener('click', async () => {
+      refreshOffer()
+      if (btn.disabled) return
+      if (isPreview() || document.body.classList.contains('lt-draft-preview')) {
+        showMsg(english ? 'Preview only. Checkout works after the page is approved and published.' : '当前为预览模式。页面审核上线后，访客点击将直接跳转本站收银台付款。')
+        return
+      }
+      const rootEl = document.documentElement
+      const landingId = Number(rootEl.dataset.ltLandingId || '0')
+      const endpoint = rootEl.dataset.ltCheckoutApi || `${(window as any).LithemeFront?.restUrl || '/wp-json/litheme/v1/'}public/landing-orders`
+      const sessionEndpoint = rootEl.dataset.ltSessionApi || ''
+      const buyerEmail = (emailInput?.value || '').trim()
+      const buyerName = (nameInput?.value || '').trim()
+
+      busy = true
+      refreshOffer()
+      try {
+        let restNonce = String((window as any).LithemeFront?.restNonce || '')
+        if (!restNonce && sessionEndpoint) {
+          try {
+            const sRes = await fetch(sessionEndpoint, { credentials: 'same-origin', cache: 'no-store' })
+            if (sRes.ok) {
+              const sData = await sRes.json().catch(() => ({}))
+              if (sData?.nonce) restNonce = String(sData.nonce)
+            }
+          } catch {}
+        }
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+        if (restNonce) headers['X-WP-Nonce'] = restNonce
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({
+            landingId,
+            nodeId: card.dataset.ltCheckoutCard || '',
+            skuIndex: Number(sku?.value || '0'),
+            couponCode: coupon?.value.trim() || '',
+            locale: rootEl.dataset.ltLocale || 'zh-CN',
+            variantKey: rootEl.dataset.ltVariant || 'A',
+            buyerEmail,
+            buyerName,
+          }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (res.status === 400 && data?.code === 'lt_buyer_email_required' && inlineBox) {
+          inlineBox.hidden = false
+          emailInput?.focus()
+          showMsg(english ? 'Please enter your email to receive the order & delivery.' : (data.message || '请填写联系邮箱后再继续支付。'), true)
+          return
+        }
+        if (res.status === 401 && data?.data?.loginUrl) {
+          showMsg(english ? 'Please log in first. Redirecting...' : '请先登录账号，正在跳转登录页…')
+          window.location.href = data.data.loginUrl
+          return
+        }
+        if (!res.ok || !data?.checkoutUrl) {
+          showMsg(data?.message || (english ? 'Checkout is temporarily unavailable.' : '暂时无法发起支付，请稍后再试。'), true)
+          return
+        }
+        showMsg(english ? 'Order created. Redirecting to checkout...' : '订单已创建，正在跳转收银台…')
+        window.location.href = data.checkoutUrl
+      } catch {
+        showMsg(english ? 'Network error. Please try again.' : '网络异常，请稍后重试。', true)
+      } finally {
+        busy = false
+        refreshOffer()
+      }
+    })
+  })
+}
+
 export function mountConversion(root: ParentNode = document): void {
   initPopups(root)
   initStickyShowcase(root)
@@ -355,6 +495,7 @@ export function mountConversion(root: ParentNode = document): void {
   initLeadForms(root)
   initCopyButtons(root)
   initWaitlists(root)
+  initCheckoutCards(root)
 }
 
 mountConversion(document)

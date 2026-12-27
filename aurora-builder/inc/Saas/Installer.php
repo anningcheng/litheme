@@ -18,15 +18,29 @@ defined( 'ABSPATH' ) || exit;
 
 final class Installer {
 
-	public const VERSION = '1.5.0';
+	public const VERSION = '1.8.0';
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
+		// Always watch Theme Settings so enabling SaaS on a fresh site installs tables & flushes rewrites immediately.
+		add_action( 'lt_settings_updated', array( self::class, 'on_settings_updated' ), 10, 1 );
 		if ( ! Config::enabled() ) {
 			return;
 		}
 		add_action( 'init', array( self::class, 'maybe_install' ), 1 );
-		add_action( 'after_switch_theme', array( self::class, 'install' ), 7 );
+		add_action( 'after_switch_theme', array( self::class, 'maybe_install' ), 7 );
+	}
+
+	public static function on_settings_updated( array $clean ): void {
+		if ( '1' !== (string) ( $clean['saas_enabled'] ?? '0' ) ) {
+			return;
+		}
+		if ( ! self::ready() ) {
+			self::install();
+		}
+		Templates::maybe_seed();
+		Router::register_rewrites();
+		flush_rewrite_rules( false );
 	}
 
 	public static function ready(): bool {
@@ -34,14 +48,16 @@ final class Installer {
 	}
 
 	/**
+	 * Active SaaS tables (retired legacy domains/plan_quotas/workspace_subs/tenant_payments removed for fresh installs).
+	 *
 	 * @return array<int,string>
 	 */
 	public static function tables(): array {
-		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'domains', 'ai_ledger', 'leads', 'webhooks', 'webhook_logs', 'events', 'plan_quotas', 'workspace_subs', 'tenant_payments' );
+		return array( 'workspaces', 'workspace_members', 'landings', 'variants', 'media', 'templates', 'releases', 'ai_ledger', 'leads', 'webhooks', 'webhook_logs', 'events', 'reviews', 'settlements' );
 	}
 
 	public static function maybe_install(): void {
-		if ( self::ready() ) {
+		if ( ! Config::enabled() || self::ready() ) {
 			return;
 		}
 		self::install();
@@ -65,7 +81,11 @@ final class Installer {
 			region varchar(16) NOT NULL DEFAULT 'global',
 			brand_json longtext NULL,
 			storage_used_bytes bigint(20) unsigned NOT NULL DEFAULT 0,
-			ai_credits_balance int(10) unsigned NOT NULL DEFAULT 20,
+			ai_credits_balance bigint(20) NOT NULL DEFAULT 20,
+			ai_month char(7) NOT NULL DEFAULT '',
+			ai_month_quota int(10) unsigned NOT NULL DEFAULT 0,
+			ai_pack_balance bigint(20) NOT NULL DEFAULT 0,
+			page_bonus bigint(20) unsigned NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'active',
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
@@ -100,7 +120,14 @@ final class Installer {
 			slug varchar(100) NOT NULL DEFAULT '',
 			default_locale varchar(16) NOT NULL DEFAULT 'zh-CN',
 			status varchar(20) NOT NULL DEFAULT 'draft',
+			review_status varchar(20) NOT NULL DEFAULT 'none',
+			review_note varchar(500) NOT NULL DEFAULT '',
+			submitted_at datetime DEFAULT NULL,
+			reviewed_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			reviewed_at datetime DEFAULT NULL,
 			active_release_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			publish_at datetime DEFAULT NULL,
+			expire_at datetime DEFAULT NULL,
 			ab_enabled tinyint(1) unsigned NOT NULL DEFAULT 0,
 			ab_goal_type varchar(24) NOT NULL DEFAULT 'form_submit',
 			ab_goal_target varchar(120) NOT NULL DEFAULT '',
@@ -187,31 +214,12 @@ final class Installer {
 			content_hash char(64) NOT NULL DEFAULT '',
 			artifact_prefix varchar(255) NOT NULL DEFAULT '',
 			manifest_json longtext NULL,
+			private_trees_json longtext NULL,
 			edge_status varchar(20) NOT NULL DEFAULT 'live',
 			published_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY landing_ver (landing_id,version_no)
-		) $charset;";
-
-		$sql[] = "CREATE TABLE {$t('domains')} (
-			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-			workspace_id bigint(20) unsigned NOT NULL,
-			landing_id bigint(20) unsigned NOT NULL,
-			hostname varchar(253) NOT NULL,
-			domain_type varchar(16) NOT NULL DEFAULT 'custom',
-			region varchar(16) NOT NULL DEFAULT 'global',
-			cname_target varchar(253) NOT NULL DEFAULT '',
-			txt_verify_token varchar(64) NOT NULL DEFAULT '',
-			dns_status varchar(20) NOT NULL DEFAULT 'pending',
-			ssl_status varchar(20) NOT NULL DEFAULT 'pending',
-			edge_hostname_id varchar(100) NOT NULL DEFAULT '',
-			last_checked_at datetime DEFAULT NULL,
-			created_at datetime NOT NULL,
-			PRIMARY KEY  (id),
-			UNIQUE KEY hostname (hostname),
-			KEY ws_domains (workspace_id),
-			KEY landing_domains (landing_id)
 		) $charset;";
 
 		$sql[] = "CREATE TABLE {$t('ai_ledger')} (
@@ -224,10 +232,12 @@ final class Installer {
 			prompt_tokens int(10) unsigned NOT NULL DEFAULT 0,
 			completion_tokens int(10) unsigned NOT NULL DEFAULT 0,
 			credits_delta int(11) NOT NULL DEFAULT 0,
+			order_id bigint(20) unsigned DEFAULT NULL,
 			status varchar(20) NOT NULL DEFAULT 'ok',
 			error_code varchar(64) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
+			UNIQUE KEY order_action (order_id,action),
 			KEY ws_created (workspace_id,created_at)
 		) $charset;";
 
@@ -303,57 +313,52 @@ final class Installer {
 			KEY landing_event (landing_id,event_type,created_at)
 		) $charset;";
 
-		$sql[] = "CREATE TABLE {$t('plan_quotas')} (
-			plan_id bigint(20) unsigned NOT NULL,
-			tier_code varchar(32) NOT NULL,
-			stripe_price_monthly varchar(100) NOT NULL DEFAULT '',
-			stripe_price_yearly varchar(100) NOT NULL DEFAULT '',
-			max_pages int(11) NOT NULL DEFAULT 5,
-			max_domains int(11) NOT NULL DEFAULT 1,
-			max_monthly_uv bigint(20) NOT NULL DEFAULT 5000,
-			max_storage_mb int(11) NOT NULL DEFAULT 200,
-			monthly_ai_credits int(11) NOT NULL DEFAULT 20,
-			max_members int(11) NOT NULL DEFAULT 2,
-			max_locales int(11) NOT NULL DEFAULT 2,
-			features_json longtext NULL,
-			PRIMARY KEY  (plan_id),
-			UNIQUE KEY tier_code (tier_code)
-		) $charset;";
-
-		$sql[] = "CREATE TABLE {$t('workspace_subs')} (
+		$sql[] = "CREATE TABLE {$t('reviews')} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			landing_id bigint(20) unsigned NOT NULL,
 			workspace_id bigint(20) unsigned NOT NULL,
-			plan_id bigint(20) unsigned NOT NULL DEFAULT 0,
-			provider varchar(24) NOT NULL DEFAULT 'commerce_oneoff',
-			external_sub_id varchar(128) NOT NULL DEFAULT '',
-			external_customer_id varchar(128) NOT NULL DEFAULT '',
-			billing_cycle varchar(16) NOT NULL DEFAULT 'monthly',
-			status varchar(24) NOT NULL DEFAULT 'active',
-			cancel_at_period_end tinyint(1) unsigned NOT NULL DEFAULT 0,
-			current_period_start datetime NOT NULL,
-			current_period_end datetime NOT NULL,
-			updated_at datetime NOT NULL,
-			PRIMARY KEY  (id),
-			KEY ws_status (workspace_id,status),
-			KEY ext_sub (external_sub_id)
-		) $charset;";
-
-		$sql[] = "CREATE TABLE {$t('tenant_payments')} (
-			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-			workspace_id bigint(20) unsigned NOT NULL,
-			provider varchar(32) NOT NULL DEFAULT '',
-			label varchar(100) NOT NULL DEFAULT '',
-			credentials_encrypted longtext NULL,
-			is_live tinyint(1) unsigned NOT NULL DEFAULT 0,
-			status varchar(20) NOT NULL DEFAULT 'active',
+			submitter_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			mode varchar(24) NOT NULL DEFAULT 'manual',
+			decision varchar(20) NOT NULL DEFAULT 'pending',
+			risk_score tinyint(3) unsigned NOT NULL DEFAULT 0,
+			reasons_json text NULL,
+			reviewer_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			note varchar(500) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL,
-			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			KEY ws_provider (workspace_id,provider)
+			KEY landing_created (landing_id,created_at),
+			KEY decision_idx (decision,created_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('settlements')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			order_id bigint(20) unsigned NOT NULL,
+			order_no varchar(32) NOT NULL DEFAULT '',
+			landing_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			workspace_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			creator_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			gross_amount bigint(20) NOT NULL DEFAULT 0,
+			platform_fee bigint(20) NOT NULL DEFAULT 0,
+			net_amount bigint(20) NOT NULL DEFAULT 0,
+			commission_rate tinyint(3) unsigned NOT NULL DEFAULT 0,
+			currency varchar(8) NOT NULL DEFAULT 'CNY',
+			status varchar(20) NOT NULL DEFAULT 'pending',
+			settle_at datetime NOT NULL,
+			settled_at datetime DEFAULT NULL,
+			refunded_at datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY order_id (order_id),
+			KEY creator_status (creator_user_id,status),
+			KEY ws_created (workspace_id,created_at),
+			KEY settle_due (status,settle_at)
 		) $charset;";
 
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
+			if ( $wpdb->last_error ) {
+				return;
+			}
 		}
 
 		self::ensure_role();
@@ -368,7 +373,19 @@ final class Installer {
 			}
 		}
 
-		if ( $all_exist ) {
+		// A populated table can survive a failed ALTER. Do not mark that upgrade complete.
+		foreach ( array(
+			'workspaces'  => array( 'ai_month', 'ai_month_quota', 'ai_pack_balance', 'page_bonus' ),
+			'landings'    => array( 'publish_at', 'expire_at' ),
+			'releases'    => array( 'private_trees_json' ),
+			'ai_ledger'   => array( 'order_id' ),
+			'settlements' => array( 'refunded_at' ),
+		) as $name => $columns ) {
+			if ( array_diff( $columns, $wpdb->get_col( "SHOW COLUMNS FROM {$t($name)}" ) ) ) {
+				return;
+			}
+		}
+		if ( $all_exist && $wpdb->get_var( "SHOW INDEX FROM {$t('ai_ledger')} WHERE Key_name = 'order_action' AND Non_unique = 0" ) ) {
 			update_option( self::OPTION, self::VERSION, false );
 		}
 	}

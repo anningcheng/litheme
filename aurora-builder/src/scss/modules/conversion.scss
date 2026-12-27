@@ -513,6 +513,8 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   background: rgba(225, 29, 72, 0.1);
   color: #be123c;
 }
+html[data-lt-theme="dark"] .lt-lead-form__msg { color: #6ee7b7; }
+html[data-lt-theme="dark"] .lt-lead-form__msg.is-error { color: #fda4af; }
 .lt-lead-card__note {
   margin: 14px 0 0;
   display: flex;
@@ -612,6 +614,9 @@ html[data-lt-theme="dark"] .lt-sticky-step {
 }
 .lt-checkout-card__title { margin: 0 0 8px; font-size: 24px; }
 .lt-checkout-card__desc { margin: 0 0 18px; font-size: 14px; opacity: 0.78; line-height: 1.6; }
+.lt-checkout-card__sku, .lt-checkout-card__coupon { width: 100%; margin-bottom: 14px; }
+.lt-checkout-card__countdown { margin: 0 0 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.lt-checkout-card__btn:disabled { opacity: .55; cursor: not-allowed; }
 .lt-checkout-card__price {
   display: flex;
   align-items: baseline;
@@ -639,6 +644,13 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   font-size: 14px;
 }
 .lt-checkout-card__list svg { color: #16a34a; flex: none; }
+.lt-checkout-card__inline {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+.lt-checkout-card__inline[hidden] { display: none; }
 .lt-checkout-card__btn { width: 100%; justify-content: center; gap: 8px; }
 .lt-checkout-card__note {
   margin: 12px 0 0;

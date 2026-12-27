@@ -10,6 +10,7 @@
 
 namespace Litheme\Saas;
 
+use Litheme\Commerce\Memberships;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,199 +18,195 @@ defined( 'ABSPATH' ) || exit;
 final class QuotaGuard {
 
 	public static function boot(): void {
-		if ( ! Config::enabled() ) {
-			return;
+		// Quotas are resolved dynamically from site Memberships, Groups, and Settings.
+	}
+
+	public static function has_vip_membership( int $user_id ): bool {
+		return null !== self::active_plan( $user_id );
+	}
+
+	public static function active_plan_title( int $user_id ): string {
+		return self::active_plan( $user_id )['title'] ?? '';
+	}
+
+	private static function active_plan( int $user_id ): ?array {
+		if ( $user_id <= 0 || ! class_exists( Memberships::class ) ) {
+			return null;
 		}
-		add_action( 'init', array( self::class, 'maybe_seed_quotas' ), 16 );
+		return Memberships::active_for_user( $user_id )['plan'] ?? null;
+	}
+
+	/** Resolve each entitlement independently for both the pricing table and the workspace. */
+	public static function vip_benefits( array $plan ): array {
+		$meta = $plan['saas_meta'] ?? [];
+		return [
+			'max_pages'          => $meta['max_pages'] ?? (int) Config::setting( 'saas_vip_max_pages', 30 ),
+			'commission_rate'    => $meta['commission_rate'] ?? (int) Config::setting( 'saas_vip_commission_rate', 2 ),
+			'monthly_ai_credits' => $meta['monthly_ai_credits'] ?? (int) Config::setting( 'saas_vip_monthly_ai_credits', 300 ),
+			'skip_review'        => $meta['skip_review'] ?? ( '1' === (string) Config::setting( 'saas_vip_skip_review', '0' ) ),
+			'remove_badge'       => $meta['remove_badge'] ?? ( '1' === (string) Config::setting( 'saas_vip_remove_badge', '1' ) ),
+			'pro_templates'      => $meta['pro_templates'] ?? ( '1' === (string) Config::setting( 'saas_vip_pro_templates', '1' ) ),
+		];
+	}
+
+	public static function skip_review_for_user( int $user_id ): bool {
+		$plan = self::active_plan( $user_id );
+		return null !== $plan && self::vip_benefits( $plan )['skip_review'];
+	}
+
+	public static function in_allowed_group( int $user_id ): bool {
+		$allowed = Config::allowed_group_ids();
+		if ( $user_id <= 0 || empty( $allowed ) || ! class_exists( \Litheme\Commerce\Groups::class ) ) {
+			return false;
+		}
+		try {
+			$user_groups = \Litheme\Commerce\Groups::user_groups( $user_id );
+			return ! empty( array_intersect( $allowed, $user_groups ) );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
 	}
 
 	/**
-	 * Built-in 4 flagship SaaS tiers (dual CNY + USD pricing).
+	 * Check whether a user satisfies the site's SaaS creation gate (`all` or `membership`).
 	 *
-	 * @return array<string,array>
+	 * @return true|WP_Error
 	 */
-	public static function default_tiers(): array {
-		return array(
-			'free'     => array(
-				'planId'           => 0,
-				'tierCode'         => 'free',
-				'name'             => 'Free 免费版',
-				'priceCnyMonthly'  => 0,
-				'priceUsdMonthly'  => 0,
-				'maxPages'         => 5,
-				'maxDomains'       => 1,
-				'maxMonthlyUv'     => 5000,
-				'maxStorageMb'     => 200,
-				'monthlyAiCredits' => 20,
-				'maxMembers'       => 2,
-				'maxLocales'       => 2,
-				'features'         => array(
-					'remove_badge'   => false,
-					'ab_testing'     => false,
-					'custom_code'    => false,
-					'webhooks'       => true,
-					'commerce_embed' => false,
-					'export_html'    => true,
-					'whitelabel'     => false,
-				),
-			),
-			'pro'      => array(
-				'planId'           => 101,
-				'tierCode'         => 'pro',
-				'name'             => 'Pro 专业增长版',
-				'priceCnyMonthly'  => 9900,
-				'priceUsdMonthly'  => 1900,
-				'maxPages'         => 20,
-				'maxDomains'       => 5,
-				'maxMonthlyUv'     => 100000,
-				'maxStorageMb'     => 5120,
-				'monthlyAiCredits' => 300,
-				'maxMembers'       => 5,
-				'maxLocales'       => 5,
-				'features'         => array(
-					'remove_badge'   => true,
-					'ab_testing'     => true,
-					'custom_code'    => false,
-					'webhooks'       => true,
-					'commerce_embed' => true,
-					'export_html'    => true,
-					'whitelabel'     => false,
-				),
-			),
-			'business' => array(
-				'planId'           => 102,
-				'tierCode'         => 'business',
-				'name'             => 'Business 商业旗舰版',
-				'priceCnyMonthly'  => 29900,
-				'priceUsdMonthly'  => 5900,
-				'maxPages'         => 100,
-				'maxDomains'       => 20,
-				'maxMonthlyUv'     => 1000000,
-				'maxStorageMb'     => 51200,
-				'monthlyAiCredits' => 1500,
-				'maxMembers'       => 15,
-				'maxLocales'       => 10,
-				'features'         => array(
-					'remove_badge'   => true,
-					'ab_testing'     => true,
-					'custom_code'    => true,
-					'webhooks'       => true,
-					'commerce_embed' => true,
-					'export_html'    => true,
-					'whitelabel'     => true,
-				),
-			),
-			'agency'   => array(
-				'planId'           => 103,
-				'tierCode'         => 'agency',
-				'name'             => 'Agency 代理商无限版',
-				'priceCnyMonthly'  => 79900,
-				'priceUsdMonthly'  => 14900,
-				'maxPages'         => -1,
-				'maxDomains'       => -1,
-				'maxMonthlyUv'     => -1,
-				'maxStorageMb'     => 512000,
-				'monthlyAiCredits' => 5000,
-				'maxMembers'       => -1,
-				'maxLocales'       => -1,
-				'features'         => array(
-					'remove_badge'   => true,
-					'ab_testing'     => true,
-					'custom_code'    => true,
-					'webhooks'       => true,
-					'commerce_embed' => true,
-					'export_html'    => true,
-					'whitelabel'     => true,
-				),
-			),
+	public static function can_create_landings( int $user_id ): true|WP_Error {
+		if ( $user_id <= 0 ) {
+			return new WP_Error( 'lt_unauthorized', '请先登录账号。', array( 'status' => 401 ) );
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		if ( 'all' === Config::access_mode() ) {
+			return true;
+		}
+		if ( self::has_vip_membership( $user_id ) || self::in_allowed_group( $user_id ) ) {
+			return true;
+		}
+		return new WP_Error(
+			'lt_saas_membership_required',
+			'当前站点仅限有效会员或指定用户组创建落地页，请前往会员中心开通会员后再试。',
+			array(
+				'status'        => 403,
+				'membershipUrl' => \Litheme\Core\Account::url( 'membership' ),
+			)
 		);
 	}
 
-	public static function maybe_seed_quotas(): void {
-		global $wpdb;
-		if ( ! Installer::ready() ) {
-			return;
+	/**
+	 * Effective platform commission rate (%) for a creator's landing page sales.
+	 */
+	public static function commission_rate_for_user( int $user_id ): int {
+		if ( $user_id > 0 && user_can( $user_id, 'manage_options' ) ) {
+			return 0;
 		}
-		$tbl = Config::table( 'plan_quotas' );
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
-			return;
+		$plan = self::active_plan( $user_id );
+		if ( $plan || self::in_allowed_group( $user_id ) ) {
+			return self::vip_benefits( $plan ?? [] )['commission_rate'];
 		}
-		if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tbl}" ) > 0 ) {
-			return;
-		}
-		self::seed_defaults();
-	}
-
-	public static function seed_defaults(): void {
-		global $wpdb;
-		$tbl = Config::table( 'plan_quotas' );
-		foreach ( self::default_tiers() as $t ) {
-			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT plan_id FROM {$tbl} WHERE tier_code = %s LIMIT 1", $t['tierCode'] ) );
-			if ( null !== $exists ) {
-				continue;
-			}
-			$wpdb->insert(
-				$tbl,
-				array(
-					'plan_id'              => (int) $t['planId'],
-					'tier_code'            => $t['tierCode'],
-					'stripe_price_monthly' => '',
-					'stripe_price_yearly'  => '',
-					'max_pages'            => (int) $t['maxPages'],
-					'max_domains'          => (int) $t['maxDomains'],
-					'max_monthly_uv'       => (int) $t['maxMonthlyUv'],
-					'max_storage_mb'       => (int) $t['maxStorageMb'],
-					'monthly_ai_credits'   => (int) $t['monthlyAiCredits'],
-					'max_members'          => (int) $t['maxMembers'],
-					'max_locales'          => (int) $t['maxLocales'],
-					'features_json'        => wp_json_encode( $t['features'] ),
-				),
-				array( '%d', '%s', '%s', '%s', '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%s' )
-			);
-		}
+		return (int) Config::setting( 'saas_commission_rate', 5 );
 	}
 
 	/**
-	 * Resolve effective tier & quota config for a workspace.
+	 * Workspace limits follow the owner even if an editor is performing the action.
 	 */
 	public static function tier_for_workspace( int $workspace_id ): array {
 		global $wpdb;
-		$tiers    = self::default_tiers();
-		$subs_tbl = Config::table( 'workspace_subs' );
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $subs_tbl ) ) === $subs_tbl ) {
-			$sub = $wpdb->get_row(
-				$wpdb->prepare(
-					"SELECT s.*, q.tier_code, q.max_pages, q.max_domains, q.max_monthly_uv, q.max_storage_mb, q.monthly_ai_credits, q.max_members, q.max_locales, q.features_json
-					 FROM {$subs_tbl} s
-					 LEFT JOIN " . Config::table( 'plan_quotas' ) . " q ON q.plan_id = s.plan_id
-					 WHERE s.workspace_id = %d AND s.status IN ('active','trialing') AND s.current_period_end > %s
-					 ORDER BY s.current_period_end DESC LIMIT 1",
-					$workspace_id,
-					Config::now()
-				)
+		$ws_tbl   = Config::table( 'workspaces' );
+		$row      = $wpdb->get_row( $wpdb->prepare( "SELECT owner_user_id, page_bonus FROM {$ws_tbl} WHERE id = %d LIMIT 1", $workspace_id ) );
+		$owner_id = (int) ( $row->owner_user_id ?? 0 );
+		$bonus    = (int) ( $row->page_bonus ?? 0 );
+
+		if ( $owner_id > 0 && user_can( $owner_id, 'manage_options' ) ) {
+			return array(
+				'planId'           => 0,
+				'tierCode'         => 'admin',
+				'name'             => '站点管理员',
+				'priceCnyMonthly'  => 0,
+				'priceUsdMonthly'  => 0,
+				'maxPages'         => -1,
+				'maxDomains'       => -1,
+				'maxMonthlyUv'     => -1,
+				'maxStorageMb'     => 10240,
+				'monthlyAiCredits' => 9999,
+				'maxMembers'       => -1,
+				'maxLocales'       => -1,
+				'commissionRate'   => 0,
+				'features'         => array(
+					'remove_badge'   => true,
+					'pro_templates'  => true,
+					'skip_review'    => true,
+					'ab_testing'     => true,
+					'custom_code'    => true,
+					'webhooks'       => true,
+					'commerce_embed' => true,
+					'export_html'    => Config::allow_zip_export(),
+					'whitelabel'     => true,
+				),
 			);
-			if ( $sub && ! empty( $sub->tier_code ) && isset( $tiers[ $sub->tier_code ] ) ) {
-				$base     = $tiers[ $sub->tier_code ];
-				$features = json_decode( (string) ( $sub->features_json ?? '' ), true );
-				return array_merge(
-					$base,
-					array(
-						'maxPages'         => (int) $sub->max_pages,
-						'maxDomains'       => (int) $sub->max_domains,
-						'maxMonthlyUv'     => (int) $sub->max_monthly_uv,
-						'maxStorageMb'     => (int) $sub->max_storage_mb,
-						'monthlyAiCredits' => (int) $sub->monthly_ai_credits,
-						'maxMembers'       => (int) $sub->max_members,
-						'maxLocales'       => (int) $sub->max_locales,
-						'features'         => is_array( $features ) ? $features : $base['features'],
-						'periodEnd'        => (string) $sub->current_period_end,
-						'billingCycle'     => (string) $sub->billing_cycle,
-						'provider'         => (string) $sub->provider,
-					)
-				);
-			}
 		}
-		return $tiers['free'];
+
+		$plan = self::active_plan( $owner_id );
+		if ( $plan || self::in_allowed_group( $owner_id ) ) {
+			$benefits = self::vip_benefits( $plan ?? [] );
+			return array(
+				'planId'           => $plan['id'] ?? 0,
+				'tierCode'         => 'vip',
+				'name'             => $plan['title'] ?? '指定用户组',
+				'priceCnyMonthly'  => 0,
+				'priceUsdMonthly'  => 0,
+				'maxPages'         => $benefits['max_pages'] < 0 ? -1 : $benefits['max_pages'] + $bonus,
+				'maxDomains'       => 0,
+				'maxMonthlyUv'     => -1,
+				'maxStorageMb'     => 2048,
+				'monthlyAiCredits' => $benefits['monthly_ai_credits'],
+				'maxMembers'       => 5,
+				'maxLocales'       => 10,
+				'commissionRate'   => $benefits['commission_rate'],
+				'features'         => array(
+					'remove_badge'   => $benefits['remove_badge'],
+					'pro_templates'  => $benefits['pro_templates'],
+					'skip_review'    => null !== $plan && $benefits['skip_review'],
+					'ab_testing'     => true,
+					'custom_code'    => false,
+					'webhooks'       => true,
+					'commerce_embed' => Config::payments_enabled(),
+					'export_html'    => Config::allow_zip_export(),
+					'whitelabel'     => false,
+				),
+			);
+		}
+
+		$free_pages = max( 1, (int) Config::setting( 'saas_free_max_pages', 3 ) );
+		return array(
+			'planId'           => 0,
+			'tierCode'         => 'member',
+			'name'             => '注册用户',
+			'priceCnyMonthly'  => 0,
+			'priceUsdMonthly'  => 0,
+			'maxPages'         => $free_pages + $bonus,
+			'maxDomains'       => 0,
+			'maxMonthlyUv'     => -1,
+			'maxStorageMb'     => 200,
+			'monthlyAiCredits' => Config::default_ai_credits(),
+			'maxMembers'       => 2,
+			'maxLocales'       => 5,
+			'commissionRate'   => (int) Config::setting( 'saas_commission_rate', 5 ),
+			'membershipExpired' => class_exists( Memberships::class ) && Memberships::has_expired( $owner_id ),
+			'features'         => array(
+				'remove_badge'   => false,
+				'pro_templates'  => false,
+				'skip_review'    => false,
+				'ab_testing'     => true,
+				'custom_code'    => false,
+				'webhooks'       => true,
+				'commerce_embed' => Config::payments_enabled(),
+				'export_html'    => Config::allow_zip_export(),
+				'whitelabel'     => false,
+			),
+		);
 	}
 
 	/**

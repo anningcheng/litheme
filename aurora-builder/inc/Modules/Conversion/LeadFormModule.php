@@ -39,6 +39,13 @@ final class LeadFormModule extends AbstractModule {
 			'successMessage' => self::field( '提交成功提示', 'text', '已收到您的信息！我们将在 1 个工作日内与您联系。' ),
 			'redirectUrl'    => self::field( '提交后跳转链接（可选）', 'url', '' ),
 			'downloadUrl'    => self::field( '提交后解锁资料下载链接（可选）', 'url', '' ),
+			'autoReply'      => self::field( '向访客自动发送确认邮件', 'toggle', '0', array(
+				'description' => '请添加类型为「邮箱」的字段。发布后，确认邮件会附上上方的资料下载链接。',
+			) ),
+			'replyMessage'   => self::field( '邮件正文（可填写预约确认信息）', 'textarea', '', array(
+				'condition'   => array( 'field' => 'autoReply', 'op' => 'eq', 'value' => '1' ),
+				'description' => '留空使用提交成功提示，最多发送 1000 字。',
+			) ),
 			'privacyNote'    => self::field( '隐私承诺说明', 'text', '我们严格保护您的隐私，绝不向第三方泄露联系方式。' ),
 		);
 	}
@@ -63,7 +70,7 @@ final class LeadFormModule extends AbstractModule {
 			$multi_step = false;
 		}
 
-		$render_field = static function ( array $f, int $idx ): string {
+		$render_field = static function ( array $f, int $idx ) use ( $c ): string {
 			$name = sanitize_key( (string) ( $f['name'] ?? '' ) );
 			if ( '' === $name ) {
 				$name = 'field_' . $idx;
@@ -73,13 +80,15 @@ final class LeadFormModule extends AbstractModule {
 			$ph    = (string) ( $f['placeholder'] ?? '' );
 			$req   = '1' === (string) ( $f['required'] ?? '0' ) ? ' required' : '';
 
+			$id   = esc_attr( 'lt-field-' . $c['id'] . '-' . $idx );
 			$out  = '<div class="lt-lead-field">';
-			$out .= '<label class="lt-lead-field__label">' . esc_html( $label ) . ( $req ? ' <em>*</em>' : '' ) . '</label>';
+			$out .= '<label for="' . $id . '" class="lt-lead-field__label">' . esc_html( $label ) . ( $req ? ' <em>*</em>' : '' ) . '</label>';
+			$attrs = ' id="' . $id . '" class="lt-lead-field__input" name="' . esc_attr( $name ) . '"' . $req;
 			if ( 'textarea' === $type ) {
-				$out .= '<textarea class="lt-lead-field__input" name="' . esc_attr( $name ) . '" rows="3" placeholder="' . esc_attr( $ph ) . '"' . $req . '></textarea>';
+				$out .= '<textarea' . $attrs . ' rows="3" maxlength="1000" placeholder="' . esc_attr( $ph ) . '"></textarea>';
 			} elseif ( 'select' === $type ) {
 				$opts = array_filter( array_map( 'trim', explode( ',', (string) ( $f['options'] ?? '' ) ) ) );
-				$out .= '<select class="lt-lead-field__input" name="' . esc_attr( $name ) . '"' . $req . '>';
+				$out .= '<select' . $attrs . '>';
 				$out .= '<option value="">' . esc_html( $ph ?: '请选择' ) . '</option>';
 				foreach ( $opts as $opt ) {
 					$out .= '<option value="' . esc_attr( $opt ) . '">' . esc_html( $opt ) . '</option>';
@@ -91,7 +100,7 @@ final class LeadFormModule extends AbstractModule {
 					'phone' => 'tel',
 					default => 'text',
 				};
-				$out .= '<input class="lt-lead-field__input" type="' . $html_type . '" name="' . esc_attr( $name ) . '" placeholder="' . esc_attr( $ph ) . '"' . $req . '>';
+				$out .= '<input' . $attrs . ' type="' . $html_type . '" maxlength="1000" placeholder="' . esc_attr( $ph ) . '">';
 			}
 			return $out . '</div>';
 		};
@@ -112,7 +121,7 @@ final class LeadFormModule extends AbstractModule {
 			$html .= '<div class="lt-lead-progress" aria-hidden="true"><span class="is-active" data-step-dot="1">1. 基础信息</span><span data-step-dot="2">2. 完善需求</span></div>';
 		}
 
-		$html .= '<form class="lt-lead-form" novalidate>';
+		$html .= '<form class="lt-lead-form" method="post" novalidate>';
 		$html .= '<input type="text" name="_lt_hp" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0" aria-hidden="true">';
 
 		$html .= '<div class="lt-lead-step" data-step-pane="1">';
@@ -139,7 +148,7 @@ final class LeadFormModule extends AbstractModule {
 				. '</div></div>';
 		}
 
-		$html .= '<div class="lt-lead-form__msg" data-lt-form-msg hidden></div>';
+		$html .= '<div class="lt-lead-form__msg" data-lt-form-msg role="status" hidden></div>';
 		if ( '' !== trim( (string) $s['privacyNote'] ) ) {
 			$html .= '<p class="lt-lead-card__note">' . Icons::render( 'shield-check' ) . '<span>' . esc_html( (string) $s['privacyNote'] ) . '</span></p>';
 		}

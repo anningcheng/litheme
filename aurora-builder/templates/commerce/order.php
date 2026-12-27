@@ -51,7 +51,7 @@ get_header();
 
 		<div class="ltc-order-grid">
 			<div class="ltc-order-main">
-				<?php if ( 'paid' === $ctx['state'] && 'card' === $o['item_type'] ) : ?>
+				<?php if ( 'paid' === $ctx['state'] && ( 'card' === $o['item_type'] || $ctx['cards'] ) ) : ?>
 					<?php if ( $ctx['cards'] ) : ?>
 						<section class="ltc-panel ltc-delivery" aria-labelledby="ltc-delivery-title">
 							<div class="ltc-panel-head ltc-panel-head--row">
@@ -121,6 +121,34 @@ get_header();
 							</div>
 						</section>
 					<?php endif; ?>
+				<?php endif; ?>
+				<?php if ( 'paid' === $ctx['state'] && 'landing' === $o['item_type'] && ( ! $ctx['cards'] || $ctx['delivery_content'] !== '' || $ctx['delivery_url'] !== '' ) ) : ?>
+					<section class="ltc-panel ltc-delivery" aria-labelledby="ltc-landing-delivery-title">
+						<div class="ltc-panel-head ltc-panel-head--row">
+							<div>
+								<span class="ltc-eyebrow">Digital delivery</span>
+								<h2 id="ltc-landing-delivery-title">订单交付信息</h2>
+							</div>
+							<span class="ltc-pill ltc-pill--success"><?php echo Icons::render( 'circle-check' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>已支付</span>
+						</div>
+						<?php if ( 'failed' === $o['fulfillment'] ) : ?>
+							<p class="ltc-delivery-note" role="alert">自动交付未完成，请凭订单号联系站长处理。</p>
+						<?php elseif ( '' !== $ctx['delivery_content'] ) : ?>
+							<p class="ltc-delivery-note">请复制并妥善保存以下交付内容：</p>
+							<textarea id="ltc-delivery-content" class="ltc-delivery-text" readonly rows="6" spellcheck="false" aria-label="交付内容"><?php echo esc_textarea( $ctx['delivery_content'] ); ?></textarea>
+							<div class="ltc-delivery-actions" style="display:flex;gap:10px;flex-wrap:wrap">
+								<button type="button" class="ltc-btn ltc-btn--ghost" data-lt-copy-target="#ltc-delivery-content"><?php echo Icons::render( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span>复制交付内容</span></button>
+								<?php if ( ! empty( $ctx['delivery_url'] ) ) : ?>
+									<a class="ltc-btn" href="<?php echo esc_url( $ctx['delivery_url'] ); ?>" target="_blank" rel="noopener">前往交付链接<?php echo Icons::render( 'arrow-right' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+								<?php endif; ?>
+							</div>
+						<?php elseif ( ! empty( $ctx['delivery_url'] ) ) : ?>
+							<p class="ltc-delivery-note">付款已完成，点击下方按钮立即获取已购资源或服务。</p>
+							<a class="ltc-btn" href="<?php echo esc_url( $ctx['delivery_url'] ); ?>" target="_blank" rel="noopener">立即获取交付内容<?php echo Icons::render( 'arrow-right' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+						<?php else : ?>
+							<p class="ltc-delivery-note">付款已完成，请保留订单号 <strong><?php echo esc_html( $o['order_no'] ); ?></strong> 作为凭证。</p>
+						<?php endif; ?>
+					</section>
 				<?php elseif ( 'paid' === $ctx['state'] && 'membership' === $o['item_type'] ) : ?>
 					<section class="ltc-panel ltc-delivery ltc-delivery--info">
 						<span class="ltc-delivery-state-icon ltc-delivery-state-icon--brand"><?php echo Icons::render( 'crown' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>

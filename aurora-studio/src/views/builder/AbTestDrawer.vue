@@ -47,7 +47,7 @@ async function createVariant(): Promise<void> {
     })
     newLabel.value = ''
     emit('landing-updated', res.landing)
-    message.success(`已克隆生成变体 ${res.variantKey} 并开启分流`)
+    message.success(`已克隆变体 ${res.variantKey}。编辑后请点击右上角「发布页面」使线上分流生效。`)
     await load()
   } catch (error) {
     message.error((error as Error).message || '创建变体失败')
@@ -61,13 +61,22 @@ async function promote(v: SaasAbVariantRow): Promise<void> {
   try {
     const res = await saasApi.promoteAbWinner(props.workspaceId, props.landing.id, v.id)
     emit('landing-updated', res.landing)
-    message.success(`已将变体 ${v.variantKey} 设为 100% 胜出版本并更新发布`)
+    message.success(res.submittedForReview
+      ? `变体 ${v.variantKey} 已提交审核，审核通过后生效`
+      : `已将变体 ${v.variantKey} 设为 100% 胜出版本`)
     await load()
   } catch (error) {
     message.error((error as Error).message || '切流失败')
   } finally {
     promotingId.value = null
   }
+}
+
+function variantPreviewUrl(v: SaasAbVariantRow): string {
+  const base = props.landing?.publicUrl || ''
+  if (!base) return ''
+  const sep = base.includes('?') ? '&' : '?'
+  return `${base}${sep}lang=${encodeURIComponent(v.locale)}&lt_variant=${encodeURIComponent(v.variantKey)}`
 }
 
 watch(show, (open) => {
@@ -82,9 +91,13 @@ watch(show, (open) => {
         <n-input v-model:value="newLabel" size="small" placeholder="新变体名称（如：B版-痛点标题）" />
         <n-button size="small" type="primary" :loading="creating" @click="createVariant">
           <template #icon><LtIcon name="plus" :size="14" /></template>
-          克隆 B 版
+          新建对比变体
         </n-button>
       </div>
+
+      <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.5">
+        同语言下多个启用变体会按流量权重自动分流（访客通过 Cookie 保持一致，搜索引擎固定命中对照组）。修改内容后点击「发布页面」同步上线。
+      </p>
 
       <n-alert v-if="report?.recommendedWinner" type="success">
         统计显著性已达 95%+：建议将<strong>变体 {{ report.recommendedWinner }}</strong> 设为全量胜出版本！
@@ -99,22 +112,23 @@ watch(show, (open) => {
             :style="{ borderColor: v.wpPostId === activePostId ? '#2563eb' : '#e2e8f0' }"
           >
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-              <div style="display: flex; align-items: center; gap: 6px">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
                 <strong>{{ v.locale }} · 变体 {{ v.variantKey }}</strong>
                 <n-tag v-if="v.isControl" size="small" type="info">对照组</n-tag>
+                <n-tag v-if="v.status === 'paused'" size="small" type="default">已暂停</n-tag>
                 <n-tag v-if="v.wpPostId === activePostId" size="small" type="success">编辑中</n-tag>
               </div>
               <span style="font-size: 12px; color: #64748b">流量 {{ v.trafficWeight }}%</span>
             </div>
 
             <div style="font-size: 12.5px; color: #475569; margin: 6px 0 10px">
-              {{ v.label }} · {{ v.uv }} UV · {{ v.conversions }} 转化 · <strong>CVR {{ v.rate }}%</strong>
+              {{ v.label }} · {{ v.uv }} UV · {{ v.convertedVisitors ?? v.conversions }} 人转化<template v-if="v.conversions !== (v.convertedVisitors ?? v.conversions)">（{{ v.conversions }} 次提交）</template> · <strong>CVR {{ v.rate }}%</strong>
               <span v-if="!v.isControl && v.confidence > 0" style="margin-left: 6px; color: #2563eb">
                 (置信度 {{ v.confidence }}%)
               </span>
             </div>
 
-            <div style="display: flex; gap: 8px">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
               <n-button
                 size="tiny"
                 secondary
@@ -122,6 +136,17 @@ watch(show, (open) => {
                 @click="emit('switch-variant', v)"
               >
                 切换到画布编辑
+              </n-button>
+              <n-button
+                v-if="landing.status === 'published' && v.status === 'active'"
+                size="tiny"
+                quaternary
+                tag="a"
+                :href="variantPreviewUrl(v)"
+                target="_blank"
+                rel="noopener"
+              >
+                打开线上版
               </n-button>
               <n-popconfirm v-if="!v.isControl && v.status === 'active'" @positive-click="promote(v)">
                 <template #trigger>

@@ -10,6 +10,7 @@
 
 namespace Litheme\Saas;
 
+use Litheme\Core\Tree;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -29,18 +30,18 @@ final class Leads {
 	 */
 	public static function submit_public( array $payload ): array|WP_Error {
 		global $wpdb;
-		$landing_id = absint( $payload['landingId'] ?? 0 );
+		$landing_id = filter_var( $payload['landingId'] ?? 0, FILTER_VALIDATE_INT );
 		if ( $landing_id <= 0 ) {
 			return new WP_Error( 'lt_invalid_landing', '无效的落地页标识。', array( 'status' => 400 ) );
 		}
 
 		// Silent honeypot drop for bots.
-		if ( '' !== trim( (string) ( $payload['_lt_hp'] ?? '' ) ) ) {
+		if ( ! is_string( $payload['_lt_hp'] ?? '' ) || '' !== trim( $payload['_lt_hp'] ?? '' ) ) {
 			return array( 'ok' => true, 'id' => 0 );
 		}
 
 		$landing = Landings::get( $landing_id );
-		if ( ! $landing || 'published' !== $landing['status'] ) {
+		if ( ! $landing || ! Landings::is_live( $landing ) ) {
 			return new WP_Error( 'lt_landing_unavailable', '该落地页暂不接收提交。', array( 'status' => 404 ) );
 		}
 
@@ -68,8 +69,8 @@ final class Leads {
 		$email = '';
 		$phone = '';
 		foreach ( $clean as $k => $v ) {
-			if ( '' === $email && ( str_contains( $k, 'email' ) || is_email( $v ) ) ) {
-				$email = sanitize_email( $v );
+			if ( '' === $email && strlen( $v ) <= 190 && is_email( $v ) ) {
+				$email = $v;
 			} elseif ( '' === $phone && ( str_contains( $k, 'phone' ) || str_contains( $k, 'tel' ) || str_contains( $k, 'mobile' ) ) ) {
 				$phone = mb_substr( sanitize_text_field( $v ), 0, 40 );
 			} elseif ( '' === $name && ( str_contains( $k, 'name' ) || 'contact' === $k ) ) {
@@ -85,10 +86,15 @@ final class Leads {
 			}
 		}
 
-		$locale      = mb_substr( sanitize_text_field( (string) ( $payload['locale'] ?? $landing['defaultLocale'] ) ), 0, 16 );
-		$variant_key = mb_substr( sanitize_text_field( (string) ( $payload['variantKey'] ?? 'A' ) ), 0, 16 );
-		$form_node   = mb_substr( sanitize_key( (string) ( $payload['formNodeId'] ?? '' ) ), 0, 64 );
-		$referrer    = mb_substr( esc_url_raw( (string) ( $payload['referrer'] ?? '' ) ), 0, 500 );
+		$locale      = $payload['locale'] ?? $landing['defaultLocale'];
+		$variant_key = $payload['variantKey'] ?? 'A';
+		$form_node   = $payload['formNodeId'] ?? '';
+		if ( ! is_string( $locale ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,16}$/D', $locale )
+			|| ! is_string( $variant_key ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,16}$/D', $variant_key )
+			|| ! is_string( $form_node ) || ! preg_match( '/^[a-zA-Z0-9_-]{0,80}$/D', $form_node ) ) {
+			return new WP_Error( 'lt_invalid_form', '无效的表单标识。', array( 'status' => 400 ) );
+		}
+		$referrer    = is_string( $payload['referrer'] ?? null ) ? mb_substr( esc_url_raw( $payload['referrer'] ), 0, 500 ) : '';
 		$ua          = strtolower( (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
 		$device      = str_contains( $ua, 'mobile' ) ? 'mobile' : ( str_contains( $ua, 'tablet' ) ? 'tablet' : 'desktop' );
 		$now         = Config::now();
@@ -101,7 +107,7 @@ final class Leads {
 				'landing_id'    => $landing_id,
 				'locale'        => $locale,
 				'variant_key'   => $variant_key,
-				'form_node_id'  => $form_node,
+				'form_node_id'  => substr( $form_node, 0, 64 ),
 				'contact_name'  => $name,
 				'contact_email' => $email,
 				'contact_phone' => $phone,
@@ -124,6 +130,9 @@ final class Leads {
 
 		$lead_id = (int) $wpdb->insert_id;
 		set_transient( $rl_key, $hits + 1, MINUTE_IN_SECONDS );
+		if ( '' !== $email && '' !== $form_node ) {
+			self::send_reply( $landing, $locale, $variant_key, $form_node, $raw_fields, $lead_id );
+		}
 
 		Analytics::record_beacon(
 			array(
@@ -147,6 +156,52 @@ final class Leads {
 		);
 	}
 
+	/** Only an email field and message from the live release may trigger mail. */
+	private static function send_reply( array $landing, string $locale, string $variant_key, string $form_node, array $fields, int $lead_id ): void {
+		$tree = StaticCompiler::published_tree( $landing, $locale, $variant_key );
+		$node = $tree ? ( Tree::find_node( $tree, $form_node )['node'] ?? null ) : null;
+		if ( 'lead-form' !== ( $node['type'] ?? '' ) || '1' !== ( $node['settings']['autoReply'] ?? '0' ) ) {
+			return;
+		}
+		$settings = $node['settings'];
+		$email    = '';
+		foreach ( $settings['fields'] as $field ) {
+			if ( 'email' !== $field['fieldType'] ) {
+				continue;
+			}
+			$name = sanitize_key( $field['name'] );
+			$value = $fields[ $name ] ?? null;
+			if ( '' !== $name && is_string( $value ) && strlen( $value ) <= 190 && is_email( $value ) ) {
+				$email = $value;
+				break;
+			}
+		}
+		if ( '' === $email ) {
+			return;
+		}
+
+		// The IP submission limit alone cannot prevent repeated mail to one recipient.
+		$key = 'lt_lead_reply_' . wp_hash( $landing['id'] . '|' . $form_node . '|' . strtolower( $email ) );
+		if ( get_transient( $key ) ) {
+			return;
+		}
+		$english = str_starts_with( $locale, 'en' );
+		$subject = $english ? 'Submission received' : '提交确认';
+		$body    = trim( $settings['replyMessage'] ?? '' ) ?: trim( $settings['successMessage'] ?? '' );
+		$body    = mb_substr( $body ?: $subject, 0, 1000 );
+		$url     = $settings['downloadUrl'] ?? '';
+		if ( str_starts_with( $url, '/' ) ) {
+			$url = home_url( $url );
+		}
+		if ( preg_match( '~^https?://~i', $url ) ) {
+			$body .= "\n\n" . ( $english ? 'Download: ' : '资料下载：' ) . $url;
+		}
+		set_transient( $key, 1, 5 * MINUTE_IN_SECONDS );
+		if ( ! wp_mail( $email, $subject, $body ) ) {
+			error_log( 'Litheme: failed to send confirmation for lead #' . $lead_id );
+		}
+	}
+
 	public static function get( int $workspace_id, int $lead_id ): ?array {
 		global $wpdb;
 		$tbl = Config::table( 'leads' );
@@ -154,12 +209,8 @@ final class Leads {
 		return $row ? self::format( $row ) : null;
 	}
 
-	/**
-	 * @return array{items:array<int,array>,total:int}
-	 */
-	public static function list_for_workspace( int $workspace_id, array $filters = array() ): array {
+	private static function filter_query( int $workspace_id, array $filters ): array {
 		global $wpdb;
-		$tbl    = Config::table( 'leads' );
 		$where  = array( 'workspace_id = %d' );
 		$params = array( $workspace_id );
 
@@ -176,16 +227,26 @@ final class Leads {
 		$search = trim( (string) ( $filters['search'] ?? '' ) );
 		if ( '' !== $search ) {
 			$like     = '%' . $wpdb->esc_like( $search ) . '%';
-			$where[]  = '(contact_name LIKE %s OR contact_email LIKE %s OR contact_phone LIKE %s OR fields_json LIKE %s)';
+			$where[]  = '(contact_name LIKE %s OR contact_email LIKE %s OR contact_phone LIKE %s OR fields_json LIKE %s OR notes LIKE %s)';
+			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 		}
 
-		$limit     = max( 1, min( 200, (int) ( $filters['limit'] ?? 50 ) ) );
-		$offset    = max( 0, (int) ( $filters['offset'] ?? 0 ) );
-		$where_sql = implode( ' AND ', $where );
+		return array( implode( ' AND ', $where ), $params );
+	}
+
+	/**
+	 * @return array{items:array<int,array>,total:int}
+	 */
+	public static function list_for_workspace( int $workspace_id, array $filters = array() ): array {
+		global $wpdb;
+		$tbl    = Config::table( 'leads' );
+		$limit  = max( 1, min( 200, (int) ( $filters['limit'] ?? 50 ) ) );
+		$offset = max( 0, (int) ( $filters['offset'] ?? 0 ) );
+		list( $where_sql, $params ) = self::filter_query( $workspace_id, $filters );
 
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tbl} WHERE {$where_sql}", $params ) );
 		$rows  = $wpdb->get_results(
@@ -221,15 +282,18 @@ final class Leads {
 			$formats[]       = '%s';
 		}
 		if ( ! empty( $fields ) ) {
-			$wpdb->update(
+			$saved = $wpdb->update(
 				Config::table( 'leads' ),
 				$fields,
 				array( 'id' => $lead_id, 'workspace_id' => $workspace_id ),
 				$formats,
 				array( '%d', '%d' )
 			);
+			if ( false === $saved ) {
+				return new WP_Error( 'lt_lead_update_failed', '保存跟进记录失败，请稍后重试。', array( 'status' => 500 ) );
+			}
 		}
-		return self::get( $workspace_id, $lead_id ) ?: $existing;
+		return self::get( $workspace_id, $lead_id ) ?: new WP_Error( 'lt_lead_not_found', '线索不存在。', array( 'status' => 404 ) );
 	}
 
 	public static function delete( int $workspace_id, int $lead_id ): bool {
@@ -237,32 +301,40 @@ final class Leads {
 		return $wpdb->delete( Config::table( 'leads' ), array( 'id' => $lead_id, 'workspace_id' => $workspace_id ), array( '%d', '%d' ) ) > 0;
 	}
 
-	public static function build_csv( int $workspace_id, int $landing_id = 0 ): string {
-		$res = self::list_for_workspace( $workspace_id, array( 'landingId' => $landing_id, 'limit' => 200 ) );
-		$out = fopen( 'php://temp', 'r+' );
+	/** Stream in descending ID order so new submissions cannot shift subsequent batches. */
+	public static function download_csv( int $workspace_id, array $filters ): void {
+		global $wpdb;
+		list( $where, $params ) = self::filter_query( $workspace_id, $filters );
+		$tbl = Config::table( 'leads' );
+		$out = fopen( 'php://output', 'w' );
 		fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM for Excel CN compatibility
-		fputcsv( $out, array( 'ID', '时间', '状态', '姓名', '邮箱', '电话', '变体', 'UTM来源', '表单详情', '备注' ) );
-		foreach ( $res['items'] as $item ) {
-			fputcsv(
-				$out,
-				array(
-					$item['id'],
-					$item['createdAt'],
-					$item['status'],
-					$item['contactName'],
-					$item['contactEmail'],
-					$item['contactPhone'],
-					$item['variantKey'],
-					$item['utm']['utm_source'] ?? '',
-					wp_json_encode( $item['fields'], JSON_UNESCAPED_UNICODE ),
-					$item['notes'],
-				)
-			);
-		}
-		rewind( $out );
-		$csv = (string) stream_get_contents( $out );
+		fputcsv( $out, array( 'ID', '时间 (UTC)', '状态', '姓名', '邮箱', '电话', '变体', 'UTM来源', '表单详情', '备注', '落地页 ID', 'UTM活动' ), ',', '"', '' );
+		$before = 0;
+		do {
+			$cursor = $before ? ' AND id < %d' : '';
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM {$tbl} WHERE {$where}{$cursor} ORDER BY id DESC LIMIT 200",
+				$before ? array_merge( $params, array( $before ) ) : $params
+			) );
+			foreach ( $rows as $row ) {
+				$item = self::format( $row );
+				$before = $item['id'];
+				$cells = array(
+					$item['id'], $item['createdAt'], $item['status'], $item['contactName'],
+					$item['contactEmail'], $item['contactPhone'], $item['variantKey'],
+					$item['utm']['utm_source'] ?? '', wp_json_encode( $item['fields'], JSON_UNESCAPED_UNICODE ),
+					$item['notes'], $item['landingId'], $item['utm']['utm_campaign'] ?? '',
+				);
+				// Spreadsheet applications can interpret visitor input as a formula.
+				foreach ( $cells as $i => $value ) {
+					if ( is_string( $value ) && preg_match( '/^\s*[=+@\-]/u', $value ) ) {
+						$cells[ $i ] = "'" . $value;
+					}
+				}
+				fputcsv( $out, $cells, ',', '"', '' );
+			}
+		} while ( count( $rows ) === 200 );
 		fclose( $out );
-		return $csv;
 	}
 
 	private static function format( object $row ): array {

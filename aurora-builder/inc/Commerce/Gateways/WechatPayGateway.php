@@ -22,7 +22,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 final class WechatPayGateway implements Gateway {
-	private const API_BASE    = 'https://api.mch.weixin.qq.com';
+	public const API_BASE    = 'https://api.mch.weixin.qq.com';
 	private const NATIVE_PATH = '/v3/pay/transactions/native';
 	private const TIMESTAMP_TOLERANCE = 300;
 
@@ -86,10 +86,10 @@ final class WechatPayGateway implements Gateway {
 	 * @param string               $method   HTTP method.
 	 * @param string               $url_path Path including query string, e.g. /v3/pay/transactions/native.
 	 * @param string               $body     Raw request body ('' for GET).
-	 * @param array<string,string> $cfg      Configuration.
 	 * @return string|WP_Error
 	 */
-	private function authorization( string $method, string $url_path, string $body, array $cfg ): string|WP_Error {
+	public function authorization( string $method, string $url_path, string $body ): string|WP_Error {
+		$cfg = $this->config();
 		$key = GatewaySupport::load_private_key( $cfg['private_key'] );
 		if ( false === $key ) {
 			return new WP_Error( 'wechatpay_config', '微信支付商户私钥格式无效，请检查是否粘贴了完整的 RSA 私钥。' );
@@ -155,7 +155,7 @@ final class WechatPayGateway implements Gateway {
 		if ( ! is_string( $body ) ) {
 			return new WP_Error( 'wechatpay_error', '微信支付下单请求构造失败。' );
 		}
-		$auth = $this->authorization( 'POST', self::NATIVE_PATH, $body, $cfg );
+		$auth = $this->authorization( 'POST', self::NATIVE_PATH, $body );
 		if ( is_wp_error( $auth ) ) {
 			return $auth;
 		}
@@ -198,9 +198,9 @@ final class WechatPayGateway implements Gateway {
 	 *
 	 * @param string                $body    Raw JSON body.
 	 * @param array<string,string>  $headers Header map (case-insensitive keys accepted).
-	 * @return array|WP_Error
+	 * @return bool|WP_Error
 	 */
-	public function verify_payload( string $body, array $headers ): array|WP_Error {
+	public function verify_signature( string $body, array $headers ): bool|WP_Error {
 		$cfg = $this->config();
 		if ( [] !== $this->missing_config( $cfg ) ) {
 			return new WP_Error( 'wechatpay_config', '微信支付配置不完整，无法验证回调。' );
@@ -238,6 +238,15 @@ final class WechatPayGateway implements Gateway {
 		if ( ! GatewaySupport::verify_rsa( $message, $signature, $public_key ) ) {
 			return new WP_Error( 'wechatpay_signature_invalid', '微信支付回调签名验证失败。' );
 		}
+		return true;
+	}
+
+	public function verify_payload( string $body, array $headers ): array|WP_Error {
+		$verified = $this->verify_signature( $body, $headers );
+		if ( is_wp_error( $verified ) ) {
+			return $verified;
+		}
+		$cfg  = $this->config();
 		$data = json_decode( $body, true );
 		if ( ! is_array( $data ) ) {
 			return new WP_Error( 'wechatpay_invalid', '微信支付回调数据格式错误。' );
@@ -246,6 +255,32 @@ final class WechatPayGateway implements Gateway {
 		if ( '' !== $event_type && 'TRANSACTION.SUCCESS' !== $event_type ) {
 			return new WP_Error( 'wechatpay_event', '微信支付回调不是支付成功事件。' );
 		}
+		$txn = $this->decrypt_resource( $data );
+		if ( is_wp_error( $txn ) ) {
+			return $txn;
+		}
+		$out_trade_no   = isset( $txn['out_trade_no'] ) ? trim( (string) $txn['out_trade_no'] ) : '';
+		$transaction_id = isset( $txn['transaction_id'] ) ? trim( (string) $txn['transaction_id'] ) : '';
+		$trade_state    = isset( $txn['trade_state'] ) ? (string) $txn['trade_state'] : '';
+		if ( '' === $out_trade_no || '' === $transaction_id ) {
+			return new WP_Error( 'wechatpay_invalid', '微信支付回调缺少订单信息。' );
+		}
+		if ( (string) ( $txn['appid'] ?? '' ) !== $cfg['appid'] || (string) ( $txn['mchid'] ?? '' ) !== $cfg['mchid'] ) {
+			return new WP_Error( 'wechatpay_mismatch', '微信支付回调商户信息不匹配。' );
+		}
+		if ( 'SUCCESS' !== $trade_state ) {
+			return new WP_Error( 'wechatpay_not_paid', '微信支付交易尚未成功。' );
+		}
+		$amount   = $this->extract_amount( $txn );
+		if ( is_wp_error( $amount ) ) {
+			return $amount;
+		}
+		return $this->format_result( $txn, 'notify', (string) ( $data['event_type'] ?? '' ), (string) ( $data['id'] ?? '' ) );
+	}
+
+	/** Decrypt the resource only after verifying the raw notification signature. */
+	public function decrypt_resource( array $data ): array|WP_Error {
+		$cfg = $this->config();
 		$resource = isset( $data['resource'] ) && is_array( $data['resource'] ) ? $data['resource'] : null;
 		if ( ! is_array( $resource ) ) {
 			return new WP_Error( 'wechatpay_invalid', '微信支付回调缺少加密数据。' );
@@ -272,23 +307,7 @@ final class WechatPayGateway implements Gateway {
 		if ( ! is_array( $txn ) ) {
 			return new WP_Error( 'wechatpay_invalid', '微信支付回调解密数据格式错误。' );
 		}
-		$out_trade_no   = isset( $txn['out_trade_no'] ) ? trim( (string) $txn['out_trade_no'] ) : '';
-		$transaction_id = isset( $txn['transaction_id'] ) ? trim( (string) $txn['transaction_id'] ) : '';
-		$trade_state    = isset( $txn['trade_state'] ) ? (string) $txn['trade_state'] : '';
-		if ( '' === $out_trade_no || '' === $transaction_id ) {
-			return new WP_Error( 'wechatpay_invalid', '微信支付回调缺少订单信息。' );
-		}
-		if ( (string) ( $txn['appid'] ?? '' ) !== $cfg['appid'] || (string) ( $txn['mchid'] ?? '' ) !== $cfg['mchid'] ) {
-			return new WP_Error( 'wechatpay_mismatch', '微信支付回调商户信息不匹配。' );
-		}
-		if ( 'SUCCESS' !== $trade_state ) {
-			return new WP_Error( 'wechatpay_not_paid', '微信支付交易尚未成功。' );
-		}
-		$amount   = $this->extract_amount( $txn );
-		if ( is_wp_error( $amount ) ) {
-			return $amount;
-		}
-		return $this->format_result( $txn, 'notify', (string) ( $data['event_type'] ?? '' ), (string) ( $data['id'] ?? '' ) );
+		return $txn;
 	}
 
 	/**
@@ -309,7 +328,7 @@ final class WechatPayGateway implements Gateway {
 			return new WP_Error( 'wechatpay_config', '微信支付配置不完整，无法查询订单。' );
 		}
 		$path = '/v3/pay/transactions/out-trade-no/' . rawurlencode( $order_no ) . '?mchid=' . rawurlencode( $cfg['mchid'] );
-		$auth = $this->authorization( 'GET', $path, '', $cfg );
+		$auth = $this->authorization( 'GET', $path, '' );
 		if ( is_wp_error( $auth ) ) {
 			return $auth;
 		}

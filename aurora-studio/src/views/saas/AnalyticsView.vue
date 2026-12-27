@@ -93,22 +93,24 @@ watch([selectedLanding, days], () => { void load() })
 
     <n-spin :show="loading">
       <template v-if="data">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px">
-          <div class="lt-panel-card" style="margin-bottom: 0">
-            <div style="font-size: 12.5px; color: #64748b">页面浏览量 (PV)</div>
-            <div style="font-size: 28px; font-weight: 700; margin-top: 6px">{{ data.pv }}</div>
+        <div class="lt-kpi-grid">
+          <div class="lt-kpi-card">
+            <div class="lt-kpi-card__label"><span>页面浏览量 (PV)</span></div>
+            <div class="lt-kpi-card__value">{{ data.pv }}</div>
           </div>
-          <div class="lt-panel-card" style="margin-bottom: 0">
-            <div style="font-size: 12.5px; color: #64748b">独立访客 (UV)</div>
-            <div style="font-size: 28px; font-weight: 700; margin-top: 6px">{{ data.uv }}</div>
+          <div class="lt-kpi-card">
+            <div class="lt-kpi-card__label"><span>独立访客 (UV)</span></div>
+            <div class="lt-kpi-card__value">{{ data.uv }}</div>
           </div>
-          <div class="lt-panel-card" style="margin-bottom: 0">
-            <div style="font-size: 12.5px; color: #64748b">留资 / 转化数</div>
-            <div style="font-size: 28px; font-weight: 700; margin-top: 6px; color: #16a34a">{{ data.conversions }}</div>
+          <div class="lt-kpi-card">
+            <div class="lt-kpi-card__label"><span>留资与成交提交</span></div>
+            <div class="lt-kpi-card__value is-success">{{ data.conversions }}</div>
+            <div class="lt-kpi-card__sub">去重转化访客 {{ data.convertedVisitors ?? 0 }} 人</div>
           </div>
-          <div class="lt-panel-card" style="margin-bottom: 0">
-            <div style="font-size: 12.5px; color: #64748b">整体转化率 (CVR)</div>
-            <div style="font-size: 28px; font-weight: 700; margin-top: 6px; color: #2563eb">{{ data.conversionRate }}%</div>
+          <div class="lt-kpi-card">
+            <div class="lt-kpi-card__label"><span>访客转化率 (CVR)</span></div>
+            <div class="lt-kpi-card__value is-brand">{{ data.conversionRate }}%</div>
+            <div class="lt-kpi-card__sub">转化访客 / 独立访客</div>
           </div>
         </div>
 
@@ -136,7 +138,7 @@ watch([selectedLanding, days], () => { void load() })
               <div v-for="s in data.sources" :key="s.source" class="lt-member-row">
                 <span style="font-weight: 600">{{ s.source }}</span>
                 <span style="font-size: 12.5px; color: #475569">
-                  {{ s.views }} PV · <strong style="color: #16a34a">{{ s.conversions }} 转化</strong> ({{ s.rate }}%)
+                  {{ s.uv }} UV ({{ s.views }} PV) · <strong style="color: #16a34a">{{ s.convertedVisitors }} 人转化</strong> / {{ s.conversions }} 次提交 ({{ s.rate }}%)
                 </span>
               </div>
             </div>
@@ -159,10 +161,10 @@ watch([selectedLanding, days], () => { void load() })
           <div class="lt-panel-card" style="margin-bottom: 0">
             <h3 class="lt-panel-card__title">A/B 变体表现对比</h3>
             <div v-if="data.variants.length">
-              <div v-for="v in data.variants" :key="v.variantKey" class="lt-member-row">
-                <strong>变体 {{ v.variantKey }}</strong>
+              <div v-for="v in data.variants" :key="`${v.locale || ''}:${v.variantKey}`" class="lt-member-row">
+                <strong>{{ v.locale ? `${v.locale} · ` : '' }}变体 {{ v.variantKey }}</strong>
                 <span style="font-size: 12.5px">
-                  {{ v.uv }} UV · {{ v.conversions }} 转化 · <strong style="color: #2563eb">{{ v.rate }}%</strong>
+                  {{ v.uv }} UV · {{ v.convertedVisitors }} 人转化 ({{ v.conversions }} 次) · <strong style="color: #2563eb">{{ v.rate }}%</strong>
                 </span>
               </div>
             </div>

@@ -17,6 +17,8 @@ final class WalletRollback extends \RuntimeException {
 final class Wallet {
 	private const LABELS = [
 		'commission'       => '推广佣金',
+		'landing_income'   => '落地页收款收益',
+		'landing_refund'   => '落地页退款扣回',
 		'voucher'          => '代金券充值',
 		'withdraw_hold'    => '提现冻结',
 		'withdraw_refund'  => '提现退回',
@@ -364,8 +366,16 @@ final class Wallet {
 		if ( ! self::user_ok( $user_id ) ) {
 			return new \WP_Error( 'invalid_user', '用户不存在。' );
 		}
-		if ( '1' !== self::setting( 'affiliate_enabled', '1' ) ) {
-			return new \WP_Error( 'withdraw_disabled', '推广提现功能未开启。' );
+		$withdraw_open = '1' === self::setting( 'affiliate_enabled', '1' )
+			|| ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::enabled() && \Litheme\Saas\Config::withdraw_enabled() );
+		if ( ! $withdraw_open ) {
+			return new \WP_Error( 'withdraw_disabled', '钱包提现功能未开启。' );
+		}
+		if ( class_exists( \Litheme\Saas\Settlements::class ) ) {
+			$clawback = \Litheme\Saas\Settlements::clawback_pending_for_user( $user_id );
+			if ( $clawback > 0 ) {
+				return new \WP_Error( 'clawback_pending', '您有 ' . Money::format( $clawback ) . ' 退款待冲正金额尚未结清，暂无法申请提现，请联系管理员处理。' );
+			}
 		}
 		$min_setting = self::setting( 'affiliate_min_withdraw', '10' );
 		$min_cents   = Money::parse( $min_setting );
@@ -377,7 +387,7 @@ final class Wallet {
 			return new \WP_Error( 'below_minimum', '提现金额不能低于 ' . Money::format( $min_cents ) . '。' );
 		}
 		$method = strtolower( trim( $method ) );
-		if ( ! in_array( $method, [ 'wechat', 'alipay', 'bank' ], true ) ) {
+		if ( ! in_array( $method, [ 'wechat', 'alipay', 'bank', 'paypal' ], true ) ) {
 			return new \WP_Error( 'invalid_method', '不支持的提现方式。' );
 		}
 		$account = trim( sanitize_text_field( $account ) );
@@ -386,22 +396,42 @@ final class Wallet {
 		}
 		$withdrawals = Db::table( 'withdrawals' );
 		try {
-			return Db::tx(
+			$created = Db::tx(
 				function () use ( $wpdb, $withdrawals, $user_id, $cents, $method, $account ) {
-					$now      = Db::now();
-					$inserted = $wpdb->insert(
-						$withdrawals,
-						[
-							'user_id'      => $user_id,
-							'amount'       => $cents,
-							'method'       => $method,
-							'account_info' => $account,
-							'status'       => 'pending',
-							'note'         => '',
-							'created_at'   => $now,
-						],
-						[ '%d', '%d', '%s', '%s', '%s', '%s', '%s' ]
-					);
+					$now   = Db::now();
+					$route = class_exists( Payouts\PayoutQueue::class )
+						? Payouts\PayoutQueue::classify( $user_id, $cents, $method, $account )
+						: [
+							'auto'            => false,
+							'status'          => 'pending',
+							'account_info'    => $account,
+							'note'            => '',
+							'payout_no'       => null,
+							'payout_merchant' => '',
+							'payout_day'      => null,
+							'payout_check_at' => null,
+						];
+					$data    = [
+						'user_id'      => $user_id,
+						'amount'       => $cents,
+						'method'       => $method,
+						'account_info' => $route['account_info'],
+						'status'       => $route['status'],
+						'note'         => $route['note'],
+						'created_at'   => $now,
+					];
+					$formats = [ '%d', '%d', '%s', '%s', '%s', '%s', '%s' ];
+					if ( null !== $route['payout_no'] ) {
+						$data['payout_no']       = $route['payout_no'];
+						$data['payout_merchant'] = $route['payout_merchant'];
+						$data['payout_day']      = $route['payout_day'];
+						$data['payout_check_at'] = $route['payout_check_at'];
+						$formats[]               = '%s';
+						$formats[]               = '%s';
+						$formats[]               = '%s';
+						$formats[]               = '%s';
+					}
+					$inserted = $wpdb->insert( $withdrawals, $data, $formats );
 					if ( false === $inserted ) {
 						throw new \RuntimeException( '提现申请写入失败。' );
 					}
@@ -421,6 +451,8 @@ final class Wallet {
 					return [
 						'id'     => $id,
 						'amount' => $cents,
+						'status' => $route['status'],
+						'note'   => $route['note'],
 					];
 				}
 			);
@@ -429,6 +461,10 @@ final class Wallet {
 		} catch ( \Throwable $e ) {
 			return new \WP_Error( 'withdraw_failed', '提现申请失败，请稍后重试。' );
 		}
+		if ( ! is_wp_error( $created ) && 'queued' === ( $created['status'] ?? '' ) && class_exists( Payouts\PayoutQueue::class ) ) {
+			Payouts\PayoutQueue::schedule( 0 );
+		}
+		return $created;
 	}
 
 	/**

@@ -10,10 +10,14 @@ $shop_url = add_query_arg( 'lt_shop', '1', home_url( '/' ) );
 		<section class="lt-panel lt-wallet-balance">
 			<p class="lt-panel-kicker">钱包余额</p>
 			<p class="lt-wallet-amount"><?php echo esc_html( $view['balanceLabel'] ); ?></p>
-			<p class="lt-account-help">余额可在结算时直接支付订单，推广佣金也会入账到钱包。</p>
+			<p class="lt-account-help">余额可在结算时直接支付订单；推广佣金与落地页收款收益也会入账到钱包。</p>
+			<?php if ( ! empty( $view['pendingSettlement'] ) ) : ?>
+				<p class="lt-account-help">待结算落地页收益（冷静期）：<strong><?php echo esc_html( $view['pendingSettlementLabel'] ); ?></strong></p>
+			<?php endif; ?>
 			<div class="lt-panel-actions">
 				<a class="lt-btn lt-btn-ghost" href="<?php echo esc_url( $shop_url ); ?>">去商城逛逛</a>
-				<?php if ( ! empty( $view['affiliateEnabled'] ) ) : ?><a class="lt-btn lt-btn-ghost" href="<?php echo esc_url( $view['referralsUrl'] ); ?>#withdraw">申请提现</a><?php endif; ?>
+				<?php if ( ! empty( $view['landingsUrl'] ) ) : ?><a class="lt-btn lt-btn-ghost" href="<?php echo esc_url( $view['landingsUrl'] ); ?>">我的落地页</a><?php endif; ?>
+				<?php if ( ! empty( $view['withdrawEnabled'] ) ) : ?><a class="lt-btn lt-btn-ghost" href="#lt-wallet-withdraw">申请提现</a><?php endif; ?>
 			</div>
 		</section>
 		<section class="lt-panel lt-wallet-voucher">
@@ -43,22 +47,62 @@ $shop_url = add_query_arg( 'lt_shop', '1', home_url( '/' ) );
 				<p class="lt-account-help">积分功能暂未开启。</p>
 			<?php endif; ?>
 		</section>
-		<section class="lt-panel">
+		<section class="lt-panel" id="lt-wallet-withdraw">
 			<div class="lt-panel-head">
-				<h2>推广与提现</h2>
-				<a href="<?php echo esc_url( $view['referralsUrl'] ); ?>">推广中心</a>
+				<h2>余额提现</h2>
+				<?php if ( ! empty( $view['affiliateEnabled'] ) ) : ?><a href="<?php echo esc_url( $view['referralsUrl'] ); ?>">推广中心</a><?php endif; ?>
 			</div>
-			<p class="lt-account-help">邀请好友注册并下单，可获得推广佣金。</p>
-			<p class="lt-account-help">最低提现金额：<strong><?php echo esc_html( $view['minWithdrawLabel'] ); ?></strong></p>
-			<div class="lt-panel-actions">
-				<?php if ( ! empty( $view['affiliateEnabled'] ) ) : ?>
-					<a class="lt-btn lt-btn-ghost" href="<?php echo esc_url( $view['referralsUrl'] ); ?>#withdraw">申请提现</a>
-				<?php else : ?>
-					<span class="lt-account-help">推广功能暂未开启。</span>
-				<?php endif; ?>
-			</div>
+			<p class="lt-account-help">推广佣金与落地页收款净收益均可申请提现，最低 <strong><?php echo esc_html( $view['minWithdrawLabel'] ); ?></strong>，提交后将由管理员核对打款。</p>
+			<?php if ( ! empty( $view['withdrawEnabled'] ) ) : ?>
+				<form class="lt-withdraw-form" method="post" action="<?php echo esc_url( $view['action'] ); ?>">
+					<input type="hidden" name="_lt_nonce" value="<?php echo esc_attr( $view['nonce'] ); ?>">
+					<input type="hidden" name="lt_action" value="request_withdraw">
+					<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+						<input type="number" name="amount" step="0.01" min="<?php echo esc_attr( number_format( (int) $view['minWithdraw'] / 100, 2, '.', '' ) ); ?>" placeholder="提现金额（元）" required>
+						<select name="method" required>
+							<?php foreach ( (array) ( $view['withdrawMethods'] ?? [] ) as $m_key => $m_label ) : ?>
+								<option value="<?php echo esc_attr( $m_key ); ?>"><?php echo esc_html( $m_label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<input type="text" name="account" maxlength="200" placeholder="支付宝填「账号 实名姓名」；微信自动打款填「本人绑定微信」；银行卡/PayPal填收款账号" required>
+					<div>
+						<button class="lt-btn" type="submit"<?php echo (int) $view['balance'] < (int) $view['minWithdraw'] ? ' disabled' : ''; ?>>
+							<?php echo (int) $view['balance'] < (int) $view['minWithdraw'] ? '余额未达提现门槛' : '提交提现申请'; ?>
+						</button>
+					</div>
+				</form>
+			<?php else : ?>
+				<p class="lt-account-help">提现功能暂未开启。</p>
+			<?php endif; ?>
 		</section>
 	</div>
+	<?php if ( ! empty( $view['withdrawals'] ) ) : ?>
+		<section class="lt-wallet-history" style="margin-bottom:20px">
+			<div class="lt-panel-head">
+				<h2>最近提现记录</h2>
+				<span class="lt-muted">共 <?php echo (int) count( $view['withdrawals'] ); ?> 条</span>
+			</div>
+			<div class="lt-table-wrap">
+				<table class="lt-table">
+					<thead>
+						<tr><th scope="col">时间</th><th scope="col">方式</th><th scope="col">收款账号</th><th scope="col" class="lt-num">金额</th><th scope="col">状态</th></tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $view['withdrawals'] as $wd ) : ?>
+							<tr>
+								<td class="lt-nowrap"><?php echo esc_html( $wd['date'] ); ?></td>
+								<td><?php echo esc_html( $wd['method_label'] ); ?></td>
+								<td><?php echo esc_html( $wd['account_info'] ); ?></td>
+								<td class="lt-num"><?php echo esc_html( $wd['amount_label'] ); ?></td>
+								<td><?php echo esc_html( $wd['status_label'] ); ?><?php if ( $wd['note'] !== '' ) : ?> · <?php echo esc_html( $wd['note'] ); ?><?php endif; ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+	<?php endif; ?>
 	<section class="lt-wallet-history">
 		<div class="lt-panel-head">
 			<h2>余额明细</h2>

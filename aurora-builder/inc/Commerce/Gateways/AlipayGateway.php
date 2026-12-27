@@ -349,7 +349,16 @@ final class AlipayGateway implements Gateway {
 			|| '' === GatewaySupport::setting( 'alipay_public_key' ) ) {
 			return new WP_Error( 'alipay_config', '支付宝配置不完整，无法查单。' );
 		}
-		$params = $this->common_params( 'alipay.trade.query', [ 'out_trade_no' => $out_trade_no ] );
+		return $this->signed_request( 'alipay.trade.query', [ 'out_trade_no' => $out_trade_no ] );
+	}
+
+	/** Post a gateway.do request and decode only the signed bytes of its response node. */
+	public function signed_request( string $method, array $biz, bool $cert_mode = false ): array|WP_Error {
+		$params = $this->common_params( $method, $biz );
+		if ( $cert_mode ) {
+			$params['app_cert_sn']        = GatewaySupport::setting( 'alipay_app_cert_sn' );
+			$params['alipay_root_cert_sn'] = GatewaySupport::setting( 'alipay_root_cert_sn' );
+		}
 		$sign   = $this->sign_params( $params );
 		if ( is_wp_error( $sign ) ) {
 			return $sign;
@@ -370,18 +379,20 @@ final class AlipayGateway implements Gateway {
 			return $res;
 		}
 		$json = $res['json'];
-		if ( ! is_array( $json ) || ! isset( $json['alipay_trade_query_response'] ) || ! is_array( $json['alipay_trade_query_response'] ) ) {
-			return new WP_Error( 'alipay_query_failed', '支付宝查单返回数据格式异常。' );
+		$node = str_replace( '.', '_', $method ) . '_response';
+		if ( 200 !== $res['status'] || ! is_array( $json[ $node ] ?? null ) ) {
+			return new WP_Error( 'alipay_query_failed', '支付宝返回数据格式异常。' );
 		}
 		$sign = isset( $json['sign'] ) && is_string( $json['sign'] ) ? $json['sign'] : '';
 		if ( '' === $sign ) {
 			return new WP_Error( 'alipay_signature', '支付宝查单响应缺少签名。' );
 		}
-		$raw_node = self::extract_node( (string) $res['body'], 'alipay_trade_query_response' );
+		$raw_node = self::extract_node( (string) $res['body'], $node );
 		if ( null === $raw_node || ! $this->verify_raw( $raw_node, $sign ) ) {
 			return new WP_Error( 'alipay_signature', '支付宝查单响应验签失败。' );
 		}
-		return $json['alipay_trade_query_response'];
+		$data = json_decode( $raw_node, true );
+		return is_array( $data ) ? $data : new WP_Error( 'alipay_query_failed', '支付宝返回数据格式异常。' );
 	}
 
 	/**

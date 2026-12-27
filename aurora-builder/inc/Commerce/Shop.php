@@ -5,6 +5,12 @@ defined( 'ABSPATH' ) || exit;
 
 /** Digital products and card-key inventory. */
 final class Shop {
+	public const PACK_TYPES = [
+		'ai_credits' => 'AI 点数加油包',
+		'page_bonus' => '落地页扩容包',
+	];
+	public const DELIVERY_TYPES = [ 'cards', 'content', 'ai_credits', 'page_bonus' ];
+
 	private const PRODUCT_FORMATS = [
 		'title'            => '%s',
 		'subtitle'         => '%s',
@@ -23,7 +29,7 @@ final class Shop {
 	];
 
 	public static function boot(): void {
-		// No hooks required.
+		add_action( 'lt_order_paid', [ Orders::class, 'deliver_pack' ], 10, 2 );
 	}
 
 	/**
@@ -52,7 +58,7 @@ final class Shop {
 	}
 
 	/**
-	 * Sellable stock: available card keys, or remaining content stock (-1 unlimited).
+	 * Sellable stock: available card keys, or remaining product stock (-1 unlimited).
 	 */
 	public static function stock( int $product_id ): int {
 		global $wpdb;
@@ -60,15 +66,29 @@ final class Shop {
 		if ( ! $product ) {
 			return 0;
 		}
-		if ( 'content' === $product['delivery_type'] ) {
+		if ( 'cards' !== $product['delivery_type'] ) {
 			if ( (int) $product['stock_limit'] < 0 ) {
 				return -1;
 			}
-			return max( 0, (int) $product['stock_limit'] - (int) $product['sales'] );
+			$reserved = isset( self::PACK_TYPES[ $product['delivery_type'] ] ) ? self::reserved_packs( $product_id ) : 0;
+			return max( 0, (int) $product['stock_limit'] - (int) $product['sales'] - $reserved );
 		}
 		$cards = Db::table( 'cards' );
 		return (int) $wpdb->get_var(
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$cards} WHERE product_id = %d AND status = 'available'", $product_id )
+		);
+	}
+
+	/** Pack orders hold stock until cancellation or successful delivery. */
+	public static function reserved_packs( int $product_id ): int {
+		global $wpdb;
+		$orders = Db::table( 'orders' );
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COALESCE(SUM(quantity), 0) FROM {$orders} WHERE item_type = 'workspace_pack' AND item_id = %d
+				 AND (status = 'pending' OR (status = 'paid' AND fulfillment <> 'done'))",
+				$product_id
+			)
 		);
 	}
 
@@ -82,7 +102,8 @@ final class Shop {
 		global $wpdb;
 		$table = Db::table( 'products' );
 		$id    = isset( $data['id'] ) ? max( 0, (int) $data['id'] ) : 0;
-		if ( $id > 0 && ! self::product( $id ) ) {
+		$current = $id > 0 ? self::product( $id ) : null;
+		if ( $id > 0 && ! $current ) {
 			return new \WP_Error( 'not_found', '商品不存在。' );
 		}
 		$now    = Db::now();
@@ -122,13 +143,20 @@ final class Shop {
 		}
 		if ( 0 === $id || array_key_exists( 'delivery_type', $data ) ) {
 			$delivery = isset( $data['delivery_type'] ) && is_scalar( $data['delivery_type'] ) ? strtolower( trim( (string) $data['delivery_type'] ) ) : 'cards';
-			if ( ! in_array( $delivery, [ 'cards', 'content' ], true ) ) {
+			if ( ! in_array( $delivery, self::DELIVERY_TYPES, true ) ) {
 				return new \WP_Error( 'invalid_delivery_type', '商品交付方式无效。' );
 			}
 			$fields['delivery_type'] = $delivery;
 		}
 		if ( 0 === $id || array_key_exists( 'delivery_content', $data ) ) {
 			$fields['delivery_content'] = isset( $data['delivery_content'] ) && is_scalar( $data['delivery_content'] ) ? (string) $data['delivery_content'] : '';
+		}
+		$delivery = $fields['delivery_type'] ?? $current['delivery_type'];
+		if ( isset( self::PACK_TYPES[ $delivery ] ) ) {
+			$units = $fields['delivery_content'] ?? $current['delivery_content'] ?? '';
+			if ( ! preg_match( '/^[1-9][0-9]{0,5}$/D', $units ) ) {
+				return new \WP_Error( 'invalid_pack_units', '每份权益数量须为 1 到 999999 的整数。' );
+			}
 		}
 		if ( 0 === $id || array_key_exists( 'stock_limit', $data ) ) {
 			$stock_limit = isset( $data['stock_limit'] ) && is_numeric( $data['stock_limit'] ) ? (int) $data['stock_limit'] : -1;

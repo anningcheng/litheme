@@ -1,6 +1,8 @@
 <?php
 namespace Litheme\Commerce;
 
+use Litheme\Saas\Workspaces;
+
 defined( 'ABSPATH' ) || exit;
 
 /** Internal error wrapper used to roll back a transaction while preserving WP_Error. */
@@ -105,7 +107,7 @@ final class Orders {
 	}
 
 	/**
-	 * Create a pending order for a card/content product.
+	 * Create a pending order for a digital product.
 	 *
 	 * @param int    $product_id Product id.
 	 * @param int    $quantity   Quantity within product max_per_order.
@@ -119,7 +121,7 @@ final class Orders {
 		if ( ! $product || 'active' !== $product['status'] ) {
 			return new \WP_Error( 'invalid_item', '商品不存在或已下架。' );
 		}
-		if ( ! in_array( $product['delivery_type'], [ 'cards', 'content' ], true ) ) {
+		if ( ! in_array( $product['delivery_type'], Shop::DELIVERY_TYPES, true ) ) {
 			return new \WP_Error( 'invalid_item', '商品交付类型无效。' );
 		}
 		$max = max( 1, (int) $product['max_per_order'] );
@@ -136,6 +138,31 @@ final class Orders {
 			return $anon;
 		}
 
+		$pack = [];
+		if ( isset( Shop::PACK_TYPES[ $product['delivery_type'] ] ) ) {
+			if ( $uid <= 0 ) {
+				return new \WP_Error( 'login_required', '请先登录后再购买工作空间权益包。' );
+			}
+			if ( ! \Litheme\Saas\Config::enabled() || ! \Litheme\Saas\Installer::ready() ) {
+				return new \WP_Error( 'invalid_item', '落地页平台尚未开启。' );
+			}
+			if ( 'page_bonus' === $product['delivery_type'] ) {
+				$allowed = \Litheme\Saas\QuotaGuard::can_create_landings( $uid );
+				if ( is_wp_error( $allowed ) ) {
+					return $allowed;
+				}
+			}
+			$personal = Workspaces::ensure_personal( $uid );
+			if ( is_wp_error( $personal ) ) {
+				return $personal;
+			}
+			// Freeze the recipient and units before payment. Product edits must not affect delivery or refunds.
+			$pack = [
+				'workspace_id' => $personal['id'],
+				'pack_units'   => (int) $product['delivery_content'] * $quantity,
+			];
+		}
+
 		$unit_amount   = max( 0, (int) $product['price'] );
 		$member_rate   = '1' === self::setting( 'membership_enabled', '1' ) ? Memberships::discount_rate( $uid ) : 100;
 		$rate          = min( 100, self::group_discount( $uid ), $member_rate );
@@ -146,71 +173,44 @@ final class Orders {
 		$discount      = max( 0, $amount - $payable );
 		$gateway       = mb_substr( sanitize_key( $gateway ), 0, 32 );
 		$expires_at    = self::order_expiry();
-		$orders_table  = self::table();
-		$cards_table   = Db::table( 'cards' );
 		$products_table = Db::table( 'products' );
 
 		try {
 			$order_id = Db::tx(
-				function () use ( $wpdb, $product, $product_id, $quantity, $resolved, $gateway, $expires_at, $unit_amount, $amount, $discount, $payable, $orders_table, $cards_table, $products_table ) {
-					$new_id = self::insert_order_data(
-						self::order_data(
-							'card',
-							$product_id,
-							(string) $product_id,
-							(string) $product['title'],
-							$quantity,
-							$unit_amount,
-							$amount,
-							$discount,
-							$payable,
-							$resolved,
-							$gateway,
-							$expires_at
-						)
-					);
-					if ( 'cards' === $product['delivery_type'] ) {
-						$now = Db::now();
-						$ids = $wpdb->get_col(
-							$wpdb->prepare(
-								"SELECT id FROM {$cards_table}
-								WHERE product_id = %d
-								AND ( status = 'available' OR ( status = 'reserved' AND reserved_until IS NOT NULL AND reserved_until < %s ) )
-								ORDER BY id ASC LIMIT %d FOR UPDATE",
-								$product_id,
-								$now,
-								$quantity
-							)
-						);
-						$ids = array_map( 'intval', $ids ?: [] );
-						if ( count( $ids ) < $quantity ) {
-							throw new OrdersRollback( new \WP_Error( 'out_of_stock', '商品库存不足，请减少购买数量或稍后再试。' ) );
-						}
-						$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-						$updated      = $wpdb->query(
-							$wpdb->prepare(
-								"UPDATE {$cards_table}
-								SET status = 'reserved', order_id = %d, reserved_until = %s
-								WHERE id IN ({$placeholders})",
-								array_merge( [ $new_id, $expires_at ], $ids )
-							)
-						);
-						if ( (int) $updated !== $quantity ) {
-							throw new \RuntimeException( '卡密预留失败。' );
-						}
-					} elseif ( (int) $product['stock_limit'] >= 0 ) {
+				function () use ( $wpdb, $product, $product_id, $quantity, $resolved, $gateway, $expires_at, $unit_amount, $amount, $discount, $payable, $pack, $products_table ) {
+					if ( $pack || ( 'content' === $product['delivery_type'] && (int) $product['stock_limit'] >= 0 ) ) {
 						$fresh = $wpdb->get_row(
 							$wpdb->prepare(
-								"SELECT id, status, sales, stock_limit FROM {$products_table} WHERE id = %d FOR UPDATE",
+								"SELECT id, status, delivery_type, sales, stock_limit FROM {$products_table} WHERE id = %d FOR UPDATE",
 								$product_id
 							)
 						);
-						if ( ! $fresh || 'active' !== $fresh->status ) {
+						if ( ! $fresh || 'active' !== $fresh->status || $fresh->delivery_type !== $product['delivery_type'] ) {
 							throw new OrdersRollback( new \WP_Error( 'invalid_item', '商品不存在或已下架。' ) );
 						}
-						if ( (int) $fresh->sales + $quantity > (int) $fresh->stock_limit ) {
+						$reserved = $pack && (int) $fresh->stock_limit >= 0 ? Shop::reserved_packs( $product_id ) : 0;
+						if ( (int) $fresh->stock_limit >= 0 && (int) $fresh->sales + $reserved + $quantity > (int) $fresh->stock_limit ) {
 							throw new OrdersRollback( new \WP_Error( 'out_of_stock', '商品库存不足，请减少购买数量或稍后再试。' ) );
 						}
+					}
+					$row = self::order_data(
+						$pack ? 'workspace_pack' : 'card',
+						$product_id,
+						$pack ? $product['delivery_type'] : (string) $product_id,
+						(string) $product['title'],
+						$quantity,
+						$unit_amount,
+						$amount,
+						$discount,
+						$payable,
+						$resolved,
+						$gateway,
+						$expires_at
+					);
+					$row['meta'] = self::encode_meta( $pack );
+					$new_id      = self::insert_order_data( $row );
+					if ( 'cards' === $product['delivery_type'] ) {
+						self::reserve_cards( $new_id, $product_id, $quantity, $expires_at );
 					}
 					return $new_id;
 				}
@@ -227,6 +227,40 @@ final class Orders {
 		}
 		Entitlements::remember_order( $order );
 		return $order;
+	}
+
+	/** Called inside the order transaction so any shortage rolls back both order and reservation. */
+	private static function reserve_cards( int $order_id, int $product_id, int $quantity, string $expires_at ): void {
+		global $wpdb;
+		$cards_table = Db::table( 'cards' );
+		$now = Db::now();
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT id FROM {$cards_table}
+				WHERE product_id = %d
+				AND ( status = 'available' OR ( status = 'reserved' AND reserved_until IS NOT NULL AND reserved_until < %s ) )
+				ORDER BY id ASC LIMIT %d FOR UPDATE",
+				$product_id,
+				$now,
+				$quantity
+			)
+		);
+		$ids = array_map( 'intval', $ids ?: [] );
+		if ( count( $ids ) < $quantity ) {
+			throw new OrdersRollback( new \WP_Error( 'out_of_stock', '商品库存不足，请减少购买数量或稍后再试。', [ 'status' => 409 ] ) );
+		}
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$updated      = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$cards_table}
+				SET status = 'reserved', order_id = %d, reserved_until = %s
+				WHERE id IN ({$placeholders})",
+				array_merge( [ $order_id, $expires_at ], $ids )
+			)
+		);
+		if ( (int) $updated !== $quantity ) {
+			throw new \RuntimeException( '卡密预留失败。' );
+		}
 	}
 
 	/**
@@ -346,6 +380,133 @@ final class Orders {
 	}
 
 	/**
+	 * Create a standard Commerce order for a SaaS landing page checkout card.
+	 *
+	 * @return array|\WP_Error
+	 */
+	public static function create_landing_order(
+		int $landing_id,
+		string $node_id,
+		string $title,
+		int $unit_amount,
+		int $quantity = 1,
+		array $buyer = [],
+		array $meta = [],
+		string $currency = 'CNY'
+	): array|\WP_Error {
+		if ( $landing_id <= 0 || '' === trim( $node_id ) ) {
+			return new \WP_Error( 'invalid_item', '无效的落地页商品。' );
+		}
+		if ( $unit_amount <= 0 ) {
+			return new \WP_Error( 'invalid_item', '商品价格必须大于 0。' );
+		}
+		$quantity = max( 1, min( 99, $quantity ) );
+		$title    = mb_substr( trim( sanitize_text_field( $title ) ), 0, 190 ) ?: '落地页商品';
+		$resolved = self::resolve_buyer( $buyer );
+		if ( is_wp_error( $resolved ) ) {
+			return $resolved;
+		}
+		$uid  = (int) $resolved['user_id'];
+		$anon = self::anonymous_error( $uid );
+		if ( $anon ) {
+			return $anon;
+		}
+		$amount   = $unit_amount * $quantity;
+		$currency = strtoupper( substr( sanitize_text_field( $currency ), 0, 8 ) ) ?: 'CNY';
+		$percent  = (int) ( $meta['coupon_percent'] ?? 0 );
+		$payable  = max( 1, intdiv( $amount * ( 100 - $percent ) + 50, 100 ) );
+		$sku      = (int) ( $meta['sku_index'] ?? 0 );
+		$item_key = 0 === $sku ? $node_id : $node_id . ':' . $sku;
+
+		try {
+			$order_id = Db::tx(
+				function () use ( $landing_id, $item_key, $title, $quantity, $unit_amount, $amount, $payable, $resolved, $meta, $currency ) {
+					global $wpdb;
+					self::check_landing_stock( $landing_id, $item_key, $quantity, $meta );
+					$card_id = (int) ( $meta['card_product_id'] ?? 0 );
+					if ( $card_id > 0 ) {
+						$products = Db::table( 'products' );
+						$pool = $wpdb->get_row( $wpdb->prepare(
+							"SELECT status, delivery_type, max_per_order FROM {$products} WHERE id = %d FOR UPDATE",
+							$card_id
+						) );
+						if ( ! $pool || 'active' !== $pool->status || 'cards' !== $pool->delivery_type || $quantity > (int) $pool->max_per_order ) {
+							throw new OrdersRollback( new \WP_Error( 'invalid_card_pool', '该卡密商品不可用或数量超出限制。', [ 'status' => 409 ] ) );
+						}
+					}
+					$row             = self::order_data(
+						'landing',
+						$landing_id,
+						$item_key,
+						$title,
+						$quantity,
+						$unit_amount,
+						$amount,
+						$amount - $payable,
+						$payable,
+						$resolved,
+						'',
+						self::order_expiry()
+					);
+					$row['currency'] = $currency;
+					$row['meta']     = self::encode_meta( $meta );
+					$new_id = self::insert_order_data( $row );
+					if ( $card_id > 0 ) {
+						self::reserve_cards( $new_id, $card_id, $quantity, $row['expires_at'] );
+					}
+					return $new_id;
+				}
+			);
+		} catch ( OrdersRollback $e ) {
+			return $e->error;
+		} catch ( \Throwable $e ) {
+			return new \WP_Error( 'order_failed', '订单创建失败，请稍后重试。' );
+		}
+		$order = self::get( (int) $order_id );
+		if ( ! $order ) {
+			return new \WP_Error( 'order_failed', '订单创建失败，请稍后重试。' );
+		}
+		Entitlements::remember_order( $order );
+		return $order;
+	}
+
+	/** Lock the parent even on the first sale, when there is no order row to lock yet. */
+	private static function check_landing_stock( int $landing_id, string $item_key, int $quantity, array $meta ): void {
+		global $wpdb;
+		$landings = \Litheme\Saas\Config::table( 'landings' );
+		$landing = $wpdb->get_row( $wpdb->prepare(
+			"SELECT status, active_release_id, publish_at AS publishAt, expire_at AS expireAt
+			 FROM {$landings} WHERE id = %d FOR UPDATE",
+			$landing_id
+		) );
+		if ( ! $landing || (int) $landing->active_release_id !== (int) ( $meta['release_id'] ?? 0 )
+			|| ! \Litheme\Saas\Landings::is_live( (array) $landing ) ) {
+			throw new OrdersRollback( new \WP_Error( 'lt_landing_changed', '页面已更新或活动已结束，请刷新页面。', [ 'status' => 409 ] ) );
+		}
+		if ( ! empty( $meta['sale_deadline'] ) && $meta['sale_deadline'] <= time() ) {
+			throw new OrdersRollback( new \WP_Error( 'lt_sale_ended', '该套餐已停售。', [ 'status' => 409 ] ) );
+		}
+		$stock = (int) ( $meta['sku_stock'] ?? -1 );
+		if ( $stock < 0 ) {
+			return;
+		}
+		// Cancellation (including expiry) and refunds release the reservation. Pending
+		// orders still awaiting automatic cancellation can receive a late payment.
+		$orders = self::table();
+		$used = $wpdb->get_var( $wpdb->prepare(
+			"SELECT COALESCE(SUM(quantity), 0) FROM {$orders} WHERE item_type = 'landing' AND item_id = %d
+			 AND BINARY item_key = %s AND status IN ('pending', 'paid')",
+			$landing_id, $item_key
+		) );
+		if ( null === $used ) {
+			throw new \RuntimeException( '读取套餐库存失败。' );
+		}
+		if ( (int) $used + $quantity > $stock ) {
+			throw new OrdersRollback( new \WP_Error( 'out_of_stock', '该套餐库存不足，请选择其他套餐或稍后重试。', [ 'status' => 409 ] ) );
+		}
+	}
+
+	/**
 	 * Mark an order as paid and fulfil it exactly once.
 	 *
 	 * Repeated calls for an already-paid order return the current order without
@@ -383,6 +544,9 @@ final class Orders {
 					}
 					$now        = Db::now();
 					$order_meta = is_array( $order['meta'] ) ? $order['meta'] : [];
+					if ( 'workspace_pack' === $order['item_type'] ) {
+						unset( $meta['workspace_id'], $meta['pack_units'] );
+					}
 					$order_meta = array_merge( $order_meta, $meta );
 
 					$paid_updated = $wpdb->update(
@@ -394,10 +558,11 @@ final class Orders {
 							'gateway_txn' => $txn_id,
 							'paid_at'     => $now,
 							'fulfillment' => 'pending',
+							'meta'        => self::encode_meta( $order_meta ),
 							'updated_at'  => $now,
 						],
 						[ 'id' => (int) $order['id'] ],
-						[ '%s', '%d', '%s', '%s', '%s', '%s', '%s' ],
+						[ '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' ],
 						[ '%d' ]
 					);
 					if ( false === $paid_updated ) {
@@ -408,42 +573,8 @@ final class Orders {
 					$order['status']      = 'paid';
 					$order['paid_amount'] = $paid_amount;
 
-					$fulfillment   = 'failed';
-					$fulfill_error = '';
-					try {
-						Db::tx(
-							function () use ( $order ) {
-								$result = self::fulfill( $order );
-								if ( is_wp_error( $result ) ) {
-									throw new OrdersRollback( $result );
-								}
-								return true;
-							}
-						);
-						$fulfillment = 'done';
-					} catch ( OrdersRollback $e ) {
-						$fulfill_error = $e->error->get_error_message();
-					} catch ( \Throwable $e ) {
-						$fulfill_error = '' !== $e->getMessage() ? $e->getMessage() : '订单履约失败。';
-					}
-					if ( 'done' === $fulfillment ) {
-						unset( $order_meta['fulfill_error'] );
-					} else {
-						$order_meta['fulfill_error'] = '' !== $fulfill_error ? $fulfill_error : '订单履约失败。';
-					}
-					$fulfill_updated = $wpdb->update(
-						$orders,
-						[
-							'fulfillment' => $fulfillment,
-							'meta'        => self::encode_meta( $order_meta ),
-							'updated_at'  => Db::now(),
-						],
-						[ 'id' => (int) $order['id'] ],
-						[ '%s', '%s', '%s' ],
-						[ '%d' ]
-					);
-					if ( false === $fulfill_updated ) {
-						throw new \RuntimeException( '订单履约状态更新失败。' );
+					if ( 'workspace_pack' !== $order['item_type'] ) {
+						self::fulfill_locked( $order, $order_meta );
 					}
 
 					self::award_points( $order );
@@ -461,16 +592,25 @@ final class Orders {
 		if ( ! $fresh ) {
 			return new \WP_Error( 'order_not_found', '订单不存在。' );
 		}
+		if ( ! $transitioned && 'workspace_pack' === $fresh['item_type'] && 'done' !== $fresh['fulfillment'] ) {
+			// A previous callback may have stopped after payment committed but before the paid hook ran.
+			self::deliver_pack( (int) $order_id, $fresh );
+		}
 		if ( $transitioned ) {
 			do_action( 'lt_order_paid', (int) $order_id, $fresh );
+			if ( 'workspace_pack' === $fresh['item_type'] ) {
+				$fresh = self::get( (int) $order_id ) ?? $fresh;
+			}
 			if ( (int) $fresh['user_id'] > 0 && class_exists( '\Litheme\Core\Notifications' ) ) {
 				$delivery = 'card' === $fresh['item_type'] ? ( Shop::product( (int) $fresh['item_id'] )['delivery_type'] ?? 'cards' ) : '';
 				$tail = match ( (string) $fresh['item_type'] ) {
 					'card'       => 'content' === $delivery ? '请前往用户中心「我的卡密」查看交付内容。' : '卡密已发放，请前往用户中心「我的卡密」查看。',
 					'membership' => '会员权益已开通或续期，请前往用户中心「会员中心」查看有效期。',
+					'workspace_pack' => 'done' === $fresh['fulfillment'] ? '本单权益已发放至个人工作空间。' : '本单权益尚未发放，请前往订单详情页查看。',
+					'landing'    => '请前往订单详情页查看交付内容或联系创作者。',
 					default      => '付费权益已生效，返回文章即可查看或下载。',
 				};
-				$lead = 'fulfillment' === 'failed' ? '款项已到账，但自动交付未完成，请联系管理员处理。' : $tail;
+				$lead = 'failed' === (string) ( $fresh['fulfillment'] ?? '' ) ? '款项已到账，但自动交付未完成，请联系管理员处理。' : $tail;
 				\Litheme\Core\Notifications::send(
 					(int) $fresh['user_id'],
 					'订单支付成功',
@@ -544,6 +684,75 @@ final class Orders {
 		} catch ( \Throwable $e ) {
 			return new \WP_Error( 'cancel_failed', '取消订单失败，请稍后重试。' );
 		}
+	}
+
+	/**
+	 * Mark a paid order as refunded and emit `lt_order_refunded` exactly once.
+	 *
+	 * @return array|\WP_Error
+	 */
+	public static function mark_refunded( int $order_id, string $reason = '' ): array|\WP_Error {
+		global $wpdb;
+		if ( $order_id <= 0 ) {
+			return new \WP_Error( 'order_not_found', '订单不存在。' );
+		}
+		$orders       = self::table();
+		$transitioned = false;
+		$clean_reason = mb_substr( trim( sanitize_text_field( $reason ) ), 0, 300 );
+		try {
+			$result = Db::tx(
+				function () use ( $wpdb, $orders, $order_id, $clean_reason, &$transitioned ) {
+					$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$orders} WHERE id = %d FOR UPDATE", $order_id ) );
+					if ( ! $row ) {
+						return new \WP_Error( 'order_not_found', '订单不存在。' );
+					}
+					$order = self::format( $row );
+					if ( 'refunded' === $order['status'] ) {
+						return $order;
+					}
+					if ( 'paid' !== $order['status'] ) {
+						return new \WP_Error( 'invalid_status', '仅已支付订单可以标记退款。' );
+					}
+					$now  = Db::now();
+					$meta = is_array( $order['meta'] ?? null ) ? $order['meta'] : [];
+					if ( '' !== $clean_reason ) {
+						$meta['refund_reason'] = $clean_reason;
+					}
+					$meta['refunded_at'] = $now;
+					if ( 'workspace_pack' === $order['item_type'] && 'done' === $order['fulfillment'] ) {
+						Workspaces::apply_pack( $order, true );
+					}
+					$updated = $wpdb->update(
+						$orders,
+						[
+							'status'     => 'refunded',
+							'meta'       => self::encode_meta( $meta ),
+							'updated_at' => $now,
+						],
+						[ 'id' => (int) $order['id'] ],
+						[ '%s', '%s', '%s' ],
+						[ '%d' ]
+					);
+					if ( false === $updated ) {
+						throw new \RuntimeException( '订单退款状态更新失败。' );
+					}
+					$transitioned        = true;
+					$order['status']     = 'refunded';
+					$order['meta']       = $meta;
+					$order['updated_at'] = $now;
+					return $order;
+				}
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_Error( 'refund_failed', '订单退款更新失败，请稍后重试。' );
+		}
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( $transitioned ) {
+			do_action( 'lt_order_refunded', (int) $result['id'], $result, $clean_reason );
+		}
+		return $result;
 	}
 
 	public static function get( int $id ): ?array {
@@ -799,6 +1008,68 @@ final class Orders {
 		}
 	}
 
+	/** Handle lt_order_paid. Serialize repeated callbacks with each other and with refunds. */
+	public static function deliver_pack( int $id, array $paid ): void {
+		if ( 'workspace_pack' !== $paid['item_type'] ) {
+			return;
+		}
+		global $wpdb;
+		$orders = self::table();
+		Db::tx(
+			static function () use ( $wpdb, $orders, $id ) {
+				$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$orders} WHERE id = %d FOR UPDATE", $id ) );
+				if ( ! $row || 'workspace_pack' !== $row->item_type || 'paid' !== $row->status || 'done' === $row->fulfillment ) {
+					return;
+				}
+				$order = self::format( $row );
+				self::fulfill_locked( $order, $order['meta'] );
+			}
+		);
+	}
+
+	/** Caller holds the paid order row lock. Savepoint rollback retains the payment and records delivery errors. */
+	private static function fulfill_locked( array $order, array $order_meta ): void {
+		global $wpdb;
+		$orders = self::table();
+		$fulfillment   = 'failed';
+		$fulfill_error = '';
+		try {
+			Db::tx(
+				function () use ( $order ) {
+					$result = self::fulfill( $order );
+					if ( is_wp_error( $result ) ) {
+						throw new OrdersRollback( $result );
+					}
+					return true;
+				}
+			);
+			$fulfillment = 'done';
+		} catch ( OrdersRollback $e ) {
+			$fulfill_error = $e->error->get_error_message();
+		} catch ( \Throwable $e ) {
+			$fulfill_error = '' !== $e->getMessage() ? $e->getMessage() : '订单履约失败。';
+		}
+		if ( 'done' === $fulfillment ) {
+			unset( $order_meta['fulfill_error'] );
+		} else {
+			$order_meta['fulfill_error'] = '' !== $fulfill_error ? $fulfill_error : '订单履约失败。';
+		}
+		$fulfill_updated = $wpdb->update(
+			$orders,
+			[
+				'fulfillment' => $fulfillment,
+				'meta'        => self::encode_meta( $order_meta ),
+				'updated_at'  => Db::now(),
+			],
+			[ 'id' => (int) $order['id'] ],
+			[ '%s', '%s', '%s' ],
+			[ '%d' ]
+		);
+		if ( false === $fulfill_updated ) {
+			throw new \RuntimeException( '订单履约状态更新失败。' );
+		}
+	}
+
 	/**
 	 * Fulfil a newly-paid order. Runs inside a savepoint; WP_Error rolls the savepoint back.
 	 *
@@ -810,10 +1081,23 @@ final class Orders {
 		$cards    = Db::table( 'cards' );
 		$type     = (string) $order['item_type'];
 
-		if ( 'card' === $type ) {
-			$product_id = (int) $order['item_id'];
+		if ( 'workspace_pack' === $type ) {
+			Workspaces::apply_pack( $order );
+			$sales = $wpdb->query( $wpdb->prepare(
+				"UPDATE {$products} SET sales = sales + %d, updated_at = %s WHERE id = %d",
+				$order['quantity'], Db::now(), $order['item_id']
+			) );
+			if ( false === $sales ) {
+				throw new \RuntimeException( '权益包销量更新失败。' );
+			}
+			return true;
+		}
+
+		$landing_card_id = 'landing' === $type ? (int) ( $order['meta']['card_product_id'] ?? 0 ) : 0;
+		if ( 'card' === $type || $landing_card_id > 0 ) {
+			$product_id = $landing_card_id ?: (int) $order['item_id'];
 			$product    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$products} WHERE id = %d", $product_id ) );
-			$mode       = $product ? (string) $product->delivery_type : 'cards';
+			$mode       = $product && ! $landing_card_id ? (string) $product->delivery_type : 'cards';
 			if ( 'content' === $mode ) {
 				if ( ! $product ) {
 					return new \WP_Error( 'fulfill_failed', '商品不存在，无法交付内容。' );
@@ -911,6 +1195,10 @@ final class Orders {
 			return true;
 		}
 
+		if ( 'landing' === $type ) {
+			return true;
+		}
+
 		if ( in_array( $type, self::ENTITLEMENT_TYPES, true ) ) {
 			$uid       = (int) $order['user_id'];
 			$guest_key = $uid > 0 ? '' : (string) $order['access_key'];
@@ -968,12 +1256,12 @@ final class Orders {
 		if ( $inviter <= 0 || $inviter === $uid || ! get_userdata( $inviter ) ) {
 			return;
 		}
-		$rate = (float) self::setting( 'affiliate_rate', '10' );
+		$rate = Referrals::commission_rate( $order['item_type'] );
 		if ( $rate <= 0 ) {
 			return;
 		}
-		$payable    = (int) $order['payable_amount'];
-		$commission = (int) floor( $payable * $rate / 100 );
+		$payable    = (int) $order['paid_amount'];
+		$commission = intdiv( $payable * $rate, 100 );
 		if ( $commission <= 0 ) {
 			return;
 		}
@@ -1013,7 +1301,7 @@ final class Orders {
 							'invitee_id'   => $uid,
 							'order_id'     => $order_id,
 							'order_amount' => $payable,
-							'rate'         => (int) round( $rate ),
+							'rate'         => $rate,
 							'commission'   => $commission,
 							'status'       => 'available',
 							'note'         => '',

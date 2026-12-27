@@ -1,10 +1,24 @@
 <?php
 namespace Litheme\Commerce;
 
+use Litheme\Core\Account;
+use Litheme\Core\Notifications;
+
 defined( 'ABSPATH' ) || exit;
 
 /** Membership plans and subscription lifecycle. */
 final class Memberships {
+	private const REMINDER_HOOK = 'lt_membership_expiry_reminders';
+	public const SAAS_LIMITS = [
+		'max_pages'          => [ '落地页上限（-1 不限）', -1, 2147483647 ],
+		'commission_rate'    => [ '平台服务费率（%）', 0, 80 ],
+		'monthly_ai_credits' => [ '每月 AI 点数', 0, 2147483647 ],
+	];
+	public const SAAS_SWITCHES = [
+		'skip_review'   => '免人工审核',
+		'remove_badge'  => '隐藏品牌角标',
+		'pro_templates' => '解锁高级模板',
+	];
 	private const PLAN_FORMATS = [
 		'title'          => '%s',
 		'subtitle'       => '%s',
@@ -15,6 +29,7 @@ final class Memberships {
 		'group_id'       => '%d',
 		'badge'          => '%s',
 		'features'       => '%s',
+		'saas_meta'      => '%s',
 		'discount_rate'  => '%d',
 		'status'         => '%s',
 		'sort_order'     => '%d',
@@ -23,7 +38,83 @@ final class Memberships {
 	];
 
 	public static function boot(): void {
-		// No hooks required.
+		add_action( 'init', [ self::class, 'schedule_reminders' ] );
+		add_action( self::REMINDER_HOOK, [ self::class, 'send_reminders' ] );
+		add_action( 'switch_theme', static fn() => wp_unschedule_hook( self::REMINDER_HOOK ) );
+	}
+
+	public static function schedule_reminders(): void {
+		if ( ! wp_next_scheduled( self::REMINDER_HOOK ) ) {
+			wp_schedule_event( time() + MINUTE_IN_SECONDS, 'daily', self::REMINDER_HOOK );
+		}
+	}
+
+	public static function send_reminders( int $after_id = 0 ): void {
+		global $wpdb;
+		if ( ! Installer::ready() || '1' !== self::setting( 'membership_enabled', '1' ) ) {
+			return;
+		}
+		$subs  = Db::table( 'subs' );
+		$plans = Db::table( 'plans' );
+		$now   = time();
+		// Renewals create another active subscription. Only the last expiry matters.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT s.id, s.user_id, s.expires_at, s.reminder_notice, s.reminder_email, p.title
+				FROM {$subs} s INNER JOIN {$plans} p ON p.id = s.plan_id
+				WHERE s.id > %d AND s.status = 'active' AND s.expires_at > %s AND s.expires_at <= %s
+				AND NOT EXISTS (
+					SELECT 1 FROM {$subs} n WHERE n.user_id = s.user_id AND n.status = 'active'
+					AND (n.expires_at > s.expires_at OR (n.expires_at = s.expires_at AND n.id > s.id))
+				)
+				ORDER BY s.id LIMIT 50",
+				$after_id, gmdate( 'Y-m-d H:i:s', $now ), gmdate( 'Y-m-d H:i:s', $now + 7 * DAY_IN_SECONDS )
+			)
+		);
+		foreach ( $rows ?: [] as $row ) {
+			$expiry = strtotime( $row->expires_at . ' UTC' );
+			$left   = $expiry - $now;
+			$days   = $left <= DAY_IN_SECONDS ? 1 : ( $left <= 3 * DAY_IN_SECONDS ? 3 : 7 );
+			$user   = get_userdata( (int) $row->user_id );
+			if ( ! $user ) {
+				continue;
+			}
+			$title = sprintf( '会员将在 %d 天内到期', $days );
+			$body  = sprintf( '您的「%s」将于 %s 到期。续费可延长现有会员有效期。', $row->title, wp_date( 'Y-m-d H:i T', $expiry ) )
+				. "\n" . Account::url( 'membership' );
+			foreach ( [ 'reminder_notice', 'reminder_email' ] as $column ) {
+				$previous = (int) $row->$column;
+				if ( $previous > 0 && $previous <= $days ) {
+					continue;
+				}
+				// Claim each channel separately so overlapping cron jobs cannot send it twice.
+				$where = [ 'id' => (int) $row->id, 'status' => 'active', 'expires_at' => $row->expires_at, $column => $previous ];
+				if ( 1 !== $wpdb->update( $subs, [ $column => $days ], $where ) ) {
+					continue;
+				}
+				$sent = 'reminder_notice' === $column
+					? Notifications::send( (int) $row->user_id, $title, $body )
+					: is_email( $user->user_email ) && wp_mail( $user->user_email, $title, $body );
+				if ( ! $sent ) {
+					$where[ $column ] = $days;
+					$wpdb->update( $subs, [ $column => $previous ], $where );
+				}
+			}
+		}
+		if ( count( $rows ?: [] ) === 50 ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::REMINDER_HOOK, [ (int) end( $rows )->id ] );
+		}
+	}
+
+	public static function has_expired( int $user_id ): bool {
+		global $wpdb;
+		$subs = Db::table( 'subs' );
+		return $user_id > 0 && (bool) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$subs} WHERE user_id = %d AND status IN ('active','expired') AND expires_at <= %s LIMIT 1",
+				$user_id, Db::now()
+			)
+		);
 	}
 
 	/**
@@ -134,6 +225,13 @@ final class Memberships {
 				return new \WP_Error( 'invalid_discount_rate', '会员折扣比例需在 1 到 100 之间。' );
 			}
 			$fields['discount_rate'] = $discount;
+		}
+		if ( array_key_exists( 'saas_meta', $data ) ) {
+			$benefits = self::normalize_benefits( $data['saas_meta'] );
+			if ( is_wp_error( $benefits ) ) {
+				return $benefits;
+			}
+			$fields['saas_meta'] = wp_json_encode( (object) $benefits );
 		}
 		if ( 0 === $id || array_key_exists( 'status', $data ) ) {
 			$status = isset( $data['status'] ) && is_scalar( $data['status'] ) ? strtolower( trim( (string) $data['status'] ) ) : 'active';
@@ -350,6 +448,36 @@ final class Memberships {
 		}
 	}
 
+	/** Missing and blank fields inherit site defaults. Explicit zero and false must survive. */
+	private static function normalize_benefits( mixed $input ): array|\WP_Error {
+		if ( ! is_array( $input ) ) {
+			return new \WP_Error( 'invalid_saas_meta', '落地页会员权益格式不正确。' );
+		}
+		$values = [];
+		foreach ( self::SAAS_LIMITS as $key => [ $label, $min, $max ] ) {
+			$raw = $input[ $key ] ?? '';
+			if ( '' === $raw ) {
+				continue;
+			}
+			$value = filter_var( $raw, FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => $min, 'max_range' => $max ] ] );
+			if ( ( ! is_string( $raw ) && ! is_int( $raw ) ) || false === $value ) {
+				return new \WP_Error( 'invalid_saas_meta', "{$label}需为 {$min} 至 {$max} 的整数。" );
+			}
+			$values[ $key ] = $value;
+		}
+		foreach ( self::SAAS_SWITCHES as $key => $label ) {
+			$raw = $input[ $key ] ?? '';
+			if ( '' === $raw ) {
+				continue;
+			}
+			if ( ! in_array( $raw, [ 0, 1, '0', '1', true, false ], true ) ) {
+				return new \WP_Error( 'invalid_saas_meta', "请正确设置「{$label}」。" );
+			}
+			$values[ $key ] = (bool) $raw;
+		}
+		return $values;
+	}
+
 	private static function format_plan( $row ): array {
 		$plan = is_object( $row ) ? get_object_vars( $row ) : (array) $row;
 		foreach ( [ 'id', 'price', 'original_price', 'duration_days', 'group_id', 'discount_rate', 'sort_order' ] as $key ) {
@@ -365,6 +493,8 @@ final class Memberships {
 			}
 		}
 		$plan['feature_list'] = $list;
+		$benefits            = self::normalize_benefits( json_decode( $plan['saas_meta'] ?? '{}', true ) );
+		$plan['saas_meta']   = is_array( $benefits ) ? $benefits : [];
 		$plan['title']        = (string) ( $plan['title'] ?? '' );
 		$plan['subtitle']     = (string) ( $plan['subtitle'] ?? '' );
 		$plan['description']  = (string) ( $plan['description'] ?? '' );

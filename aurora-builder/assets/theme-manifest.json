@@ -7,8 +7,8 @@
       "_naive-BW-fpGD8.js"
     ]
   },
-  "_conversion-HAJ_C5Vx.js": {
-    "file": "js/chunks/conversion-HAJ_C5Vx.js",
+  "_conversion-KtzOzrW1.js": {
+    "file": "js/chunks/conversion-KtzOzrW1.js",
     "name": "conversion",
     "dynamicImports": [
       "ts/slider.ts"
@@ -31,7 +31,7 @@
     "src": "main.ts",
     "isEntry": true,
     "imports": [
-      "_conversion-HAJ_C5Vx.js"
+      "_conversion-KtzOzrW1.js"
     ],
     "dynamicImports": [
       "ts/qrcode.ts",
@@ -57,7 +57,7 @@
     "src": "ts/landing-runtime.ts",
     "isEntry": true,
     "imports": [
-      "_conversion-HAJ_C5Vx.js"
+      "_conversion-KtzOzrW1.js"
     ],
     "css": [
       "css/landing-runtime.css"

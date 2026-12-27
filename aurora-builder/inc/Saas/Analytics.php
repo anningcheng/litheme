@@ -17,7 +17,28 @@ final class Analytics {
 	private const ALLOWED_EVENTS = array( 'pageview', 'scroll', 'click', 'conversion' );
 
 	public static function boot(): void {
-		// Ready for public Beacon & workspace dashboard queries.
+		if ( ! Config::enabled() ) {
+			return;
+		}
+		add_action( 'init', array( self::class, 'maybe_prune_old_events' ), 25 );
+	}
+
+	/**
+	 * Prune analytics events older than retention window (default 180 days) once per day.
+	 */
+	public static function maybe_prune_old_events(): void {
+		if ( ! Installer::ready() || get_transient( 'lt_saas_events_pruned' ) ) {
+			return;
+		}
+		set_transient( 'lt_saas_events_pruned', 1, DAY_IN_SECONDS );
+		global $wpdb;
+		$tbl = Config::table( 'events' );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
+			return;
+		}
+		$days   = max( 7, (int) apply_filters( 'lt_saas_event_retention_days', 180 ) );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$tbl} WHERE created_at < %s LIMIT 5000", $cutoff ) );
 	}
 
 	public static function record_beacon( array $payload ): bool {
@@ -28,12 +49,12 @@ final class Analytics {
 			return false;
 		}
 		$landing = Landings::get( $landing_id );
-		if ( ! $landing ) {
+		if ( ! $landing || ! Landings::is_live( $landing ) ) {
 			return false;
 		}
 
-		$variant_key = mb_substr( sanitize_text_field( (string) ( $payload['variantKey'] ?? 'A' ) ), 0, 16 );
-		$locale      = mb_substr( sanitize_text_field( (string) ( $payload['locale'] ?? $landing['defaultLocale'] ) ), 0, 16 );
+		$variant_key = mb_substr( sanitize_text_field( (string) ( $payload['variantKey'] ?? '' ) ), 0, 16 ) ?: 'A';
+		$locale      = mb_substr( sanitize_text_field( (string) ( $payload['locale'] ?? '' ) ), 0, 16 ) ?: (string) $landing['defaultLocale'];
 		$target      = mb_substr( sanitize_text_field( (string) ( $payload['target'] ?? '' ) ), 0, 80 );
 		$depth       = min( 100, max( 0, (int) ( $payload['depth'] ?? 0 ) ) );
 		$utm         = is_array( $payload['utm'] ?? null ) ? $payload['utm'] : array();
@@ -76,20 +97,22 @@ final class Analytics {
 			$params[] = $landing_id;
 		}
 
-		$pv   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tbl} WHERE {$where} AND event_type = 'pageview'", $params ) );
-		$uv   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT visitor_hash) FROM {$tbl} WHERE {$where} AND event_type = 'pageview'", $params ) );
-		$conv = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tbl} WHERE {$where} AND event_type = 'conversion'", $params ) );
-		$cvr  = $uv > 0 ? round( ( $conv / $uv ) * 100, 2 ) : 0.0;
+		$all_rows = self::visitor_stats( $where, $params, 'all' );
+		$all      = $all_rows[0] ?? (object) array(
+			'pv'          => 0,
+			'uv'          => 0,
+			'submissions' => 0,
+			'converted'   => 0,
+			'depth25'     => 0,
+			'depth50'     => 0,
+			'depth75'     => 0,
+			'depth100'    => 0,
+		);
+		$uv       = (int) $all->uv;
 
-		// Scroll depth funnel
 		$funnel = array();
 		foreach ( array( 25, 50, 75, 100 ) as $mark ) {
-			$cnt      = (int) $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT COUNT(DISTINCT visitor_hash) FROM {$tbl} WHERE {$where} AND event_type = 'scroll' AND scroll_depth >= %d",
-					array_merge( $params, array( $mark ) )
-				)
-			);
+			$cnt = (int) $all->{ 'depth' . $mark };
 			$funnel[] = array(
 				'depth' => $mark,
 				'users' => $cnt,
@@ -109,27 +132,9 @@ final class Analytics {
 			$top_clicks[] = array( 'label' => (string) $r->target_label, 'clicks' => (int) $r->cnt );
 		}
 
-		// UTM source attribution
-		$utm_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT COALESCE(NULLIF(utm_source,''), '直接访问') AS src,
-				        SUM(CASE WHEN event_type = 'pageview' THEN 1 ELSE 0 END) AS views,
-				        SUM(CASE WHEN event_type = 'conversion' THEN 1 ELSE 0 END) AS convs
-				 FROM {$tbl} WHERE {$where}
-				 GROUP BY src ORDER BY views DESC LIMIT 10",
-				$params
-			)
-		);
 		$sources = array();
-		foreach ( $utm_rows ?: array() as $r ) {
-			$v         = (int) $r->views;
-			$c         = (int) $r->convs;
-			$sources[] = array(
-				'source'      => (string) $r->src,
-				'views'       => $v,
-				'conversions' => $c,
-				'rate'        => $v > 0 ? round( ( $c / $v ) * 100, 2 ) : 0.0,
-			);
+		foreach ( self::visitor_stats( $where, $params, 'source' ) as $r ) {
+			$sources[] = array( 'source' => $r->utm_source ?: '直接访问', 'views' => (int) $r->pv ) + self::conversion_stats( $r );
 		}
 
 		// Daily trend
@@ -148,40 +153,62 @@ final class Analytics {
 			$daily[] = array( 'date' => (string) $r->d, 'pv' => (int) $r->pv, 'conversions' => (int) $r->conv );
 		}
 
-		// Variant A/B breakdown
-		$var_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT variant_key,
-				        COUNT(DISTINCT CASE WHEN event_type = 'pageview' THEN visitor_hash END) AS uv,
-				        SUM(CASE WHEN event_type = 'conversion' THEN 1 ELSE 0 END) AS conv
-				 FROM {$tbl} WHERE {$where}
-				 GROUP BY variant_key ORDER BY variant_key ASC",
-				$params
-			)
-		);
 		$variants = array();
-		foreach ( $var_rows ?: array() as $r ) {
-			$v_uv       = (int) $r->uv;
-			$v_conv     = (int) $r->conv;
-			$variants[] = array(
-				'variantKey'  => (string) $r->variant_key,
-				'uv'          => $v_uv,
-				'conversions' => $v_conv,
-				'rate'        => $v_uv > 0 ? round( ( $v_conv / $v_uv ) * 100, 2 ) : 0.0,
-			);
+		foreach ( self::visitor_stats( $where, $params, 'variant' ) as $r ) {
+			$variants[] = array( 'locale' => $r->locale, 'variantKey' => $r->variant_key ) + self::conversion_stats( $r );
 		}
 
+		$stats = self::conversion_stats( $all );
 		return array(
-			'days'           => $days,
-			'pv'             => $pv,
-			'uv'             => $uv,
-			'conversions'    => $conv,
-			'conversionRate' => $cvr,
+			'days'              => $days,
+			'pv'                => (int) $all->pv,
+			'uv'                => $uv,
+			'conversions'       => $stats['conversions'],
+			'convertedVisitors' => $stats['convertedVisitors'],
+			'conversionRate'    => $stats['rate'],
 			'funnel'         => $funnel,
 			'topClicks'      => $top_clicks,
 			'sources'        => $sources,
 			'daily'          => $daily,
 			'variants'       => $variants,
+		);
+	}
+
+	/** Count all submissions, but each visitor only once and only if a pageview was recorded. */
+	private static function visitor_stats( string $where, array $params, string $group ): array {
+		global $wpdb;
+		$table = Config::table( 'events' );
+		$columns = match ( $group ) {
+			'all'     => '',
+			'source'  => 'utm_source, ',
+			'variant' => 'locale, variant_key, ',
+		};
+		$order = match ( $group ) {
+			'all'     => '',
+			'source'  => 'GROUP BY utm_source ORDER BY pv DESC LIMIT 10',
+			'variant' => 'GROUP BY locale, variant_key ORDER BY locale, variant_key',
+		};
+		$sql = "SELECT {$columns}SUM(views) AS pv, SUM(views > 0) AS uv, SUM(submissions) AS submissions,
+				SUM(views > 0 AND submissions > 0) AS converted,
+				SUM(views > 0 AND depth >= 25) AS depth25, SUM(views > 0 AND depth >= 50) AS depth50,
+				SUM(views > 0 AND depth >= 75) AS depth75, SUM(views > 0 AND depth >= 100) AS depth100
+			FROM (
+				SELECT {$columns}visitor_hash, SUM(event_type = 'pageview') AS views,
+					SUM(event_type = 'conversion') AS submissions,
+					MAX(CASE WHEN event_type = 'scroll' THEN scroll_depth ELSE 0 END) AS depth
+				FROM {$table} WHERE {$where} AND event_type IN ('pageview','conversion','scroll')
+				GROUP BY {$columns}visitor_hash
+			) visitors {$order}";
+		return $wpdb->get_results( $wpdb->prepare( $sql, $params ) );
+	}
+
+	private static function conversion_stats( object $row ): array {
+		$uv = (int) $row->uv;
+		return array(
+			'uv'                => $uv,
+			'conversions'       => (int) $row->submissions,
+			'convertedVisitors' => (int) $row->converted,
+			'rate'              => $uv > 0 ? round( $row->converted * 100 / $uv, 2 ) : 0.0,
 		);
 	}
 }

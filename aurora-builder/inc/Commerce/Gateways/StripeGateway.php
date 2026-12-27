@@ -30,10 +30,22 @@ final class StripeGateway implements Gateway {
 	}
 
 	public function enabled(): bool {
-		return '' !== $this->secret_key();
+		$flag = (string) Settings::get( 'pay_stripe', '' );
+		if ( '0' === $flag ) {
+			return false;
+		}
+		if ( '1' === $flag ) {
+			return '' !== $this->secret_key();
+		}
+		// Legacy env-only fallback when theme setting has never been toggled explicitly.
+		return '' !== (string) ( getenv( 'LITHEME_STRIPE_SECRET_KEY' ) ?: '' );
 	}
 
 	private function secret_key(): string {
+		$from_settings = trim( (string) Settings::get( 'stripe_secret_key', '' ) );
+		if ( '' !== $from_settings ) {
+			return $from_settings;
+		}
 		$env = getenv( 'LITHEME_STRIPE_SECRET_KEY' );
 		if ( is_string( $env ) && '' !== trim( $env ) ) {
 			return trim( $env );
@@ -42,6 +54,10 @@ final class StripeGateway implements Gateway {
 	}
 
 	private function webhook_secret(): string {
+		$from_settings = trim( (string) Settings::get( 'stripe_webhook_secret', '' ) );
+		if ( '' !== $from_settings ) {
+			return $from_settings;
+		}
 		$env = getenv( 'LITHEME_STRIPE_WEBHOOK_SECRET' );
 		if ( is_string( $env ) && '' !== trim( $env ) ) {
 			return trim( $env );

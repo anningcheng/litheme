@@ -9,14 +9,14 @@ import type {
   PublishResult,
   SaasAbReport,
   SaasAnalyticsSummary,
-  SaasBillingOverview,
-  SaasDomain,
+  SaasEarningsOverview,
   SaasLanding,
   SaasLead,
   SaasMediaItem,
+  SaasReadiness,
   SaasRelease,
+  SaasReviewQueueItem,
   SaasTemplate,
-  SaasTenantMerchant,
   SaasWebhook,
   SaasWorkspace,
   SaasWorkspaceMember,
@@ -170,6 +170,10 @@ export const savedModulesApi = {
 }
 
 export const settingsApi = {
+  saasReadiness(): Promise<SaasReadiness> {
+    return api('/saas/admin/readiness')
+  },
+
   get(): Promise<SettingsPayload> {
     return api<SettingsPayload>('/settings')
   },
@@ -225,12 +229,18 @@ export const saasApi = {
     })
   },
 
-  listLandings(wid: number, query: { search?: string; status?: string } = {}): Promise<{ items: SaasLanding[] }> {
+  listLandings(wid: number, query: { search?: string; status?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasLanding[]; total: number }> {
     const params = new URLSearchParams()
+    if (query.limit) params.set('limit', String(query.limit))
+    if (query.offset) params.set('offset', String(query.offset))
     if (query.search) params.set('search', query.search)
     if (query.status) params.set('status', query.status)
     const qs = params.toString()
-    return api<{ items: SaasLanding[] }>(`/saas/workspaces/${wid}/landings${qs ? `?${qs}` : ''}`)
+    return api(`/saas/workspaces/${wid}/landings${qs ? `?${qs}` : ''}`)
+  },
+
+  landingOptions(wid: number): Promise<{ items: Pick<SaasLanding, 'id' | 'name'>[] }> {
+    return api(`/saas/workspaces/${wid}/landings?fields=options`)
   },
 
   createLanding(wid: number, payload: { name: string; slug?: string; preset?: string; locale?: string }): Promise<{ item: SaasLanding }> {
@@ -267,8 +277,19 @@ export const saasApi = {
     return api<{ items: SaasTemplate[] }>(`/saas/templates${qs ? `?${qs}` : ''}`)
   },
 
-  cloneTemplate(wid: number, payload: { templateId: number; name?: string }): Promise<{ item: SaasLanding }> {
+  previewTemplate(wid: number, tid: number): Promise<{ html: string }> {
+    return api(`/saas/workspaces/${wid}/templates/${tid}/preview`)
+  },
+
+  cloneTemplate(wid: number, payload: { templateId: number; name?: string; slug?: string; brandName?: string }): Promise<{ item: SaasLanding }> {
     return api<{ item: SaasLanding }>(`/saas/workspaces/${wid}/landings/from-template`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  saveTemplate(payload: { landingId: number; title: string; vip: boolean }): Promise<{ item: SaasTemplate }> {
+    return api<{ item: SaasTemplate }>('/saas/templates/from-landing', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
@@ -294,29 +315,6 @@ export const saasApi = {
     const cfg = config()
     const base = cfg.siteUrl.replace(/\/+$/, '') + '/'
     return `${base}?lt_lp_export=${lid}&wid=${wid}&_wpnonce=${encodeURIComponent(cfg.nonce)}`
-  },
-
-  listDomains(wid: number): Promise<{ items: SaasDomain[] }> {
-    return api<{ items: SaasDomain[] }>(`/saas/workspaces/${wid}/domains`)
-  },
-
-  createDomain(wid: number, payload: { landingId: number; hostname: string; region?: 'global' | 'cn' }): Promise<{ item: SaasDomain }> {
-    return api<{ item: SaasDomain }>(`/saas/workspaces/${wid}/domains`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-  },
-
-  verifyDomain(wid: number, did: number): Promise<{ item: SaasDomain }> {
-    return api<{ item: SaasDomain }>(`/saas/workspaces/${wid}/domains/${did}/verify`, {
-      method: 'POST',
-    })
-  },
-
-  deleteDomain(wid: number, did: number): Promise<{ deleted: boolean }> {
-    return api<{ deleted: boolean }>(`/saas/workspaces/${wid}/domains/${did}`, {
-      method: 'DELETE',
-    })
   },
 
   aiGenerate(wid: number, payload: { prompt: string; industry?: string; locale?: string; tone?: string; landingId?: number }): Promise<{ engine: string; model: string; title: string; tokens: Record<string, any>; chrome: Record<string, any>; modules: ModuleNode[]; creditsRemaining: number }> {
@@ -347,8 +345,10 @@ export const saasApi = {
     })
   },
 
-  listLeads(wid: number, query: { landingId?: number; status?: string; search?: string } = {}): Promise<{ items: SaasLead[]; total: number }> {
+  listLeads(wid: number, query: { landingId?: number; status?: string; search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasLead[]; total: number }> {
     const params = new URLSearchParams()
+    if (query.limit) params.set('limit', String(query.limit))
+    if (query.offset) params.set('offset', String(query.offset))
     if (query.landingId) params.set('landingId', String(query.landingId))
     if (query.status && query.status !== 'all') params.set('status', query.status)
     if (query.search) params.set('search', query.search)
@@ -365,12 +365,6 @@ export const saasApi = {
 
   deleteLead(wid: number, leadId: number): Promise<{ deleted: boolean }> {
     return api(`/saas/workspaces/${wid}/leads/${leadId}`, { method: 'DELETE' })
-  },
-
-  leadsCsvUrl(wid: number, landingId = 0): string {
-    const cfg = config()
-    const base = cfg.siteUrl.replace(/\/+$/, '') + '/'
-    return `${base}?lt_leads_csv=1&wid=${wid}&lid=${landingId}&_wpnonce=${encodeURIComponent(cfg.nonce)}`
   },
 
   listWebhooks(wid: number): Promise<{ items: SaasWebhook[] }> {
@@ -407,32 +401,29 @@ export const saasApi = {
     })
   },
 
-  promoteAbWinner(wid: number, lid: number, vid: number): Promise<{ winnerVariantId: number; landing: SaasLanding }> {
+  promoteAbWinner(wid: number, lid: number, vid: number): Promise<{ winnerVariantId: number; submittedForReview: boolean; landing: SaasLanding }> {
     return api(`/saas/workspaces/${wid}/landings/${lid}/ab/${vid}/promote`, {
       method: 'POST',
     })
   },
 
-  getBilling(wid: number): Promise<SaasBillingOverview> {
-    return api(`/saas/workspaces/${wid}/billing`)
+  earningsStatement(wid: number, month: string): Promise<{ csv: string }> {
+    return api('/saas/workspaces/' + wid + '/earnings/statement?month=' + encodeURIComponent(month))
   },
 
-  activatePlan(wid: number, payload: { tierCode: string; cycle?: 'monthly' | 'yearly' }): Promise<SaasBillingOverview> {
-    return api(`/saas/workspaces/${wid}/billing/activate`, {
+  getEarnings(wid: number): Promise<SaasEarningsOverview> {
+    return api(`/saas/workspaces/${wid}/earnings`)
+  },
+
+  listAdminReviews(filter = 'pending'): Promise<{ items: SaasReviewQueueItem[]; pendingCount: number; reasonOptions: string[] }> {
+    return api(`/saas/admin/reviews?filter=${encodeURIComponent(filter)}`)
+  },
+
+  decideAdminReview(lid: number, decision: 'approve' | 'reject' | 'ban', note = '', pendingReviewId?: number): Promise<{ landing: SaasLanding }> {
+    return api(`/saas/admin/reviews/${lid}/${decision}`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ note, pendingReviewId }),
     })
-  },
-
-  saveTenantMerchant(wid: number, payload: { provider: string; label: string; accountId: string; secret?: string; isLive?: boolean }): Promise<{ items: SaasTenantMerchant[] }> {
-    return api(`/saas/workspaces/${wid}/billing/merchants`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    })
-  },
-
-  deleteTenantMerchant(wid: number, mid: number): Promise<{ deleted: boolean }> {
-    return api(`/saas/workspaces/${wid}/billing/merchants/${mid}`, { method: 'DELETE' })
   },
 
   listMedia(wid: number, query: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: SaasMediaItem[]; total: number; storageUsedBytes: number; storageLimitBytes: number }> {

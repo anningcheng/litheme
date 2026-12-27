@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Creates and upgrades the commerce tables. */
 final class Installer {
-	public const VERSION = '1.0.0';
+	public const VERSION = '1.1.0';
 	private const OPTION = 'lt_commerce_db_version';
 
 	public static function boot(): void {
@@ -123,6 +123,7 @@ final class Installer {
 			group_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			badge varchar(32) NOT NULL DEFAULT '',
 			features longtext NULL,
+			saas_meta longtext NULL,
 			discount_rate int(10) unsigned NOT NULL DEFAULT 100,
 			status varchar(20) NOT NULL DEFAULT 'active',
 			sort_order int(11) NOT NULL DEFAULT 0,
@@ -139,10 +140,13 @@ final class Installer {
 			order_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			starts_at datetime NOT NULL,
 			expires_at datetime NOT NULL,
+			reminder_notice tinyint(3) unsigned NOT NULL DEFAULT 0,
+			reminder_email tinyint(3) unsigned NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'active',
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY user_active (user_id,status,expires_at),
+			KEY due (status,expires_at),
 			KEY plan_ref (plan_id)
 		) $charset;";
 
@@ -236,7 +240,16 @@ final class Installer {
 			created_at datetime NOT NULL,
 			handled_at datetime DEFAULT NULL,
 			handled_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			payout_no varchar(32) DEFAULT NULL,
+			payout_merchant varchar(96) NOT NULL DEFAULT '',
+			payout_ref varchar(80) NOT NULL DEFAULT '',
+			payout_day date DEFAULT NULL,
+			payout_check_at datetime DEFAULT NULL,
+			payout_checks int(10) unsigned NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
+			UNIQUE KEY payout_no (payout_no),
+			KEY payout_day (payout_day),
+			KEY payout_queue (status,payout_check_at),
 			KEY owner (user_id,id),
 			KEY status (status,id)
 		) $charset;";
@@ -315,7 +328,21 @@ final class Installer {
 				$missing[] = $name;
 			}
 		}
-		if ( empty( $missing ) ) {
+		if ( $missing ) {
+			return;
+		}
+		// dbDelta can leave an existing table only partially upgraded.
+		$required = [
+			'plans'       => [ 'saas_meta' ],
+			'subs'        => [ 'reminder_notice', 'reminder_email' ],
+			'withdrawals' => [ 'payout_no', 'payout_merchant', 'payout_ref', 'payout_day', 'payout_check_at', 'payout_checks' ],
+		];
+		foreach ( $required as $name => $columns ) {
+			if ( array_diff( $columns, $wpdb->get_col( "SHOW COLUMNS FROM {$t( $name )}" ) ) ) {
+				return;
+			}
+		}
+		if ( $wpdb->get_var( "SHOW INDEX FROM {$t('withdrawals')} WHERE Key_name = 'payout_no' AND Non_unique = 0" ) ) {
 			update_option( self::OPTION, self::VERSION, false );
 		}
 	}

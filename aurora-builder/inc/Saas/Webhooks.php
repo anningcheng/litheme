@@ -50,10 +50,17 @@ final class Webhooks {
 			if ( ! is_email( $target ) ) {
 				return new WP_Error( 'lt_invalid_email', '请填写有效的通知接收邮箱。', array( 'status' => 400 ) );
 			}
-		} elseif ( ! preg_match( '#^https?://#i', $target ) ) {
-			return new WP_Error( 'lt_invalid_url', 'Webhook 地址必须以 http:// 或 https:// 开头。', array( 'status' => 400 ) );
+		} else {
+			$safe = self::is_safe_webhook_url( $target );
+			if ( is_wp_error( $safe ) ) {
+				return $safe;
+			}
 		}
 
+		$landing_id = absint( $data['landingId'] ?? 0 );
+		if ( $landing_id && ! Landings::get( $landing_id, $workspace_id ) ) {
+			return new WP_Error( 'lt_landing_not_found', '请选择当前空间的落地页。', array( 'status' => 404 ) );
+		}
 		$secret = isset( $data['secret'] ) && is_string( $data['secret'] ) ? trim( $data['secret'] ) : bin2hex( random_bytes( 16 ) );
 		$cfg    = array(
 			'target' => $target,
@@ -65,7 +72,7 @@ final class Webhooks {
 			$tbl,
 			array(
 				'workspace_id'     => $workspace_id,
-				'landing_id'       => absint( $data['landingId'] ?? 0 ),
+				'landing_id'       => $landing_id,
 				'channel'          => $channel,
 				'name'             => $name,
 				'config_encrypted' => Crypto::encrypt( (string) wp_json_encode( $cfg, JSON_UNESCAPED_SLASHES ) ),
@@ -128,33 +135,40 @@ final class Webhooks {
 				$status  = $sent ? 'ok' : 'failed';
 				$snippet = $sent ? 'mail_sent' : 'mail_failed';
 			} else {
-				$body = match ( $channel ) {
-					'wecom', 'dingtalk' => array( 'msgtype' => 'text', 'text' => array( 'content' => $summary ) ),
-					'feishu'            => array( 'msg_type' => 'text', 'content' => array( 'text' => $summary ) ),
-					'slack'             => array( 'text' => $summary ),
-					default             => array( 'event' => 'lead.created', 'landingName' => $landing_name, 'lead' => $lead ),
-				};
-				$json = (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-				$sig  = hash_hmac( 'sha256', $json, $secret );
-				$resp = wp_remote_post(
-					$target,
-					array(
-						'timeout' => 4,
-						'headers' => array(
+				$safe = self::is_safe_webhook_url( $target );
+				if ( is_wp_error( $safe ) ) {
+					$status  = 'failed';
+					$snippet = mb_substr( $safe->get_error_message(), 0, 200 );
+				} else {
+					$allow_local = (bool) apply_filters( 'lt_saas_allow_local_webhooks', false, $target );
+					$body        = match ( $channel ) {
+						'wecom', 'dingtalk' => array( 'msgtype' => 'text', 'text' => array( 'content' => $summary ) ),
+						'feishu'            => array( 'msg_type' => 'text', 'content' => array( 'text' => $summary ) ),
+						'slack'             => array( 'text' => $summary ),
+						default             => array( 'event' => 'lead.created', 'landingName' => $landing_name, 'lead' => $lead ),
+					};
+					$json = (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+					$sig  = hash_hmac( 'sha256', $json, $secret );
+					$args = array(
+						'timeout'            => 4,
+						'redirection'        => 0,
+						'reject_unsafe_urls' => ! $allow_local,
+						'headers'            => array(
 							'Content-Type'        => 'application/json',
 							'X-Litheme-Event'     => 'lead.created',
 							'X-Litheme-Signature' => 'sha256=' . $sig,
 						),
-						'body'    => $json,
-					)
-				);
-				if ( is_wp_error( $resp ) ) {
-					$status  = 'failed';
-					$snippet = mb_substr( $resp->get_error_message(), 0, 200 );
-				} else {
-					$code    = (int) wp_remote_retrieve_response_code( $resp );
-					$status  = ( $code >= 200 && $code < 300 ) ? 'ok' : 'failed';
-					$snippet = mb_substr( (string) wp_remote_retrieve_body( $resp ), 0, 200 );
+						'body'               => $json,
+					);
+					$resp = $allow_local ? wp_remote_post( $target, $args ) : wp_safe_remote_post( $target, $args );
+					if ( is_wp_error( $resp ) ) {
+						$status  = 'failed';
+						$snippet = mb_substr( $resp->get_error_message(), 0, 200 );
+					} else {
+						$code    = (int) wp_remote_retrieve_response_code( $resp );
+						$status  = ( $code >= 200 && $code < 300 ) ? 'ok' : 'failed';
+						$snippet = mb_substr( sanitize_text_field( (string) wp_remote_retrieve_body( $resp ) ), 0, 200 );
+					}
 				}
 			}
 
@@ -174,6 +188,52 @@ final class Webhooks {
 				array( '%d', '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%s' )
 			);
 		}
+	}
+
+	/**
+	 * Guard Webhook URLs against SSRF (blocks non-HTTP(S), credentials, loopback,
+	 * link-local / cloud metadata, and private RFC1918/ULA ranges).
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function is_safe_webhook_url( string $url ): true|WP_Error {
+		$url   = trim( $url );
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return new WP_Error( 'lt_invalid_url', 'Webhook 地址格式无效。', array( 'status' => 400 ) );
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+			return new WP_Error( 'lt_invalid_url', 'Webhook 地址必须以 http:// 或 https:// 开头。', array( 'status' => 400 ) );
+		}
+		if ( ! empty( $parts['user'] ) || ! empty( $parts['pass'] ) ) {
+			return new WP_Error( 'lt_unsafe_url', 'Webhook 地址不允许携带内联认证信息。', array( 'status' => 400 ) );
+		}
+		$host = strtolower( trim( (string) ( $parts['host'] ?? '' ), '[]' ) );
+		if ( '' === $host ) {
+			return new WP_Error( 'lt_invalid_url', 'Webhook 地址缺少有效主机名。', array( 'status' => 400 ) );
+		}
+		if ( (bool) apply_filters( 'lt_saas_allow_local_webhooks', false, $url ) ) {
+			return true;
+		}
+		if ( 'localhost' === $host || str_ends_with( $host, '.localhost' ) || str_ends_with( $host, '.local' ) || str_ends_with( $host, '.internal' ) ) {
+			return new WP_Error( 'lt_unsafe_url', 'Webhook 不允许指向本机或内网域名。', array( 'status' => 400 ) );
+		}
+		if ( false !== filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			if ( false === filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+				return new WP_Error( 'lt_unsafe_url', 'Webhook 不允许指向内网、保留或云元数据 IP 地址。', array( 'status' => 400 ) );
+			}
+			return true;
+		}
+		$resolved = @gethostbynamel( $host ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( is_array( $resolved ) && ! empty( $resolved ) ) {
+			foreach ( $resolved as $ip ) {
+				if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+					return new WP_Error( 'lt_unsafe_url', 'Webhook 域名解析至内网或保留 IP，已拦截。', array( 'status' => 400 ) );
+				}
+			}
+		}
+		return true;
 	}
 
 	private static function format( object $row ): array {

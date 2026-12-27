@@ -126,7 +126,7 @@ final class Landings {
 								'type'     => 'heading',
 								'settings' => array(
 									'title'         => $headline,
-									'subtitle'      => '用一句话说清你能帮客户解决什么核心问题，让访客 3 秒看懂价值并立即行动。',
+									'subtitle'      => '从页面搭建到收集客户需求，在同一个工作空间完成。',
 									'tag'           => 'h1',
 									'align'         => array( 'pc' => 'center', 'tablet' => 'center', 'mobile' => 'center' ),
 									'textColor'     => '#ffffff',
@@ -146,7 +146,7 @@ final class Landings {
 									),
 									'items'  => array(
 										array(
-											'title'   => '立即免费体验',
+											'title'   => '查看方案',
 											'link'    => array( 'url' => '#pricing', 'newTab' => false, 'nofollow' => false ),
 											'variant' => 'fill',
 										),
@@ -182,9 +182,9 @@ final class Landings {
 									'align'   => array( 'pc' => 'center', 'tablet' => 'center', 'mobile' => 'center' ),
 									'columns' => array( 'pc' => '3', 'tablet' => '2', 'mobile' => '1' ),
 									'items'   => array(
-										array( 'title' => '极速上线', 'desc' => '无需写代码，拖拽调整文案与视觉，5 分钟发布高颜值页面。', 'icon' => 'zap' ),
-										array( 'title' => '转化导向', 'desc' => '从首屏到定价与 FAQ 全链路针对获客转化设计。', 'icon' => 'target' ),
-										array( 'title' => '全端自适应', 'desc' => '桌面、平板与移动端独立精调，投流打开秒加载。', 'icon' => 'smartphone' ),
+										array( 'title' => '可视化编辑', 'text' => '拖动模块调整布局，在页面中查看效果。', 'icon' => 'zap' ),
+										array( 'title' => '跟进客户', 'text' => '记录访客提交的需求，跟踪每次联系的结果。', 'icon' => 'inbox' ),
+										array( 'title' => '适配多种设备', 'text' => '为桌面、平板和手机分别调整字号与间距。', 'icon' => 'smartphone' ),
 									),
 								),
 							),
@@ -208,15 +208,63 @@ final class Landings {
 								'type'     => 'pricing',
 								'settings' => array(
 									'title' => '透明灵活的方案选择',
+									'items' => array(
+										array( 'title' => '基础版', 'price' => 39, 'annual' => 390, 'button' => '咨询基础版', 'link' => array( 'url' => '#contact' ) ),
+										array( 'title' => '专业版', 'price' => 99, 'annual' => 990, 'button' => '咨询专业版', 'link' => array( 'url' => '#contact' ) ),
+										array( 'title' => '企业版', 'price' => 199, 'annual' => 1990, 'button' => '咨询企业版', 'link' => array( 'url' => '#contact' ) ),
+									),
 									'align' => array( 'pc' => 'center', 'tablet' => 'center', 'mobile' => 'center' ),
 								),
 							),
 						),
 					),
 				),
+				array(
+					'id' => 'lp_contact', 'type' => 'lead-form',
+					'settings' => array(
+						'anchor' => 'contact', 'title' => '咨询方案', 'subtitle' => '请留下联系方式和感兴趣的方案。',
+						'submitLabel' => '提交咨询', 'padding' => array( 'top' => 48, 'bottom' => 48 ),
+					),
+				),
 			);
 		}
 		return array();
+	}
+
+	/** A schedule can only narrow access to a published release. All times are UTC. */
+	public static function availability( array $landing ): string {
+		if ( 'published' !== $landing['status'] ) {
+			return $landing['status'];
+		}
+		$now = Config::now();
+		if ( ! empty( $landing['expireAt'] ) && $landing['expireAt'] <= $now ) {
+			return 'expired';
+		}
+		return ! empty( $landing['publishAt'] ) && $landing['publishAt'] > $now ? 'scheduled' : 'published';
+	}
+
+	public static function is_live( array $landing ): bool {
+		return 'published' === self::availability( $landing );
+	}
+
+	private static function schedule( array $data, array $existing = array() ): array|WP_Error {
+		$fields = array();
+		foreach ( array( 'publishAt' => 'publish_at', 'expireAt' => 'expire_at' ) as $key => $column ) {
+			$value = array_key_exists( $key, $data ) ? $data[ $key ] : ( $existing[ $key ] ?? null );
+			if ( null === $value || '' === $value ) {
+				$fields[ $column ] = null;
+				continue;
+			}
+			if ( ! is_string( $value ) || ! preg_match( '/^([1-9]\d{3})-(\d{2})-(\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/D', $value, $parts )
+				|| ! checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) ) {
+				return new WP_Error( 'lt_invalid_schedule', '请填写有效的上线和下线时间。', array( 'status' => 400 ) );
+			}
+			$fields[ $column ] = $value;
+		}
+		if ( $fields['publish_at'] && $fields['expire_at'] && $fields['expire_at'] <= $fields['publish_at'] ) {
+			return new WP_Error( 'lt_invalid_schedule', '下线时间必须晚于上线时间。', array( 'status' => 400 ) );
+		}
+		return $fields;
 	}
 
 	/**
@@ -230,6 +278,10 @@ final class Landings {
 		if ( ! $ws ) {
 			return new WP_Error( 'lt_workspace_not_found', '工作空间不存在。', array( 'status' => 404 ) );
 		}
+		$access = QuotaGuard::can_create_landings( $user_id );
+		if ( is_wp_error( $access ) ) {
+			return $access;
+		}
 		$quota = QuotaGuard::check_limit( $workspace_id, 'landings', (int) $ws['landingCount'] );
 		if ( is_wp_error( $quota ) ) {
 			return $quota;
@@ -240,10 +292,18 @@ final class Landings {
 			return new WP_Error( 'lt_invalid_name', '请填写落地页名称。', array( 'status' => 400 ) );
 		}
 		$name   = mb_substr( $name, 0, 160 );
+		$schedule = self::schedule( $data );
+		if ( is_wp_error( $schedule ) ) {
+			return $schedule;
+		}
 		$locale = ! empty( $data['locale'] ) && preg_match( '/^[a-z]{2}(?:-[A-Z]{2})?$/', (string) $data['locale'] )
 			? (string) $data['locale']
 			: $ws['defaultLocale'];
-		$slug   = self::unique_slug( isset( $data['slug'] ) && '' !== trim( (string) $data['slug'] ) ? (string) $data['slug'] : $name );
+		$requested = trim( (string) ( $data['slug'] ?? '' ) );
+		$slug      = '' === $requested ? self::unique_slug( $name ) : self::check_slug( $requested );
+		if ( is_wp_error( $slug ) ) {
+			return $slug;
+		}
 		$preset = isset( $data['preset'] ) && is_string( $data['preset'] ) ? sanitize_key( $data['preset'] ) : 'saas-hero';
 		$raw_modules = isset( $data['modules'] ) && is_array( $data['modules'] )
 			? $data['modules']
@@ -292,6 +352,8 @@ final class Landings {
 				'slug'             => $slug,
 				'default_locale'   => $locale,
 				'status'           => 'draft',
+				'publish_at'       => $schedule['publish_at'],
+				'expire_at'        => $schedule['expire_at'],
 				'active_release_id' => 0,
 				'ab_enabled'       => 0,
 				'ab_goal_type'     => 'form_submit',
@@ -305,7 +367,7 @@ final class Landings {
 				'created_at'       => $now,
 				'updated_at'       => $now,
 			),
-			array( '%s', '%d', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
+			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
 		);
 
 		if ( false === $inserted ) {
@@ -315,7 +377,7 @@ final class Landings {
 		$landing_id = (int) $wpdb->insert_id;
 
 		$variants_tbl = Config::table( 'variants' );
-		$wpdb->insert(
+		$variant_created = $wpdb->insert(
 			$variants_tbl,
 			array(
 				'landing_id'     => $landing_id,
@@ -331,6 +393,11 @@ final class Landings {
 			),
 			array( '%d', '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
 		);
+		if ( ! $variant_created ) {
+			$wpdb->delete( $landings_tbl, array( 'id' => $landing_id, 'workspace_id' => $workspace_id ), array( '%d', '%d' ) );
+			wp_delete_post( $post_id, true );
+			return new WP_Error( 'lt_variant_create_failed', '创建默认页面失败，请稍后重试。', array( 'status' => 500 ) );
+		}
 
 		update_post_meta( $post_id, self::META_WORKSPACE, $workspace_id );
 		update_post_meta( $post_id, self::META_LANDING, $landing_id );
@@ -350,15 +417,15 @@ final class Landings {
 	/**
 	 * List landings inside a workspace.
 	 *
-	 * @return array<int,array>
+	 * @return array{items:array,total:int}
 	 */
-	public static function list_for_workspace( int $workspace_id, string $search = '', string $status = '' ): array {
+	public static function list_for_workspace( int $workspace_id, string $search = '', string $status = '', int $limit = 200, int $offset = 0 ): array {
 		global $wpdb;
 		$landings_tbl = Config::table( 'landings' );
 		$where        = array( 'workspace_id = %d' );
 		$params       = array( $workspace_id );
 
-		if ( '' !== $status && in_array( $status, array( 'draft', 'published', 'paused' ), true ) ) {
+		if ( in_array( $status, array( 'draft', 'pending_review', 'published', 'rejected', 'paused', 'banned' ), true ) ) {
 			$where[]  = 'status = %s';
 			$params[] = $status;
 		}
@@ -370,13 +437,35 @@ final class Landings {
 			$params[] = $like;
 		}
 
-		$sql  = "SELECT * FROM {$landings_tbl} WHERE " . implode( ' AND ', $where ) . ' ORDER BY updated_at DESC, id DESC LIMIT 200';
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ) );
-		$out  = array();
-		foreach ( $rows ?: array() as $row ) {
-			$out[] = self::format( $row );
+		$filter = implode( ' AND ', $where );
+		$total  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$landings_tbl} WHERE {$filter}", $params ) );
+		$rows   = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$landings_tbl} WHERE {$filter} ORDER BY updated_at DESC, id DESC LIMIT %d OFFSET %d",
+			array_merge( $params, array( max( 1, min( 200, $limit ) ), max( 0, $offset ) ) )
+		) );
+		$items = array();
+		if ( $rows ) {
+			$leads = Config::table( 'leads' );
+			$ids   = implode( ',', array_map( 'intval', array_column( $rows, 'id' ) ) );
+			$stats = $wpdb->get_results( $wpdb->prepare(
+				"SELECT landing_id, COUNT(*) AS total, SUM(status = 'new') AS pending FROM {$leads}
+				WHERE workspace_id = %d AND landing_id IN ({$ids}) GROUP BY landing_id", $workspace_id
+			), OBJECT_K );
+			foreach ( $rows as $row ) {
+				$items[] = self::format( $row ) + array(
+					'leadCount'    => (int) ( $stats[ $row->id ]->total ?? 0 ),
+					'newLeadCount' => (int) ( $stats[ $row->id ]->pending ?? 0 ),
+				);
+			}
 		}
-		return $out;
+		return compact( 'items', 'total' );
+	}
+
+	public static function options( int $workspace_id ): array {
+		global $wpdb;
+		$table = Config::table( 'landings' );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$table} WHERE workspace_id = %d ORDER BY updated_at DESC, id DESC", $workspace_id ) );
+		return array_map( static fn( $row ) => array( 'id' => (int) $row->id, 'name' => $row->name ), $rows );
 	}
 
 	/**
@@ -446,7 +535,7 @@ final class Landings {
 			return false;
 		}
 		$info = self::find_by_post_id( $wp_post_id );
-		if ( ! $info ) {
+		if ( ! $info || 'banned' === $info['status'] ) {
 			return false;
 		}
 		return Workspaces::can( (int) $info['workspaceId'], $user_id, 'editor' );
@@ -466,6 +555,13 @@ final class Landings {
 
 		$fields  = array();
 		$formats = array();
+		if ( array_key_exists( 'publishAt', $data ) || array_key_exists( 'expireAt', $data ) ) {
+			$fields = self::schedule( $data, $existing );
+			if ( is_wp_error( $fields ) ) {
+				return $fields;
+			}
+			$formats = array( '%s', '%s' );
+		}
 
 		if ( array_key_exists( 'name', $data ) ) {
 			$name = trim( sanitize_text_field( (string) $data['name'] ) );
@@ -476,30 +572,22 @@ final class Landings {
 			$formats[]      = '%s';
 		}
 
-		if ( array_key_exists( 'slug', $data ) ) {
-			$slug = sanitize_title( (string) $data['slug'] );
-			if ( '' === $slug || strlen( $slug ) < 2 || strlen( $slug ) > 80 ) {
-				return new WP_Error( 'lt_invalid_slug', '访问路径需为 2-80 位字母、数字或短横线。', array( 'status' => 400 ) );
-			}
-			$landings_tbl = Config::table( 'landings' );
-			$conflict     = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT id FROM {$landings_tbl} WHERE slug = %s AND id != %d LIMIT 1",
-					$slug,
-					$landing_id
-				)
-			);
-			if ( $conflict ) {
-				return new WP_Error( 'lt_slug_taken', '该访问路径已被占用，请更换一个。', array( 'status' => 409 ) );
+		if ( array_key_exists( 'slug', $data ) && $data['slug'] !== $existing['slug'] ) {
+			$slug = self::check_slug( (string) $data['slug'], $landing_id );
+			if ( is_wp_error( $slug ) ) {
+				return $slug;
 			}
 			$fields['slug'] = $slug;
 			$formats[]      = '%s';
 		}
 
 		if ( array_key_exists( 'status', $data ) ) {
+			if ( 'banned' === $existing['status'] ) {
+				return new WP_Error( 'lt_landing_banned', '该落地页已封禁，无法更改发布状态。', array( 'status' => 403 ) );
+			}
 			$status = (string) $data['status'];
-			if ( ! in_array( $status, array( 'draft', 'published', 'paused' ), true ) ) {
-				return new WP_Error( 'lt_invalid_status', '无效的落地页状态。', array( 'status' => 400 ) );
+			if ( ! in_array( $status, array( 'draft', 'paused' ), true ) ) {
+				return new WP_Error( 'lt_invalid_status', '此处仅可暂停或转为草稿，请通过发布入口上线。', array( 'status' => 400 ) );
 			}
 			$fields['status'] = $status;
 			$formats[]        = '%s';
@@ -537,11 +625,15 @@ final class Landings {
 
 		if ( array_key_exists( 'chrome', $data ) && is_array( $data['chrome'] ) ) {
 			$merged                = array_merge( self::default_chrome(), $existing['chrome'], $data['chrome'] );
+			$cta_url = Sanitizer::url( $merged['ctaUrl'] );
+			if ( 'minimal' === $merged['headerMode'] && ! empty( $merged['ctaLabel'] ) && ! $cta_url ) {
+				return new WP_Error( 'lt_invalid_cta', '请填写有效的页头按钮链接，例如 #contact 或完整网址。', array( 'status' => 400 ) );
+			}
 			$clean_chrome          = array(
 				'headerMode'       => in_array( $merged['headerMode'], array( 'none', 'minimal' ), true ) ? $merged['headerMode'] : 'none',
 				'brandName'        => mb_substr( sanitize_text_field( (string) $merged['brandName'] ), 0, 80 ),
 				'ctaLabel'         => mb_substr( sanitize_text_field( (string) $merged['ctaLabel'] ), 0, 40 ),
-				'ctaUrl'           => Sanitizer::url( (string) $merged['ctaUrl'] ),
+				'ctaUrl'           => $cta_url,
 				'footerMode'       => in_array( $merged['footerMode'], array( 'none', 'minimal' ), true ) ? $merged['footerMode'] : 'minimal',
 				'footerText'       => mb_substr( sanitize_text_field( (string) $merged['footerText'] ), 0, 160 ),
 				'showBadge'        => ! empty( $merged['showBadge'] ),
@@ -570,13 +662,16 @@ final class Landings {
 		if ( ! empty( $fields ) ) {
 			$fields['updated_at'] = Config::now();
 			$formats[]            = '%s';
-			$wpdb->update(
+			$saved = $wpdb->update(
 				Config::table( 'landings' ),
 				$fields,
 				array( 'id' => $landing_id, 'workspace_id' => $workspace_id ),
 				$formats,
 				array( '%d', '%d' )
 			);
+			if ( false === $saved ) {
+				return new WP_Error( 'lt_landing_update_failed', '保存落地页设置失败，请稍后重试。', array( 'status' => 500 ) );
+			}
 		}
 
 		if ( isset( $fields['name'] ) && ! empty( $existing['primaryPostId'] ) ) {
@@ -629,7 +724,7 @@ final class Landings {
 	}
 
 	/**
-	 * Permanently delete a landing page and all of its variants/posts.
+	 * Permanently delete a landing page, its variants/posts, release records and compiled static files on disk.
 	 */
 	public static function delete( int $workspace_id, int $landing_id ): bool {
 		global $wpdb;
@@ -643,42 +738,55 @@ final class Landings {
 			wp_delete_post( (int) $pid, true );
 		}
 		$wpdb->delete( $variants_tbl, array( 'landing_id' => $landing_id ), array( '%d' ) );
+		$wpdb->delete( Config::table( 'releases' ), array( 'landing_id' => $landing_id ), array( '%d' ) );
 		$wpdb->delete(
 			Config::table( 'landings' ),
 			array( 'id' => $landing_id, 'workspace_id' => $workspace_id ),
 			array( '%d', '%d' )
 		);
+
+		// Clean up compiled static HTML release snapshots on disk to prevent orphaned files.
+		$uuid = sanitize_file_name( (string) ( $existing['uuid'] ?? '' ) );
+		if ( '' !== $uuid ) {
+			$uploads = wp_get_upload_dir();
+			$base    = rtrim( (string) ( $uploads['basedir'] ?? '' ), '/\\' ) . '/lt-releases';
+			$dir     = $base . '/' . $uuid;
+			if ( is_dir( $dir ) && str_starts_with( (string) realpath( $dir ), (string) realpath( $base ) ) ) {
+				$it = new \RecursiveIteratorIterator(
+					new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ),
+					\RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ( $it as $f ) {
+					$f->isDir() ? @rmdir( $f->getPathname() ) : @unlink( $f->getPathname() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				}
+				@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			}
+		}
 		return true;
 	}
 
 	/**
-	 * Mark landing published & touch updated_at when its editor publishes.
+	 * The compiler activates the release only after the files are written.
 	 */
-	public static function mark_published( int $wp_post_id, string $title = '' ): void {
+	public static function publish_post( int $wp_post_id, string $title ): array|WP_Error {
 		global $wpdb;
 		$info = self::find_by_post_id( $wp_post_id );
 		if ( ! $info ) {
-			return;
+			return new WP_Error( 'lt_landing_not_found', '落地页不存在。', array( 'status' => 404 ) );
 		}
-		$data    = array(
-			'updated_at' => Config::now(),
-		);
-		$formats = array( '%s' );
-		if ( 'draft' === $info['status'] ) {
-			$data['status'] = 'published';
-			$formats[]      = '%s';
+		if ( (int) $info['primaryPostId'] === $wp_post_id && '' !== trim( $title ) && $info['name'] !== $title ) {
+			$saved = $wpdb->update(
+				Config::table( 'landings' ),
+				array( 'name' => mb_substr( sanitize_text_field( $title ), 0, 160 ) ),
+				array( 'id' => $info['id'], 'workspace_id' => $info['workspaceId'] ),
+				array( '%s' ),
+				array( '%d', '%d' )
+			);
+			if ( false === $saved ) {
+				return new WP_Error( 'lt_landing_title_failed', '项目名称保存失败。', array( 'status' => 500 ) );
+			}
 		}
-		if ( '' !== trim( $title ) ) {
-			$data['name'] = mb_substr( sanitize_text_field( $title ), 0, 160 );
-			$formats[]    = '%s';
-		}
-		$wpdb->update(
-			Config::table( 'landings' ),
-			$data,
-			array( 'id' => (int) $info['id'] ),
-			$formats,
-			array( '%d' )
-		);
+		return Moderation::submit_or_publish( $info['workspaceId'], $info['id'], get_current_user_id() );
 	}
 
 	/**
@@ -776,8 +884,8 @@ final class Landings {
 		$variants_tbl = Config::table( 'variants' );
 		$variants     = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$variants_tbl} WHERE landing_id = %d ORDER BY is_control DESC, id ASC",
-				$id
+				"SELECT * FROM {$variants_tbl} WHERE landing_id = %d ORDER BY (locale = %s) DESC, is_control DESC, id ASC",
+				$id, $row->default_locale
 			)
 		);
 
@@ -809,7 +917,7 @@ final class Landings {
 		$slug     = (string) $row->slug;
 		$revision = $primary_post_id > 0 ? max( 1, (int) get_post_meta( $primary_post_id, Tree::REVISION_KEY, true ) ) : 1;
 
-		return array(
+		$landing = array(
 			'id'              => $id,
 			'uuid'            => (string) $row->uuid,
 			'workspaceId'     => (int) $row->workspace_id,
@@ -818,6 +926,12 @@ final class Landings {
 			'publicUrl'       => Config::landing_url( $slug ),
 			'defaultLocale'   => (string) $row->default_locale,
 			'status'          => (string) $row->status,
+			'publishAt'       => (string) ( $row->publish_at ?? '' ),
+			'expireAt'        => (string) ( $row->expire_at ?? '' ),
+			'reviewStatus'    => (string) ( $row->review_status ?? 'none' ),
+			'reviewNote'      => (string) ( $row->review_note ?? '' ),
+			'submittedAt'     => (string) ( $row->submitted_at ?? '' ),
+			'reviewedAt'      => (string) ( $row->reviewed_at ?? '' ),
 			'activeReleaseId' => (int) ( $row->active_release_id ?? 0 ),
 			'abEnabled'       => ! empty( $row->ab_enabled ),
 			'primaryPostId'   => $primary_post_id,
@@ -831,6 +945,22 @@ final class Landings {
 			'createdAt'       => (string) $row->created_at,
 			'updatedAt'       => (string) $row->updated_at,
 		);
+		$landing['availability'] = self::availability( $landing );
+		return $landing;
+	}
+
+	private static function check_slug( string $value, int $except = 0 ): string|WP_Error {
+		global $wpdb;
+		$slug = strtolower( trim( $value ) );
+		if ( ! preg_match( '/^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$/D', $slug ) ) {
+			return new WP_Error( 'lt_invalid_slug', '路径需为 2 至 80 位英文字母、数字或短横线，首尾不能是短横线。', array( 'status' => 400 ) );
+		}
+		$slug  = sanitize_title( $slug );
+		$table = Config::table( 'landings' );
+		if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE slug = %s AND id != %d LIMIT 1", $slug, $except ) ) ) {
+			return new WP_Error( 'lt_slug_taken', '该访问路径已被占用，请更换一个。', array( 'status' => 409 ) );
+		}
+		return $slug;
 	}
 
 	private static function unique_slug( string $source ): string {

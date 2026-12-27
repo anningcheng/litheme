@@ -13,6 +13,7 @@
 namespace Litheme\Saas;
 
 use InvalidArgumentException;
+use Litheme\Commerce\Db;
 use Litheme\Core\ModuleRegistry;
 use Litheme\Core\Tree;
 use Litheme\Support\Sanitizer;
@@ -438,6 +439,7 @@ final class AiService {
 				'action'       => (string) $r->action,
 				'model'        => (string) $r->model,
 				'creditsDelta' => (int) $r->credits_delta,
+				'orderId'      => (int) ( $r->order_id ?? 0 ),
 				'status'       => (string) $r->status,
 				'createdAt'    => (string) $r->created_at,
 			);
@@ -445,7 +447,27 @@ final class AiService {
 		return $out;
 	}
 
+	public static function configured(): bool {
+		return '' !== self::api_key();
+	}
+
+	/**
+	 * Reusable structured JSON LLM caller for generation, rewriting, translation and moderation.
+	 *
+	 * @return array{model:string,data:array,usage:array{prompt:int,completion:int}}|WP_Error
+	 */
+	public static function call_structured_json( string $system, string $user ): array|WP_Error {
+		if ( '' === self::api_key() ) {
+			return new WP_Error( 'lt_ai_not_configured', '尚未配置 AI 接口密钥。' );
+		}
+		return self::call_llm_json( $system, $user );
+	}
+
 	private static function api_key(): string {
+		$from_settings = trim( (string) \Litheme\Core\Settings::get( 'saas_ai_api_key', '' ) );
+		if ( '' !== $from_settings ) {
+			return $from_settings;
+		}
 		$env = getenv( 'LITHEME_AI_API_KEY' );
 		if ( is_string( $env ) && '' !== trim( $env ) ) {
 			return trim( $env );
@@ -453,22 +475,71 @@ final class AiService {
 		return trim( (string) get_option( 'lt_saas_ai_api_key', '' ) );
 	}
 
+	/** Reads project the same monthly grant that the next locked balance change persists. */
+	public static function monthly_balance( object $workspace, array $tier ): array {
+		$month   = gmdate( 'Y-m' );
+		$monthly = max( 0, (int) $tier['monthlyAiCredits'] );
+		$prior   = (string) $workspace->ai_month;
+		$granted = (int) $workspace->ai_month_quota;
+		$pack    = (int) $workspace->ai_pack_balance;
+		$total   = (int) $workspace->ai_credits_balance;
+
+		// v1.7 stored the monthly grant marker in an option. Never reissue an already used grant.
+		if ( '' === $prior && get_option( 'lt_saas_ai_month_' . $workspace->id ) === $month ) {
+			$prior   = $month;
+			$granted = match ( $tier['tierCode'] ) {
+				'admin' => 9999,
+				'vip'   => 300,
+				default => Config::default_ai_credits(),
+			};
+		}
+		if ( $prior !== $month ) {
+			$total   = $pack + $monthly;
+			$granted = $monthly;
+		} elseif ( $monthly > $granted ) {
+			// An upgrade grants only the difference. Switching back and forth cannot refill credits.
+			$total  += $monthly - $granted;
+			$granted = $monthly;
+		}
+		return array(
+			'ai_month'           => $month,
+			'ai_month_quota'     => $granted,
+			'ai_pack_balance'    => max( $pack, min( 0, $total ) ),
+			'ai_credits_balance' => $total,
+		);
+	}
+
 	private static function reserve_credits( int $workspace_id, int $cost ): true|WP_Error {
 		global $wpdb;
-		$tbl     = Config::table( 'workspaces' );
-		$updated = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$tbl} SET ai_credits_balance = ai_credits_balance - %d, updated_at = %s WHERE id = %d AND ai_credits_balance >= %d",
-				$cost,
-				Config::now(),
-				$workspace_id,
-				$cost
-			)
-		);
-		if ( ! $updated ) {
-			return new WP_Error( 'lt_insufficient_ai_credits', '当前工作空间 AI 点数不足，请升级套餐或充值 AI 点数包。', array( 'status' => 403 ) );
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
 		}
-		return true;
+		$tbl  = Config::table( 'workspaces' );
+		$tier = QuotaGuard::tier_for_workspace( $workspace_id );
+		try {
+			return Db::tx(
+				static function () use ( $wpdb, $tbl, $workspace_id, $tier, $cost ) {
+					$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tbl} WHERE id = %d FOR UPDATE", $workspace_id ) );
+					if ( ! $row ) {
+						throw new \RuntimeException( '读取工作空间失败。' );
+					}
+					$fields = self::monthly_balance( $row, $tier );
+					$enough = $fields['ai_credits_balance'] >= $cost;
+					if ( $enough ) {
+						// Consume expiring credits first, then the purchased balance.
+						$fields['ai_credits_balance'] -= $cost;
+						$fields['ai_pack_balance']     = min( $fields['ai_pack_balance'], $fields['ai_credits_balance'] );
+					}
+					$fields['updated_at'] = Config::now();
+					if ( false === $wpdb->update( $tbl, $fields, array( 'id' => $workspace_id ) ) ) {
+						throw new \RuntimeException( '更新 AI 点数失败。' );
+					}
+					return $enough ? true : new WP_Error( 'lt_insufficient_ai_credits', 'AI 点数不足，可购买加油包、升级会员或等待下月刷新。', array( 'status' => 403 ) );
+				}
+			);
+		} catch ( \RuntimeException $e ) {
+			return new WP_Error( 'lt_db_error', $e->getMessage(), array( 'status' => 500 ) );
+		}
 	}
 
 	private static function log_ledger(
@@ -522,8 +593,10 @@ final class AiService {
 	}
 
 	private static function call_llm_json( string $system, string $user ): array|WP_Error {
-		$base  = rtrim( (string) ( getenv( 'LITHEME_AI_BASE_URL' ) ?: get_option( 'lt_saas_ai_base_url', 'https://api.openai.com/v1' ) ), '/' );
-		$model = (string) ( getenv( 'LITHEME_AI_MODEL' ) ?: get_option( 'lt_saas_ai_model', 'gpt-4o-mini' ) );
+		$base_setting  = trim( (string) \Litheme\Core\Settings::get( 'saas_ai_base_url', '' ) );
+		$model_setting = trim( (string) \Litheme\Core\Settings::get( 'saas_ai_model', '' ) );
+		$base  = rtrim( (string) ( $base_setting ?: getenv( 'LITHEME_AI_BASE_URL' ) ?: get_option( 'lt_saas_ai_base_url', 'https://api.openai.com/v1' ) ), '/' );
+		$model = (string) ( $model_setting ?: getenv( 'LITHEME_AI_MODEL' ) ?: get_option( 'lt_saas_ai_model', 'gpt-4o-mini' ) );
 		$resp  = wp_remote_post(
 			$base . '/chat/completions',
 			array(

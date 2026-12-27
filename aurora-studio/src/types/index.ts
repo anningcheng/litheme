@@ -121,6 +121,11 @@ export interface PublishResult {
   savedAt: string
   title: string
   setAsFront: boolean
+  publicUrl?: string
+  releaseError?: string
+  submittedForReview?: boolean
+  reviewStatus?: string
+  reviewMessage?: string
 }
 
 export interface HistorySnapshotMeta {
@@ -153,6 +158,7 @@ export interface SectionPreset {
 
 export interface SettingsGroup {
   id: string
+  category?: string
   title: string
   description: string
   icon: string
@@ -195,6 +201,9 @@ export interface SaasWorkspace {
   status: string
   tierCode?: string
   tierName?: string
+  membershipExpired?: boolean
+  features?: Record<string, boolean>
+  commissionRate: number
   storageUsedBytes: number
   storageLimitBytes: number
   landingCount: number
@@ -234,8 +243,17 @@ export interface SaasLanding {
   slug: string
   publicUrl: string
   defaultLocale: string
-  status: 'draft' | 'published' | 'paused' | 'banned'
+  status: 'draft' | 'pending_review' | 'published' | 'rejected' | 'paused' | 'banned'
+  availability?: 'draft' | 'pending_review' | 'published' | 'scheduled' | 'expired' | 'rejected' | 'paused' | 'banned'
+  publishAt?: string
+  expireAt?: string
+  reviewStatus?: 'none' | 'pending' | 'approved' | 'rejected'
+  reviewNote?: string
+  submittedAt?: string
+  reviewedAt?: string
   activeReleaseId?: number
+  leadCount?: number
+  newLeadCount?: number
   abEnabled?: boolean
   primaryPostId: number
   previewUrl: string
@@ -292,12 +310,13 @@ export interface SaasAnalyticsSummary {
   pv: number
   uv: number
   conversions: number
+  convertedVisitors: number
   conversionRate: number
   funnel: Array<{ depth: number; users: number; rate: number }>
   topClicks: Array<{ label: string; clicks: number }>
-  sources: Array<{ source: string; views: number; conversions: number; rate: number }>
+  sources: Array<{ source: string; views: number; uv: number; conversions: number; convertedVisitors: number; rate: number }>
   daily: Array<{ date: string; pv: number; conversions: number }>
-  variants: Array<{ variantKey: string; uv: number; conversions: number; rate: number }>
+  variants: Array<{ locale: string; variantKey: string; uv: number; conversions: number; convertedVisitors: number; rate: number }>
 }
 
 export interface SaasAbVariantRow {
@@ -312,6 +331,7 @@ export interface SaasAbVariantRow {
   status: string
   uv: number
   conversions: number
+  convertedVisitors: number
   rate: number
   uplift: number
   confidence: number
@@ -407,6 +427,79 @@ export interface SaasMediaItem {
   createdAt: string
 }
 
+export interface SaasSettlementItem {
+  id: number
+  orderId: number
+  orderNo: string
+  landingId: number
+  landingName: string
+  grossAmount: number
+  platformFee: number
+  netAmount: number
+  commissionRate: number
+  status: 'pending' | 'settled' | 'cancelled'
+  settleAt: string
+  settledAt: string
+  createdAt: string
+}
+
+export interface SaasEarningsOverview {
+  statementMonth: string
+  paymentsEnabled: boolean
+  withdrawEnabled: boolean
+  withdrawMode: 'manual' | 'auto'
+  commissionRate: number
+  settleDays: number
+  walletBalance: number
+  walletUrl: string
+  membershipUrl: string
+  availableGateways: Array<{ id: string; label: string; description: string; type: string }>
+  summary: {
+    orders: number
+    gross: number
+    fee: number
+    settled: number
+    pending: number
+  }
+  items: SaasSettlementItem[]
+}
+
+export interface SaasReadiness {
+  enabled: boolean
+  paymentsEnabled: boolean
+  gatewayCount: number
+  guestGatewayCount: number
+  reviewMode: 'manual' | 'ai_then_manual' | 'ai_auto' | 'off'
+  aiConfigured: boolean
+  prettyPermalinks: boolean
+}
+
+export interface SaasReviewQueueItem {
+  id: number
+  name: string
+  slug: string
+  status: string
+  reviewStatus: string
+  reviewNote: string
+  submittedAt: string
+  publicUrl: string
+  previewUrl: string
+  creatorId: number
+  creatorName: string
+  creatorEmail: string
+  riskScore: number
+  lastDecision: string
+  lastReasons: string[]
+  history: Array<{
+    id: number
+    decision: string
+    reviewerId: number
+    riskScore: number
+    note: string
+    createdAt: string
+  }>
+}
+
 export interface AppConfig {
   icons: Record<string,string>
   palette: string[]
@@ -420,6 +513,11 @@ export interface AppConfig {
   siteUrl: string
   appUrl?: string
   accountUrl?: string
+  walletUrl?: string
+  membershipUrl?: string
+  referralsUrl?: string
+  inviteUrl?: string
+  reviewsUrl?: string
   logoutUrl?: string
   settingsUrl: string
   builderUrl: string
@@ -427,6 +525,14 @@ export interface AppConfig {
   menusUrl: string
   canEditTheme: boolean
   isPlatformAdmin?: boolean
+  canCreateLandings?: boolean
+  accessMessage?: string
+  reviewRequired?: boolean
+  reviewMode?: string
+  paymentsEnabled?: boolean
+  allowZipExport?: boolean
+  pendingReviews?: number
+  commissionRate?: number
   editUrl: string
   version: string
   themeName?: string

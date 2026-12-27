@@ -129,6 +129,7 @@ final class MediaVault {
 		if ( ! wp_mkdir_p( $target_dir ) ) {
 			return new WP_Error( 'lt_mkdir_failed', '无法创建工作空间媒体目录。', array( 'status' => 500 ) );
 		}
+		self::harden_directory( rtrim( $uploads['basedir'], '/\\' ) . '/lt-tenants' );
 
 		// Re-encode non-animated raster images via WP_Image_Editor to strip EXIF/payloads.
 		if ( 'image/gif' !== $mime ) {
@@ -150,6 +151,10 @@ final class MediaVault {
 			$height      = (int) ( $saved['height'] ?? $height );
 			$mime        = (string) ( $saved['mime-type'] ?? $mime );
 		} else {
+			$raw_gif = @file_get_contents( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( ! is_string( $raw_gif ) || ! str_starts_with( $raw_gif, 'GIF8' ) || preg_match( '/<\?(?:php|=)/i', $raw_gif ) ) {
+				return new WP_Error( 'lt_unsafe_gif', 'GIF 文件格式异常或包含不安全脚本标签，已拦截。', array( 'status' => 400 ) );
+			}
 			if ( ! @copy( $tmp, $target_path ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 				return new WP_Error( 'lt_image_save_failed', '保存 GIF 文件失败。', array( 'status' => 500 ) );
 			}
@@ -227,6 +232,26 @@ final class MediaVault {
 		$wpdb->delete( $table, array( 'id' => $media_id, 'workspace_id' => $workspace_id ), array( '%d', '%d' ) );
 		Workspaces::adjust_storage( $workspace_id, -(int) $row->size_bytes );
 		return true;
+	}
+
+	/**
+	 * Ensure tenant upload / release directories cannot execute uploaded scripts or list directory contents.
+	 */
+	public static function harden_directory( string $base_dir ): void {
+		if ( ! is_dir( $base_dir ) ) {
+			return;
+		}
+		$htaccess = $base_dir . '/.htaccess';
+		if ( ! is_file( $htaccess ) ) {
+			@file_put_contents( // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				$htaccess,
+				"Options -Indexes\n<FilesMatch \"\\.(?:php[0-9]?|phtml|phar|shtml|cgi|pl|py|jsp|asp|sh)$\">\n\t<IfModule mod_authz_core.c>\n\t\tRequire all denied\n\t</IfModule>\n\t<IfModule !mod_authz_core.c>\n\t\tOrder allow,deny\n\t\tDeny from all\n\t</IfModule>\n</FilesMatch>\n"
+			);
+		}
+		$index = $base_dir . '/index.html';
+		if ( ! is_file( $index ) ) {
+			@file_put_contents( $index, '' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
 	}
 
 	private static function format( object $row ): array {

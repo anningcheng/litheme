@@ -40,7 +40,7 @@ import './modules/conversion'
     }
   } catch {}
 
-  if (!landingId || !beaconUrl || document.body.classList.contains('lt-preview-mode')) return
+  if (!landingId || !beaconUrl || document.body.classList.contains('lt-preview-mode') || document.body.classList.contains('lt-draft-preview')) return
 
   const send = (event: string, extra: Record<string, unknown> = {}) => {
     const payload = JSON.stringify({

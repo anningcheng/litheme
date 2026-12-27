@@ -41,16 +41,16 @@ function submit(){
           </n-alert>
         </template>
         <template v-else>
-          <div v-if="settings.slug" class="lt-panel-row">访问标识<span>/p/{{settings.slug}}</span></div>
-          <p class="lt-panel-note">点击应用后，标题修改将随下一次发布生效。更多 SEO 与访问路径可在工作台项目设置中调整。</p>
+          <div v-if="settings.permalink" class="lt-panel-note" style="overflow-wrap:anywhere">{{ settings.permalink }}</div>
+          <p class="lt-panel-note">发布时更新项目名称。搜索结果标题和访问路径可在工作台的项目设置中调整。</p>
         </template>
       </n-form>
       <n-divider/>
       <div class="lt-panel-row">页面编号<span>#{{pageId}}</span></div>
-      <div class="lt-panel-row">发布版本<span>v{{revision}}</span></div>
+      <div class="lt-panel-row">{{ mode === 'landing' ? '内容版本' : '发布版本' }}<span>v{{revision}}</span></div>
       <div class="lt-panel-row">模块数量<span>{{nodeCount}}</span></div>
       <n-button v-if="settings.permalink" tag="a" text type="primary" :href="settings.permalink" target="_blank" rel="noopener">
-        <template #icon><LtIcon name="external" :size="15"/></template>打开线上页面
+        <template #icon><LtIcon name="external" :size="15"/></template>{{ mode === 'landing' ? '打开已保存的页面' : '打开线上页面' }}
       </n-button>
       <n-divider/>
       <n-space vertical>

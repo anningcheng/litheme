@@ -25,7 +25,7 @@ import LandingChromeDrawer from './LandingChromeDrawer.vue'
 import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import AbTestDrawer from './AbTestDrawer.vue'
 import LtIcon from '@/components/LtIcon.vue'
-import { cleanForApi } from '@/lib/tree'
+import { childrenOf, cleanForApi } from '@/lib/tree'
 import { saasApi, setActiveWorkspaceId } from '@/services/api'
 import { useBuilderStore } from '@/stores/builder'
 import { useSettingsStore } from '@/stores/settings'
@@ -142,6 +142,13 @@ const displayPageTitle = computed(() => {
   return cleaned || raw
 })
 
+const currentVariantBadge = computed(() => {
+  const variants = activeLanding.value?.variants || []
+  if (variants.length <= 1) return ''
+  const cur = variants.find((v) => v.wpPostId === resolvedPageId.value)
+  return cur ? `${cur.locale} · 变体 ${cur.variantKey}` : ''
+})
+
 const savedDefinitions = computed<ModuleDefinition[]>(() =>
   store.savedModules.map((saved) => ({
     id: 'saved:' + saved.id,
@@ -252,6 +259,7 @@ function openAbDrawer(): void {
 }
 
 function onSwitchVariant(v: SaasAbVariantRow): void {
+  if (!canLeaveLanding()) return
   showAbDrawer.value = false
   emit('switch-variant', { wpPostId: v.wpPostId, previewUrl: v.previewUrl })
 }
@@ -445,7 +453,56 @@ function onPageSettingsSave(next: Partial<PageSettings>): void {
   message.success('页面设置已应用，发布页面后生效。', { duration: 1800 })
 }
 
-async function onPublish(): Promise<void> {
+const confirmLanding = ref(false)
+const publishedUrl = ref('')
+const reviewSubmittedMsg = ref('')
+const reviewRequired = computed(() => isLandingMode.value && !!config.reviewRequired)
+const toolsOpen = ref(false)
+const publicationNotes = computed(() => {
+  const chrome = activeLanding.value?.chrome
+  const anchors = new Set<string>()
+  const links = new Set<string>()
+  const warnings: string[] = []
+  let forms = 0
+  function visit(node: ModuleNode) {
+    const settings = node.settings
+    if (settings.anchor) anchors.add(settings.anchor)
+    if (node.type === 'lead-form' || node.type === 'waitlist-referral') forms++
+    if (node.type === 'button-group' || node.type === 'pricing') {
+      for (const item of settings.items || []) {
+        if (!item.link?.url) warnings.push(`按钮「${item.button || item.title}」未设置链接。`)
+        else links.add(item.link.url)
+      }
+    }
+    childrenOf(node).forEach(visit)
+  }
+  store.modules.forEach(visit)
+  if (chrome?.headerMode === 'minimal' && chrome.ctaLabel) links.add(chrome.ctaUrl || '#')
+  if (chrome?.stickyCtaEnabled) links.add(chrome.stickyCtaUrl || '#contact')
+  for (const url of links) {
+    if (url.startsWith('#') && !anchors.has(url.slice(1))) warnings.push(`未找到「${url}」对应的页面锚点。`)
+  }
+  return { forms, warnings }
+})
+
+function onPublish(): void {
+  if (!isLandingMode.value) {
+    void publishPage()
+    return
+  }
+  if (draft.value) {
+    message.warning('请先恢复或放弃上方的暂存草稿，再发布页面。')
+    return
+  }
+  if (!store.modules.length) {
+    message.warning('请先添加页面内容。')
+    if (leftDock.value !== 'add') toggleLeftDock('add')
+    return
+  }
+  confirmLanding.value = true
+}
+
+async function publishPage(): Promise<void> {
   // The canvas shows unsaved header/footer edits, so publishing includes them.
   if (!isLandingMode.value && settingsStore.dirty) {
     try {
@@ -455,10 +512,26 @@ async function onPublish(): Promise<void> {
       return
     }
   }
-  if (await bridge.publish()) {
-    emit('published')
-    if (store.dirty) saveDraft()
-    else discardDraft()
+  const result = await bridge.publish()
+  if (!result) return
+  if (store.dirty) saveDraft()
+  else discardDraft()
+  if (result.releaseError) return
+  confirmLanding.value = false
+  if (isLandingMode.value && result.submittedForReview) {
+    reviewSubmittedMsg.value = result.reviewMessage || '页面已提交内容审核，审核通过后将自动发布上线。'
+  } else if (isLandingMode.value && result.publicUrl) {
+    publishedUrl.value = result.publicUrl
+  }
+  emit('published')
+}
+
+async function copyPublishedLink() {
+  try {
+    await navigator.clipboard.writeText(publishedUrl.value)
+    message.success('已复制公开链接')
+  } catch {
+    message.info('请选中上方网址手动复制。')
   }
 }
 
@@ -512,7 +585,7 @@ function discardDraft(){
   try {sessionStorage.removeItem(draftKey.value)} catch {storageFailed=true}
 }
 function saveDraft(){
-  if(!store.hydrated || storageFailed || draft.value)return
+  if(loading.value || loadError.value || store.pageId !== resolvedPageId.value || !store.hydrated || storageFailed || draft.value)return
   if(!store.dirty){discardDraft();return}
   try {
     sessionStorage.setItem(draftKey.value,JSON.stringify(cleanForApi({modules:store.modules,pageSettings:store.pageSettings,revision:store.baseRevision})))
@@ -521,6 +594,19 @@ function saveDraft(){
     message.warning('浏览器暂存空间不足，请导出页面备份。')
   }
 }
+function canLeaveLanding(): boolean {
+  if (publishing.value) return false
+  if (loading.value || loadError.value || store.pageId !== resolvedPageId.value) return true
+  store.finishEdit(true)
+  saveDraft()
+  if (!store.dirty) return true
+  if (storageFailed || draft.value) {
+    return window.confirm('当前修改未能暂存。离开会丢失这些修改，确定继续？')
+  }
+  message.info('修改已暂存在当前标签页，再次打开此页面可恢复草稿。')
+  return true
+}
+
 async function restoreDraft(){
   const data=draft.value
   if(!data || !ready.value)return
@@ -554,6 +640,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 function onKeydown(event: KeyboardEvent): void {
   const key = event.key.toLowerCase()
+  if (confirmLanding.value || publishedUrl.value) {
+    if ((event.ctrlKey || event.metaKey) && key === 's') event.preventDefault()
+    return
+  }
   if(key==='k' && (event.ctrlKey||event.metaKey)) {event.preventDefault();openCommands();return}
   if(commandOpen.value || showImportExport.value || showHistory.value || event.isComposing || event.defaultPrevented)return
   const typing = isTypingTarget(event.target)
@@ -642,17 +732,59 @@ onBeforeUnmount(() => {
   <div class="lt-ve" :class="{ 'is-syncing': previewing, 'is-publishing': publishing, 'is-clean-preview': cleanPreview }">
     <CommandPalette v-model:show="commandOpen" :preview="cleanPreview" :busy="loading || !ready || publishing"
       @action="commandAction" @locate="commandLocate" @insert="commandInsert"/>
+    <n-modal v-if="isLandingMode" :show="confirmLanding || !!publishedUrl || !!reviewSubmittedMsg" preset="card"
+      :title="reviewSubmittedMsg ? '已提交内容审核' : publishedUrl ? '页面已发布' : (reviewRequired ? '确认提交上线审核' : '确认发布落地页')" style="width:min(94vw,520px)"
+      :closable="!publishing" :mask-closable="false" :close-on-esc="!publishing" @update:show="confirmLanding = false; publishedUrl = ''; reviewSubmittedMsg = ''">
+      <template v-if="reviewSubmittedMsg">
+        <n-alert type="info" style="margin-bottom: 12px">{{ reviewSubmittedMsg }}</n-alert>
+        <p>审核结果将通过站内「系统通知」发送给您。您可以在落地页项目列表随时查看审核状态。</p>
+      </template>
+      <template v-else-if="publishedUrl">
+        <n-input readonly :value="publishedUrl" />
+        <p>分享此链接后，可在工作台的「线索与通知」或「订单与收益」中查看访客提交与收款记录。</p>
+      </template>
+      <template v-else-if="confirmLanding">
+        <strong>{{ store.pageSettings.title }}</strong>
+        <p v-if="reviewRequired" style="overflow-wrap:anywhere">提交后将由 AI / 管理员进行合规审核，通过后发布到 {{ activeLanding?.publicUrl }}。</p>
+        <p v-else style="overflow-wrap:anywhere">发布后访客可以访问 {{ activeLanding?.publicUrl }}</p>
+        <p v-if="activeLanding && activeLanding.variants.length > 1">将一并处理此项目下所有启用的语言与 A/B 版本。</p>
+        <p v-if="publicationNotes.forms">当前画布包含 {{ publicationNotes.forms }} 个留资表单。</p>
+        <p v-else>
+          当前画布未找到留资表单。
+          <n-button text type="primary" :disabled="publishing" @click="confirmLanding = false; commandInsert('lead-form')">添加留资表单</n-button>
+        </p>
+        <n-alert v-if="publicationNotes.warnings.length" type="warning">
+          <div v-for="(warning, i) in publicationNotes.warnings" :key="i">{{ warning }}</div>
+        </n-alert>
+      </template>
+      <template #footer>
+        <div class="lt-row-actions">
+          <template v-if="reviewSubmittedMsg">
+            <n-button type="primary" @click="reviewSubmittedMsg = ''">知道了</n-button>
+          </template>
+          <template v-else-if="publishedUrl">
+            <n-button @click="publishedUrl = ''">继续编辑</n-button>
+            <n-button tag="a" target="_blank" rel="noopener" :href="publishedUrl">打开页面</n-button>
+            <n-button type="primary" @click="copyPublishedLink">复制链接</n-button>
+          </template>
+          <template v-else>
+            <n-button :disabled="publishing" @click="confirmLanding = false">返回编辑</n-button>
+            <n-button type="primary" :loading="publishing" @click="publishPage">{{ reviewRequired ? '确认提交审核' : '确认发布' }}</n-button>
+          </template>
+        </div>
+      </template>
+    </n-modal>
     <div v-if="draft" class="lt-draft">
       {{draft.revision===store.revision?'发现未发布的草稿':'页面版本已更新，发现旧版草稿'}}
       <n-button size="small" type="primary" :disabled="!ready" @click="restoreDraft">恢复草稿</n-button>
       <n-button size="small" @click="discardDraft">放弃</n-button>
     </div>
-    <header class="lt-ve__header">
+    <header class="lt-ve__header" :class="{ 'lt-landing-tools': isLandingMode }">
       <div class="lt-ve__left">
         <a v-if="logoUrl && !isLandingMode" :href="brandUrl" class="lt-ve__logo-link" target="_blank" rel="noopener noreferrer">
           <img :src="logoUrl" alt="Litheme" class="lt-ve__logo">
         </a>
-        <ToolButton v-if="isLandingMode" icon="arrow-left" label="返回落地页工作台" @click="emit('exit')"/>
+        <ToolButton v-if="isLandingMode" icon="arrow-left" label="返回落地页工作台" :disabled="publishing" @click="canLeaveLanding() && emit('exit')"/>
         <ToolButton v-else icon="arrow-left" label="退出到页面列表" tag="a" :href="config.pagesUrl"/>
         <n-divider vertical/>
         <n-button type="primary" class="lt-ve__add-btn" aria-label="添加模块" :aria-expanded="leftDock==='add'" @click="toggleLeftDock('add')">
@@ -668,6 +800,9 @@ onBeforeUnmount(() => {
           :disabled="!store.canRedo || previewing" @click="bridge.redo()"/>
         <n-button v-if="displayPageTitle" quaternary class="lt-page-name" :title="store.pageSettings.title" @click="togglePageSettings">
           <span>{{displayPageTitle}}</span>
+        </n-button>
+        <n-button v-if="isLandingMode && currentVariantBadge" size="tiny" secondary type="info" title="切换或管理 A/B 变体与语言" @click="openAbDrawer">
+          {{ currentVariantBadge }}
         </n-button>
       </div>
       <n-tabs v-model:value="device" type="segment" class="lt-ve__devices" aria-label="预览设备" size="small">
@@ -685,31 +820,44 @@ onBeforeUnmount(() => {
           </template>
           查找模块、定位页面内容或执行操作
         </n-tooltip>
-        <n-button
-          v-if="isLandingMode && activeLanding"
-          secondary
-          type="primary"
-          @click="openAiDrawer"
-        >
-          <template #icon><LtIcon name="wand-sparkles" :size="15"/></template>
-          <span class="lt-wide-label">AI 助手</span>
-        </n-button>
-        <ToolButton v-if="isLandingMode && activeLanding" label="A/B 测试与多语言变体" icon="split" :active="showAbDrawer" @click="openAbDrawer"/>
-        <ToolButton v-if="isLandingMode && activeLanding" label="设计令牌 (换肤)" icon="palette" :active="showTokensDrawer" @click="openTokensDrawer"/>
-        <ToolButton v-if="isLandingMode && activeLanding" label="单页导航与转化条" icon="panel-top" :active="showLandingChrome" @click="openLandingChromeDrawer"/>
-        <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
-        <n-button quaternary aria-label="导入导出" class="lt-transfer-trigger" @click="showImportExport=true">
-          <template #icon><LtIcon name="download" :size="16"/></template><span class="lt-wide-label">导入导出</span>
-        </n-button>
-        <ToolButton label="打开前台" icon="external" tag="a" :href="store.pageSettings.permalink || config.siteUrl" target="_blank" rel="noopener"/>
-        <ToolButton label="页面设置" icon="settings" :active="showPageSettings" @click="togglePageSettings"/>
+        <template v-if="isLandingMode">
+          <n-button secondary type="primary" aria-label="AI 助手" @click="openAiDrawer">
+            <template #icon><LtIcon name="wand" :size="15"/></template>
+            <span class="lt-wide-label">AI 助手</span>
+          </n-button>
+          <n-button quaternary aria-label="页面配色与字体" @click="openTokensDrawer">
+            <template #icon><LtIcon name="palette" :size="16"/></template>
+            <span class="lt-wide-label">外观</span>
+          </n-button>
+          <n-popover v-model:show="toolsOpen" trigger="click" placement="bottom-end">
+            <template #trigger>
+              <n-button quaternary aria-label="页面工具">更多 <LtIcon name="chevron-down" :size="14"/></n-button>
+            </template>
+            <div class="lt-project-menu" @click="toolsOpen = false">
+              <n-button text @click="togglePageSettings">页面设置</n-button>
+              <n-button text @click="openLandingChromeDrawer">页头、页脚与悬浮按钮</n-button>
+              <n-button text @click="openAbDrawer">A/B 测试与多语言</n-button>
+              <n-button text @click="showHistory = true">历史版本</n-button>
+              <n-button text @click="showImportExport = true">导入导出</n-button>
+              <n-button text tag="a" :href="activeLanding?.publicUrl" target="_blank" rel="noopener">打开已保存的页面</n-button>
+            </div>
+          </n-popover>
+        </template>
+        <template v-else>
+          <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
+          <n-button quaternary aria-label="导入导出" class="lt-transfer-trigger" @click="showImportExport=true">
+            <template #icon><LtIcon name="download" :size="16"/></template><span class="lt-wide-label">导入导出</span>
+          </n-button>
+          <ToolButton label="打开前台" icon="external" tag="a" :href="store.pageSettings.permalink || config.siteUrl" target="_blank" rel="noopener"/>
+          <ToolButton label="页面设置" icon="settings" :active="showPageSettings" @click="togglePageSettings"/>
+        </template>
         <n-divider vertical/>
         <n-button secondary type="primary" aria-label="切换预览" @click="setCleanPreviewMode(!cleanPreview)">
           <template #icon><LtIcon name="eye" :size="16"/></template>{{cleanPreview?'返回编辑':'预览'}}
         </n-button>
         <n-button type="primary" class="lt-ve__publish" :loading="publishing" :disabled="loading || !ready || publishing" @click="onPublish">
           <template #icon><LtIcon :name="store.dirty?'upload':'check'" :size="16"/></template>
-          {{publishing?'发布中':'发布页面'}}
+          {{ publishing ? '处理中' : (reviewRequired ? '提交审核' : '发布页面') }}
         </n-button>
       </div>
     </header>

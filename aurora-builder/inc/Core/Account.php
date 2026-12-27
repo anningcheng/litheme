@@ -271,6 +271,9 @@ final class Account {
 		$items['wallet'] = [ 'wallet', '我的钱包', '资产' ];
 		$items['orders'] = [ 'receipt', '我的订单', '资产' ];
 		$items['membership'] = [ 'crown', '会员中心', '资产' ];
+		if ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::enabled() ) {
+			$items['landings'] = [ 'layout-dashboard', '我的落地页', '资产' ];
+		}
 		$items['cards'] = [ 'ticket', '我的卡密', '资产' ];
 		$items['points'] = [ 'coins', '我的积分', '资产' ];
 		$items['referrals'] = [ 'share-2', '推广中心', '资产' ];
@@ -281,8 +284,11 @@ final class Account {
 		$messages = self::messages_unread( $uid );
 		$menu = [];
 		foreach ( $items as $key => [ $icon, $label, $group ] ) {
+			$url = 'landings' === $key && class_exists( \Litheme\Saas\Config::class )
+				? \Litheme\Saas\Config::app_url()
+				: self::url( $key );
 			$link = [
-				'icon' => $icon, 'label' => $label, 'url' => self::url( $key ),
+				'icon' => $icon, 'label' => $label, 'url' => $url,
 				'group' => $group, 'full' => ! in_array( $key, self::VUE_MEMBER, true ),
 			];
 			if ( $key === 'notifications' && $unread ) $link['badge'] = (int) $unread;
@@ -450,7 +456,13 @@ final class Account {
 			'pointsPageUrl' => self::url( 'points' ),
 			'referralsUrl' => self::url( 'referrals' ),
 			'shopUrl' => add_query_arg( 'lt_shop', '1', home_url( '/' ) ),
+			'landingsUrl' => ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::enabled() ) ? \Litheme\Saas\Config::app_url() : '',
 			'affiliateEnabled' => self::affiliate_enabled(),
+			'withdrawEnabled' => self::affiliate_enabled() || ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::enabled() && \Litheme\Saas\Config::withdraw_enabled() ),
+			'withdrawMethods' => [ 'wechat' => '微信', 'alipay' => '支付宝', 'bank' => '银行卡', 'paypal' => 'PayPal' ],
+			'pendingSettlement' => 0,
+			'pendingSettlementLabel' => self::money( 0 ),
+			'withdrawals' => [],
 			'minWithdraw' => self::setting_money( 'affiliate_min_withdraw', 10 ),
 			'prev' => '',
 			'next' => '',
@@ -507,6 +519,42 @@ final class Account {
 				$data['pointsEnabled'] = false;
 			}
 		}
+		if ( class_exists( \Litheme\Saas\Settlements::class ) ) {
+			try {
+				$pending = \Litheme\Saas\Settlements::pending_for_user( $uid );
+				$data['pendingSettlement'] = $pending;
+				$data['pendingSettlementLabel'] = self::money( $pending );
+			} catch ( \Throwable $e ) {
+				// Ignore before table upgrade.
+			}
+		}
+		if ( ! empty( $data['withdrawEnabled'] ) ) {
+			global $wpdb;
+			$wd_tbl = \Litheme\Commerce\Db::table( 'withdrawals' );
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wd_tbl ) ) === $wd_tbl ) {
+				$wd_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wd_tbl} WHERE user_id = %d ORDER BY id DESC LIMIT 10", $uid ) );
+				$m_labels = $data['withdrawMethods'];
+				$s_labels = [
+					'pending'    => '待人工审核',
+					'queued'     => '待自动打款',
+					'processing' => '渠道对账中',
+					'paid'       => '已打款',
+					'rejected'   => '已退回',
+				];
+				foreach ( $wd_rows ?: [] as $w ) {
+					$data['withdrawals'][] = [
+						'id' => (int) $w->id,
+						'amount_label' => self::money( (int) $w->amount ),
+						'method_label' => $m_labels[ (string) $w->method ] ?? (string) $w->method,
+						'account_info' => (string) $w->account_info,
+						'status' => (string) $w->status,
+						'status_label' => $s_labels[ (string) $w->status ] ?? (string) $w->status,
+						'note' => (string) $w->note,
+						'date' => self::date_label( (string) $w->created_at ),
+					];
+				}
+			}
+		}
 		return $data;
 	}
 
@@ -514,7 +562,7 @@ final class Account {
 		$status = (string) ( $order['status'] ?? '' );
 		$item_type = (string) ( $order['item_type'] ?? '' );
 		$type_labels = [
-			'card' => '卡密商品', 'membership' => '会员方案', 'read' => '付费阅读',
+			'card' => '卡密商品', 'workspace_pack' => '工作空间权益包', 'membership' => '会员方案', 'landing' => '落地页商品', 'read' => '付费阅读',
 			'copy' => '付费复制', 'download' => '付费下载', 'block' => '付费内容',
 		];
 		$status_labels = [ 'pending' => '待支付', 'paid' => '已支付', 'cancelled' => '已取消', 'refunded' => '已退款' ];
@@ -643,6 +691,7 @@ final class Account {
 			'membershipAvailable' => self::service( 'Memberships' ),
 			'membershipNotice' => '',
 			'activeMembership' => null,
+			'showCreatorBenefits' => class_exists( \Litheme\Saas\QuotaGuard::class ) && \Litheme\Saas\Config::enabled(),
 			'plans' => [],
 			'buyUrl' => add_query_arg( 'lt_buy', '1', home_url( '/' ) ),
 			'purchaseNonce' => wp_create_nonce( 'lt_purchase' ),
@@ -671,6 +720,7 @@ final class Account {
 					'days_left' => max( 0, (int) ( $active['days_left'] ?? 0 ) ),
 				];
 			}
+			$group_names = self::service( 'Groups' ) ? array_column( \Litheme\Commerce\Groups::all(), 'name', 'id' ) : [];
 			foreach ( (array) Memberships::plans( true ) as $plan ) {
 				if ( ! is_array( $plan ) ) continue;
 				$features = $plan['feature_list'] ?? null;
@@ -695,6 +745,8 @@ final class Account {
 					'badge' => (string) ( $plan['badge'] ?? '' ),
 					'features' => $features,
 					'discount_rate' => (int) ( $plan['discount_rate'] ?? 100 ),
+					'resourceGroup' => $group_names[ $plan['group_id'] ] ?? '',
+					'creatorBenefits' => $data['showCreatorBenefits'] ? \Litheme\Saas\QuotaGuard::vip_benefits( $plan ) : [],
 					'is_current' => ! empty( $data['activeMembership'] ) && (int) $data['activeMembership']['plan_id'] === (int) ( $plan['id'] ?? 0 ),
 				];
 			}
@@ -885,7 +937,7 @@ final class Account {
 				'balanceLabel' => self::money( $balance ),
 				'open' => $enabled && $balance >= $min_withdraw,
 			],
-			'methods' => [ 'wechat' => '微信', 'alipay' => '支付宝', 'bank' => '银行卡' ],
+			'methods' => [ 'wechat' => '微信', 'alipay' => '支付宝', 'bank' => '银行卡', 'paypal' => 'PayPal' ],
 		];
 		if ( ! $available ) {
 			$data['referralsNotice'] = '推广服务尚未启用。';
@@ -981,8 +1033,12 @@ final class Account {
 						'account_info' => (string) self::val( $row, 'account_info', '' ),
 						'status' => $status,
 						'status_label' => match ( $status ) {
-							'paid' => '已打款', 'rejected' => '已拒绝', 'pending' => '审核中',
-							default => $status !== '' ? $status : '审核中',
+							'paid' => '已打款',
+							'rejected' => '已退回',
+							'queued' => '待自动打款',
+							'processing' => '渠道对账中',
+							'pending' => '待人工审核',
+							default => $status !== '' ? $status : '待人工审核',
 						},
 						'note' => (string) self::val( $row, 'note', '' ),
 						'date' => self::date_label( self::val( $row, 'created_at', '' ) ),
@@ -1443,6 +1499,37 @@ final class Account {
 				break;
 
 			case 'wallet':
+				if ( $action === 'request_withdraw' ) {
+					$amount = class_exists( Money::class ) ? Money::parse( self::field( 'amount' ) ) : null;
+					if ( $amount === null || $amount <= 0 ) {
+						$error = '请输入正确的提现金额（最多两位小数）。';
+						break;
+					}
+					$method = self::field( 'method' );
+					if ( ! in_array( $method, [ 'wechat', 'alipay', 'bank', 'paypal' ], true ) ) {
+						$error = '请选择提现方式。';
+						break;
+					}
+					$account = trim( self::field( 'account' ) );
+					if ( $account === '' ) {
+						$error = '请填写收款账号信息。';
+						break;
+					}
+					if ( mb_strlen( $account ) > 200 ) {
+						$error = '收款账号信息最多 200 个字。';
+						break;
+					}
+					$result = self::call( 'Wallet', 'request_withdrawal', [ $id, $amount, $method, $account ] );
+					if ( is_wp_error( $result ) ) {
+						$error = $result->get_error_message();
+						break;
+					}
+					$notice = is_array( $result ) && 'queued' === ( $result['status'] ?? '' )
+						? '提现申请已进入自动打款队列，对应余额已冻结。'
+						: '提现申请已提交，对应余额已冻结，请等待后台审核打款。';
+					$saved = is_array( $result ) && 'queued' === ( $result['status'] ?? '' ) ? 'withdraw_queued' : 'withdraw';
+					break;
+				}
 				if ( $action !== '' && $action !== 'redeem_voucher' ) {
 					$error = '无效的操作。';
 					break;
@@ -1520,7 +1607,7 @@ final class Account {
 					break;
 				}
 				$method = self::field( 'method' );
-				if ( ! in_array( $method, [ 'wechat', 'alipay', 'bank' ], true ) ) {
+				if ( ! in_array( $method, [ 'wechat', 'alipay', 'bank', 'paypal' ], true ) ) {
 					$error = '请选择提现方式。';
 					break;
 				}
@@ -1542,7 +1629,10 @@ final class Account {
 					$error = '提现申请提交失败，请稍后重试。';
 					break;
 				}
-				$notice = '提现申请已提交，请等待审核。';
+				$notice = 'queued' === ( $result['status'] ?? '' )
+					? '提现申请已进入自动打款队列，对应余额已冻结。'
+					: '提现申请已提交，请等待审核。';
+				$saved = 'queued' === ( $result['status'] ?? '' ) ? 'withdraw_queued' : '1';
 				break;
 
 			case 'messages':
@@ -1691,10 +1781,17 @@ final class Account {
 			'profile' => [ '1' => '资料已保存。' ],
 			'security' => [ '1' => '密码已更新。', 'bind' => '手机号已绑定。' ],
 			'favorites' => [ '1' => '已取消收藏。' ],
-			'wallet' => [ '1' => '代金券兑换成功，余额已更新。' ],
+			'wallet' => [
+				'1'               => '代金券兑换成功，余额已更新。',
+				'withdraw'        => '提现申请已提交，对应余额已冻结，请等待后台审核打款。',
+				'withdraw_queued' => '提现申请已进入自动打款队列，对应余额已冻结。',
+			],
 			'orders' => [ '1' => '操作已完成。', 'cancel' => '订单已取消。' ],
 			'points' => [ '1' => '积分兑换成功，余额已更新。' ],
-			'referrals' => [ '1' => '提现申请已提交，请等待审核。' ],
+			'referrals' => [
+				'1'               => '提现申请已提交，请等待审核。',
+				'withdraw_queued' => '提现申请已进入自动打款队列，对应余额已冻结。',
+			],
 			'messages' => [ '1' => '操作已完成。', 'message' => '私信已发送。' ],
 			'following' => [ '1' => '操作已完成。', 'follow' => '已关注。', 'unfollow' => '已取消关注。' ],
 			'membership' => [ '1' => '操作已完成。' ],

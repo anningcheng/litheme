@@ -444,6 +444,9 @@ final class Rest {
 		}
 		$is_landing = $post && class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::CPT_LANDING === $post->post_type;
 		$set_front  = $is_landing ? false : ( isset( $settings['setAsFront'] ) ? Sanitizer::bool( $settings['setAsFront'] ) : self::is_front_page( $post_id ) );
+		if ( $is_landing && ! $tree ) {
+			return new WP_Error( 'lt_landing_empty', '请添加页面内容后再发布。', array( 'status' => 422 ) );
+		}
 		if ( ! $is_landing && $set_front !== self::is_front_page( $post_id ) && ! current_user_can( 'manage_options' ) ) {
 			return new WP_Error( 'lt_forbidden', '无权更改站点首页。', array( 'status' => 403 ) );
 		}
@@ -464,12 +467,10 @@ final class Rest {
 			}
 		}
 
-		if ( $is_landing ) {
-			\Litheme\Saas\Landings::mark_published( $post_id, $title );
-		} elseif ( $set_front ) {
+		if ( $set_front ) {
 			update_option( 'show_on_front', 'page' );
 			update_option( 'page_on_front', $post_id );
-		} elseif ( self::is_front_page( $post_id ) ) {
+		} elseif ( ! $is_landing && self::is_front_page( $post_id ) ) {
 			update_option( 'show_on_front', 'posts' );
 			update_option( 'page_on_front', 0 );
 		}
@@ -478,8 +479,21 @@ final class Rest {
 		update_post_meta( $post_id, Tree::REVISION_KEY, $new_revision );
 		Tree::push_snapshot( $post_id, $tree, $new_revision, $title );
 		do_action( 'lt_page_published', $post_id, $tree );
+		$publication = array();
 		if ( $is_landing ) {
-			do_action( 'lt_landing_published', $post_id, $tree );
+			// The revision is persisted even if compilation/moderation fails. Return it so a retry uses the correct base.
+			$release = \Litheme\Saas\Landings::publish_post( $post_id, $title );
+			if ( is_wp_error( $release ) ) {
+				$publication['releaseError'] = $release->get_error_message();
+			} else {
+				$publication['publicUrl']          = $release['publicUrl'] ?? '';
+				$publication['submittedForReview'] = ! empty( $release['submittedForReview'] );
+				$publication['reviewStatus']       = (string) ( $release['reviewStatus'] ?? 'approved' );
+				$publication['reviewMessage']      = (string) ( $release['reviewMessage'] ?? '' );
+				if ( empty( $release['submittedForReview'] ) ) {
+					do_action( 'lt_landing_published', $post_id, $tree );
+				}
+			}
 		}
 
 		return new WP_REST_Response(
@@ -488,7 +502,7 @@ final class Rest {
 				'savedAt'    => current_time( 'c' ),
 				'title'      => $title,
 				'setAsFront' => $is_landing ? false : self::is_front_page( $post_id ),
-			),
+			) + $publication,
 			200
 		);
 	}

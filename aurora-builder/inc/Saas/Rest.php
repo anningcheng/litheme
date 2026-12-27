@@ -20,14 +20,23 @@ defined( 'ABSPATH' ) || exit;
 final class Rest {
 
 	public static function boot(): void {
-		if ( ! Config::enabled() ) {
-			return;
-		}
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 	}
 
 	public static function register_routes(): void {
 		$ns = CoreRest::NS;
+		register_rest_route(
+			$ns,
+			'/saas/admin/readiness',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => array( self::class, 'require_admin' ),
+				'callback'            => array( Config::class, 'readiness' ),
+			)
+		);
+		if ( ! Config::enabled() ) {
+			return;
+		}
 
 		// Workspaces
 		register_rest_route(
@@ -167,44 +176,6 @@ final class Rest {
 				'methods'             => 'POST',
 				'permission_callback' => self::guard( 'editor' ),
 				'callback'            => array( self::class, 'rollback_release' ),
-			)
-		);
-
-		// Custom Domains
-		register_rest_route(
-			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/domains',
-			array(
-				array(
-					'methods'             => 'GET',
-					'permission_callback' => self::guard( 'viewer' ),
-					'callback'            => array( self::class, 'list_domains' ),
-				),
-				array(
-					'methods'             => 'POST',
-					'permission_callback' => self::guard( 'admin' ),
-					'callback'            => array( self::class, 'create_domain' ),
-				),
-			)
-		);
-
-		register_rest_route(
-			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/domains/(?P<did>\d+)/verify',
-			array(
-				'methods'             => 'POST',
-				'permission_callback' => self::guard( 'admin' ),
-				'callback'            => array( self::class, 'verify_domain' ),
-			)
-		);
-
-		register_rest_route(
-			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/domains/(?P<did>\d+)',
-			array(
-				'methods'             => 'DELETE',
-				'permission_callback' => self::guard( 'admin' ),
-				'callback'            => array( self::class, 'delete_domain' ),
 			)
 		);
 
@@ -363,48 +334,69 @@ final class Rest {
 			)
 		);
 
-		// Billing, Plans & Tenant Direct Merchant Accounts
+		// Creator Earnings & Settlements
 		register_rest_route(
 			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/billing',
+			'/saas/workspaces/(?P<wid>\d+)/earnings',
 			array(
 				'methods'             => 'GET',
 				'permission_callback' => self::guard( 'viewer' ),
-				'callback'            => array( self::class, 'get_billing' ),
+				'callback'            => array( self::class, 'get_earnings' ),
 			)
 		);
 
 		register_rest_route(
 			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/billing/activate',
+			'/saas/workspaces/(?P<wid>\d+)/earnings/statement',
 			array(
-				'methods'             => 'POST',
+				'methods'             => 'GET',
 				'permission_callback' => self::guard( 'owner' ),
-				'callback'            => array( self::class, 'activate_plan' ),
+				'callback'            => array( self::class, 'earnings_statement' ),
+			)
+		);
+
+		// Platform Admin Moderation Queue
+		register_rest_route(
+			$ns,
+			'/saas/admin/reviews',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => array( self::class, 'require_admin' ),
+				'callback'            => array( self::class, 'admin_list_reviews' ),
 			)
 		);
 
 		register_rest_route(
 			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/billing/merchants',
+			'/saas/admin/reviews/(?P<lid>\d+)/(?P<decision>approve|reject|ban)',
 			array(
 				'methods'             => 'POST',
-				'permission_callback' => self::guard( 'admin' ),
-				'callback'            => array( self::class, 'save_tenant_merchant' ),
+				'permission_callback' => array( self::class, 'require_admin' ),
+				'callback'            => array( self::class, 'admin_decide_review' ),
+			)
+		);
+
+		// Public Lead Capture, In-Page Checkout & Beacon Telemetry
+		register_rest_route(
+			$ns,
+			'/public/payment-methods',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => '__return_true',
+				'callback'            => array( self::class, 'public_payment_methods' ),
 			)
 		);
 
 		register_rest_route(
 			$ns,
-			'/saas/workspaces/(?P<wid>\d+)/billing/merchants/(?P<mid>\d+)',
+			'/public/landing-orders',
 			array(
-				'methods'             => 'DELETE',
-				'permission_callback' => self::guard( 'admin' ),
-				'callback'            => array( self::class, 'delete_tenant_merchant' ),
+				'methods'             => 'POST',
+				'permission_callback' => '__return_true',
+				'callback'            => array( self::class, 'public_create_landing_order' ),
 			)
 		);
 
-		// Public Lead Capture & Beacon Telemetry
 		register_rest_route(
 			$ns,
 			'/public/leads',
@@ -428,11 +420,31 @@ final class Rest {
 		// Template library
 		register_rest_route(
 			$ns,
+			'/saas/templates/from-landing',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( self::class, 'require_admin' ),
+				'callback'            => array( self::class, 'save_template' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
 			'/saas/templates',
 			array(
 				'methods'             => 'GET',
 				'permission_callback' => array( self::class, 'require_login' ),
 				'callback'            => array( self::class, 'list_templates' ),
+			)
+		);
+
+		register_rest_route(
+			$ns,
+			'/saas/workspaces/(?P<wid>\d+)/templates/(?P<tid>\d+)/preview',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => self::guard( 'viewer' ),
+				'callback'            => array( self::class, 'preview_template' ),
 			)
 		);
 
@@ -478,6 +490,16 @@ final class Rest {
 	public static function require_login(): true|WP_Error {
 		if ( ! is_user_logged_in() ) {
 			return new WP_Error( 'lt_unauthorized', '请先登录。', array( 'status' => 401 ) );
+		}
+		return true;
+	}
+
+	public static function require_admin(): true|WP_Error {
+		if ( ! is_user_logged_in() ) {
+			return new WP_Error( 'lt_unauthorized', '请先登录。', array( 'status' => 401 ) );
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'lt_forbidden', '需要管理员权限。', array( 'status' => 403 ) );
 		}
 		return true;
 	}
@@ -569,10 +591,13 @@ final class Rest {
 
 	public static function list_landings( WP_REST_Request $request ): WP_REST_Response {
 		$wid    = (int) $request['wid'];
+		if ( 'options' === $request->get_param( 'fields' ) ) {
+			return new WP_REST_Response( array( 'items' => Landings::options( $wid ) ), 200 );
+		}
 		$search = is_string( $request->get_param( 'search' ) ) ? (string) $request->get_param( 'search' ) : '';
 		$status = is_string( $request->get_param( 'status' ) ) ? (string) $request->get_param( 'status' ) : '';
 		return new WP_REST_Response(
-			array( 'items' => Landings::list_for_workspace( $wid, $search, $status ) ),
+			Landings::list_for_workspace( $wid, $search, $status, (int) ( $request->get_param( 'limit' ) ?? 200 ), (int) $request->get_param( 'offset' ) ),
 			200
 		);
 	}
@@ -629,11 +654,12 @@ final class Rest {
 	}
 
 	public static function publish_release( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$res = StaticCompiler::publish_release( (int) $request['wid'], (int) $request['lid'], get_current_user_id() );
+		$res = Moderation::submit_or_publish( (int) $request['wid'], (int) $request['lid'], get_current_user_id() );
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}
-		return new WP_REST_Response( array( 'item' => $res ), 201 );
+		$code = ! empty( $res['submittedForReview'] ) ? 202 : 201;
+		return new WP_REST_Response( array( 'item' => $res ), $code );
 	}
 
 	public static function rollback_release( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -642,41 +668,6 @@ final class Rest {
 			return $res;
 		}
 		return new WP_REST_Response( $res, 200 );
-	}
-
-	public static function list_domains( WP_REST_Request $request ): WP_REST_Response {
-		return new WP_REST_Response( array( 'items' => Domains::list_for_workspace( (int) $request['wid'] ) ), 200 );
-	}
-
-	public static function create_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$params = $request->get_json_params();
-		$params = is_array( $params ) ? $params : array();
-		$res    = Domains::create(
-			(int) $request['wid'],
-			(int) ( $params['landingId'] ?? 0 ),
-			(string) ( $params['hostname'] ?? '' ),
-			(string) ( $params['region'] ?? 'global' )
-		);
-		if ( is_wp_error( $res ) ) {
-			return $res;
-		}
-		return new WP_REST_Response( array( 'item' => $res ), 201 );
-	}
-
-	public static function verify_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$res = Domains::verify( (int) $request['wid'], (int) $request['did'] );
-		if ( is_wp_error( $res ) ) {
-			return $res;
-		}
-		return new WP_REST_Response( array( 'item' => $res ), 200 );
-	}
-
-	public static function delete_domain( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$ok = Domains::delete( (int) $request['wid'], (int) $request['did'] );
-		if ( ! $ok ) {
-			return new WP_Error( 'lt_domain_not_found', '域名记录不存在。', array( 'status' => 404 ) );
-		}
-		return new WP_REST_Response( array( 'deleted' => true ), 200 );
 	}
 
 	public static function ai_catalog(): WP_REST_Response {
@@ -813,36 +804,76 @@ final class Rest {
 		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
 	}
 
-	public static function get_billing( WP_REST_Request $request ): WP_REST_Response {
-		return new WP_REST_Response( Billing::overview( (int) $request['wid'] ), 200 );
+	public static function get_earnings( WP_REST_Request $request ): WP_REST_Response {
+		return new WP_REST_Response( Settlements::overview( (int) $request['wid'], get_current_user_id() ), 200 );
 	}
 
-	public static function activate_plan( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$p    = $request->get_json_params();
-		$p    = is_array( $p ) ? $p : array();
-		$tier = sanitize_key( (string) ( $p['tierCode'] ?? '' ) );
-		$cyc  = (string) ( $p['cycle'] ?? 'monthly' );
-		// Paid tier activation via direct switch requires platform admin or free tier;
-		// commercial orders auto-activate via lt_order_paid hook.
-		if ( 'free' !== $tier && ! current_user_can( 'manage_options' ) ) {
-			return new WP_Error( 'lt_payment_required', '请通过支付收银台完成套餐订阅付款。', array( 'status' => 402 ) );
+	public static function earnings_statement( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$month = $request->get_param( 'month' );
+		if ( ! is_string( $month ) || ! preg_match( '/^20\d{2}-(0[1-9]|1[0-2])$/D', $month ) ) {
+			return new WP_Error( 'lt_bad_month', '请按 YYYY-MM 选择对账月份。', array( 'status' => 400 ) );
 		}
-		$res = Billing::activate_tier( (int) $request['wid'], $tier, $cyc, 'platform_admin', 'admin_' . time() );
+		$csv = Settlements::monthly_statement( (int) $request['wid'], $month );
+		return is_wp_error( $csv ) ? $csv : new WP_REST_Response( array( 'csv' => $csv ), 200, array( 'Cache-Control' => 'private, no-store' ) );
+	}
+
+	public static function admin_list_reviews( WP_REST_Request $request ): WP_REST_Response {
+		$filter = is_string( $request->get_param( 'filter' ) ) ? sanitize_key( (string) $request->get_param( 'filter' ) ) : 'pending';
+		return new WP_REST_Response( array(
+			'items'         => Moderation::list_queue( $filter ),
+			'pendingCount'  => Moderation::pending_count(),
+			'reasonOptions' => Moderation::REJECTION_REASONS,
+		), 200 );
+	}
+
+	public static function admin_decide_review( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$p        = $request->get_json_params();
+		$note     = is_string( $p['note'] ?? null ) ? $p['note'] : '';
+		$lid      = (int) $request['lid'];
+		$uid      = get_current_user_id();
+		$decision = (string) $request['decision'];
+		$res      = match ( $decision ) {
+			'approve' => Moderation::approve( $lid, $uid, $note, $p['pendingReviewId'] ?? null ),
+			'reject'  => Moderation::reject( $lid, $uid, $note ),
+			'ban'     => Moderation::ban( $lid, $uid, $note ),
+			default   => new WP_Error( 'invalid_decision', '无效操作。', array( 'status' => 400 ) ),
+		};
 		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
 	}
 
-	public static function save_tenant_merchant( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$p   = $request->get_json_params();
-		$res = Billing::save_tenant_payment( (int) $request['wid'], is_array( $p ) ? $p : array() );
-		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 201 );
+	public static function check_public_rate_limit( string $bucket, int $max_hits, int $window = 60 ): ?WP_Error {
+		$ip  = (string) ( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' );
+		$key = 'lt_pub_rl_' . $bucket . '_' . substr( hash( 'sha256', wp_salt( 'nonce' ) . '|' . $ip ), 0, 16 );
+		$cnt = (int) get_transient( $key );
+		if ( $cnt >= $max_hits ) {
+			return new WP_Error( 'lt_rate_limited', '请求过于频繁，请稍后再试。', array( 'status' => 429 ) );
+		}
+		set_transient( $key, $cnt + 1, $window );
+		return null;
 	}
 
-	public static function delete_tenant_merchant( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$ok = Billing::delete_tenant_payment( (int) $request['wid'], (int) $request['mid'] );
-		return $ok ? new WP_REST_Response( array( 'deleted' => true ), 200 ) : new WP_Error( 'lt_merchant_not_found', '商户配置不存在。', array( 'status' => 404 ) );
+	public static function public_payment_methods(): WP_REST_Response {
+		return new WP_REST_Response( Settlements::available_payment_methods(), 200 );
+	}
+
+	public static function public_create_landing_order( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$limited = self::check_public_rate_limit( 'order', 15, 60 );
+		if ( $limited ) {
+			return $limited;
+		}
+		$p   = $request->get_json_params();
+		$res = Settlements::create_public_order( is_array( $p ) ? $p : array() );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return new WP_REST_Response( $res, 201 );
 	}
 
 	public static function public_submit_lead( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$limited = self::check_public_rate_limit( 'lead', 20, 60 );
+		if ( $limited ) {
+			return $limited;
+		}
 		$p   = $request->get_json_params();
 		$res = Leads::submit_public( is_array( $p ) ? $p : array() );
 		if ( is_wp_error( $res ) ) {
@@ -853,7 +884,11 @@ final class Rest {
 		return $resp;
 	}
 
-	public static function public_beacon( WP_REST_Request $request ): WP_REST_Response {
+	public static function public_beacon( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$limited = self::check_public_rate_limit( 'beacon', 120, 60 );
+		if ( $limited ) {
+			return $limited;
+		}
 		$p = $request->get_json_params();
 		if ( ! is_array( $p ) ) {
 			$p = json_decode( (string) $request->get_body(), true );
@@ -864,10 +899,21 @@ final class Rest {
 		return $resp;
 	}
 
+	public static function save_template( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$params = $request->get_json_params();
+		$res    = Templates::save_from_landing( is_array( $params ) ? $params : array() );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( array( 'item' => $res ), 201 );
+	}
+
 	public static function list_templates( WP_REST_Request $request ): WP_REST_Response {
 		$category = is_string( $request->get_param( 'category' ) ) ? (string) $request->get_param( 'category' ) : '';
 		$search   = is_string( $request->get_param( 'search' ) ) ? (string) $request->get_param( 'search' ) : '';
 		return new WP_REST_Response( array( 'items' => Templates::list_all( $category, $search ) ), 200 );
+	}
+
+	public static function preview_template( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$res = Templates::preview( (int) $request['tid'], (int) $request['wid'] );
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( array( 'html' => $res ), 200 );
 	}
 
 	public static function clone_template( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -875,7 +921,9 @@ final class Rest {
 		$params = is_array( $params ) ? $params : array();
 		$tpl_id = (int) ( $params['templateId'] ?? 0 );
 		$name   = isset( $params['name'] ) ? (string) $params['name'] : '';
-		$res    = Templates::clone_to_workspace( $tpl_id, (int) $request['wid'], get_current_user_id(), $name );
+		$slug   = trim( (string) ( $params['slug'] ?? '' ) );
+		$brand  = sanitize_text_field( (string) ( $params['brandName'] ?? '' ) );
+		$res    = Templates::clone_to_workspace( $tpl_id, (int) $request['wid'], get_current_user_id(), $name, $slug, $brand );
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}

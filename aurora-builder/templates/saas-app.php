@@ -19,6 +19,7 @@ defined( 'ABSPATH' ) || exit;
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex,nofollow">
+	<link rel="icon" href="<?php echo esc_url( get_site_icon_url( 64 ) ) ?: 'data:,'; ?>">
 	<title><?php echo esc_html( ( $lt_saas_config['themeName'] ?? 'Litheme Studio' ) . ' · 落地页工作台' ); ?></title>
 	<?php foreach ( $lt_saas_styles as $lt_css_url ) : ?>
 		<link rel="stylesheet" href="<?php echo esc_url( $lt_css_url ); ?>?ver=<?php echo esc_attr( LITHEME_VERSION ); ?>">

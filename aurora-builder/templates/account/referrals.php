@@ -16,7 +16,11 @@ defined( 'ABSPATH' ) || exit;
 
 	<section class="lt-panel lt-referral-invite">
 		<h2>专属邀请</h2>
-		<p class="lt-account-help">分享邀请链接或邀请码，好友注册并完成订单后，你可获得推广佣金。</p>
+		<p class="lt-account-help">分享邀请链接或邀请码，好友注册并完成订单后，你可获得推广佣金。
+			<?php if ( '1' === (string) \Litheme\Core\Settings::get( 'membership_enabled', '1' ) ) : ?>
+				会员开通和续费按实付金额的 <?php echo (int) \Litheme\Commerce\Referrals::commission_rate( 'membership' ); ?>% 返佣。
+			<?php endif; ?>
+		</p>
 		<div class="lt-invite-field">
 			<span class="lt-card-label">邀请码</span>
 			<code class="lt-invite-code"><?php echo esc_html( $view['inviteCode'] ); ?></code>
@@ -48,7 +52,7 @@ defined( 'ABSPATH' ) || exit;
 					<?php endforeach; ?>
 				</select>
 				<label for="lt-withdraw-account">收款账号信息</label>
-				<textarea id="lt-withdraw-account" name="account" rows="3" maxlength="200" placeholder="微信号 / 支付宝账号 / 银行卡号与开户行、姓名" required></textarea>
+				<textarea id="lt-withdraw-account" name="account" rows="3" maxlength="200" placeholder="支付宝填「账号 实名姓名」；微信自动打款填「本人绑定微信」；银行卡/PayPal 填收款信息" required></textarea>
 				<button class="lt-btn" type="submit"<?php echo $view['withdraw']['open'] ? '' : ' disabled'; ?>>申请提现</button>
 			</form>
 			<?php if ( ! $view['withdraw']['open'] ) : ?><p class="lt-account-help">钱包余额不足最低提现金额，暂时无法申请提现。</p><?php endif; ?>

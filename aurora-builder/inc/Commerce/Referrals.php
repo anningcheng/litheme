@@ -22,6 +22,16 @@ final class Referrals {
 		return '1' === self::setting( 'affiliate_enabled', '1' );
 	}
 
+	public static function commission_rate( string $item_type ): int {
+		if ( 'membership' === $item_type ) {
+			$rate = (int) self::setting( 'affiliate_membership_rate', '-1' );
+			if ( $rate >= 0 ) {
+				return $rate;
+			}
+		}
+		return (int) self::setting( 'affiliate_rate', '10' );
+	}
+
 	/**
 	 * Capture ?invite=CODE into the attribution cookie.
 	 */
@@ -362,7 +372,7 @@ final class Referrals {
 		);
 		$pending     = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(amount), 0) FROM {$withdrawals} WHERE user_id = %d AND status = 'pending'",
+				"SELECT COALESCE(SUM(amount), 0) FROM {$withdrawals} WHERE user_id = %d AND status IN ('pending', 'queued', 'processing')",
 				$user_id
 			)
 		);
@@ -407,6 +417,7 @@ final class Referrals {
 			'wechat' => '微信',
 			'alipay' => '支付宝',
 			'bank'   => '银行卡',
+			'paypal' => 'PayPal',
 		];
 		$out = [];
 		foreach ( $rows ?: [] as $row ) {

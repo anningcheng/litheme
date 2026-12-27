@@ -3,7 +3,7 @@ import { useMessage } from 'naive-ui'
 import { builderApi } from '@/services/api'
 import { cloneJson } from '@/lib/tree'
 import { useBuilderStore } from '@/stores/builder'
-import type { ActiveSlot, ChromeArea, ModuleNode, PreviewResult } from '@/types'
+import type { ActiveSlot, ChromeArea, ModuleNode, PreviewResult, PublishResult } from '@/types'
 
 interface PendingApply {
   resolve: (ok: boolean) => void
@@ -299,8 +299,8 @@ export function usePreviewBridge(
     await runPreview(null).catch(() => {})
   }
 
-  async function publish(): Promise<boolean> {
-    if (publishing.value) return false
+  async function publish(): Promise<PublishResult | null> {
+    if (publishing.value) return null
     store.finishEdit(true)
     const publishedModules = cloneJson(store.modules)
     const publishedPageSettings = cloneJson(store.pageSettings)
@@ -313,15 +313,17 @@ export function usePreviewBridge(
         baseRevision,
       })
       store.markSaved(result, publishedModules, publishedPageSettings)
-      message.success(
-        store.dirty
-          ? `发布成功（v${result.revision}），发布期间产生的新修改尚未发布。`
-          : `发布成功（v${result.revision}），已自动保存历史快照。`,
-      )
-      return true
+      if (result.releaseError) {
+        message.error('页面内容已保存，静态发布失败。' + result.releaseError, { duration: 6000 })
+      } else if (store.dirty) {
+        message.warning('发布期间产生的新修改尚未发布。')
+      } else if (!result.publicUrl) {
+        message.success(`发布成功（v${result.revision}），已自动保存历史快照。`)
+      }
+      return result
     } catch (error) {
       message.error((error as Error).message || '发布失败，请重试。')
-      return false
+      return null
     } finally {
       publishing.value = false
     }

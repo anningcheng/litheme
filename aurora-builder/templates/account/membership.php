@@ -31,6 +31,48 @@ defined( 'ABSPATH' ) || exit;
 <?php endif; ?>
 
 <?php if ( $view['membershipEnabled'] && $view['plans'] ) : ?>
+	<section class="lt-panel">
+		<h2>会员权益对比</h2>
+		<div class="lt-table-wrap">
+			<table class="lt-table" aria-label="会员权益对比">
+				<thead>
+					<tr>
+						<th scope="col">会员方案</th>
+						<th scope="col">商城商品计价</th>
+						<th scope="col">专属下载资源</th>
+						<th scope="col">付费资源</th>
+						<?php if ( $view['showCreatorBenefits'] ) : ?>
+							<th scope="col">落地页上限</th>
+							<th scope="col">平台服务费</th>
+							<th scope="col">每月 AI 点数</th>
+							<th scope="col">免人工审核</th>
+							<th scope="col">隐藏品牌角标</th>
+							<th scope="col">高级模板</th>
+						<?php endif; ?>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $view['plans'] as $plan ) : ?>
+						<tr>
+							<th scope="row"><?php echo esc_html( $plan['title'] ); ?></th>
+							<td class="lt-nowrap"><?php echo (int) $plan['discount_rate'] < 100 ? '原价的 ' . (int) $plan['discount_rate'] . '%' : '原价'; ?></td>
+							<td class="lt-nowrap"><?php echo esc_html( $plan['resourceGroup'] ?: '未绑定用户组' ); ?></td>
+							<td class="lt-nowrap">单独购买</td>
+							<?php if ( $view['showCreatorBenefits'] ) : ?>
+								<?php $benefits = $plan['creatorBenefits']; ?>
+								<td><?php echo $benefits['max_pages'] < 0 ? '不限' : (int) $benefits['max_pages']; ?></td>
+								<td><?php echo (int) $benefits['commission_rate']; ?>%</td>
+								<td><?php echo (int) $benefits['monthly_ai_credits']; ?></td>
+								<td><?php echo $benefits['skip_review'] ? '是' : '否'; ?></td>
+								<td><?php echo $benefits['remove_badge'] ? '是' : '否'; ?></td>
+								<td><?php echo $benefits['pro_templates'] ? '是' : '否'; ?></td>
+							<?php endif; ?>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+	</section>
 	<div class="lt-plan-grid">
 		<?php foreach ( $view['plans'] as $plan ) : ?>
 			<article class="lt-plan-card<?php echo $plan['is_current'] ? ' is-current' : ''; ?>">
@@ -50,7 +92,7 @@ defined( 'ABSPATH' ) || exit;
 					</ul>
 				<?php endif; ?>
 				<?php if ( $plan['description'] ) : ?><p class="lt-account-help"><?php echo esc_html( $plan['description'] ); ?></p><?php endif; ?>
-				<?php if ( (int) $plan['discount_rate'] < 100 ) : ?><p class="lt-plan-discount">商城购物享 <?php echo (int) $plan['discount_rate']; ?>% 折扣</p><?php endif; ?>
+				<?php if ( (int) $plan['discount_rate'] < 100 ) : ?><p class="lt-plan-discount">商城商品按原价的 <?php echo (int) $plan['discount_rate']; ?>% 计价</p><?php endif; ?>
 				<form class="lt-plan-buy" method="post" action="<?php echo esc_url( $view['buyUrl'] ); ?>">
 					<input type="hidden" name="_lt_nonce" value="<?php echo esc_attr( $view['purchaseNonce'] ); ?>">
 					<input type="hidden" name="type" value="membership">
@@ -69,6 +111,9 @@ defined( 'ABSPATH' ) || exit;
 	<h2>会员权益说明</h2>
 	<ul class="lt-bullet-list">
 		<li>会员有效期内按方案折扣购买商城商品，折扣在结算时自动应用。</li>
+		<?php if ( $view['showCreatorBenefits'] ) : ?>
+			<li>落地页创作权益按到期时间最晚的有效方案计算。会员到期后，已上线页面可继续访问，新建页数和新订单服务费按当前身份计算。</li>
+		<?php endif; ?>
 		<li>会员购买成功后即时生效；续费会在当前到期时间基础上顺延。</li>
 		<li>会员为虚拟服务，开通后不支持无理由退款；购买前请确认方案时长与权益。</li>
 		<li>如遇支付或到账问题，请保留订单号并联系站点管理员。</li>

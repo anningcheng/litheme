@@ -23,14 +23,84 @@ final class Config {
 	/**
 	 * Whether SaaS Landing Page mode is active.
 	 *
-	 * Controlled by LITHEME_SAAS_MODE constant when defined, otherwise enabled
-	 * by default on the SaaS platform branch unless explicitly disabled.
+	 * Controlled by LITHEME_SAAS_MODE constant when defined. Otherwise reads the
+	 * Theme Settings toggle `saas_enabled` (fresh installs default to OFF so the
+	 * host theme stays pure until explicitly enabled; existing upgraded sites
+	 * with `lt_saas_db_version` stay active seamlessly).
 	 */
 	public static function enabled(): bool {
 		if ( defined( 'LITHEME_SAAS_MODE' ) ) {
 			return (bool) LITHEME_SAAS_MODE;
 		}
-		return '0' !== (string) get_option( 'lt_saas_enabled', '1' );
+		$saved = get_option( \Litheme\Core\Settings::OPTION, array() );
+		if ( is_array( $saved ) && array_key_exists( 'saas_enabled', $saved ) ) {
+			return '1' === (string) $saved['saas_enabled'];
+		}
+		$legacy = get_option( 'lt_saas_enabled', null );
+		if ( null !== $legacy && false !== $legacy ) {
+			return '0' !== (string) $legacy;
+		}
+		return false !== get_option( 'lt_saas_db_version', false );
+	}
+
+	public static function setting( string $key, mixed $default = '' ): mixed {
+		return \Litheme\Core\Settings::get( $key, $default );
+	}
+
+	public static function access_mode(): string {
+		$mode = (string) self::setting( 'saas_access_mode', 'all' );
+		return in_array( $mode, array( 'all', 'membership' ), true ) ? $mode : 'all';
+	}
+
+	public static function review_mode(): string {
+		$mode = (string) self::setting( 'saas_review_mode', 'ai_then_manual' );
+		return in_array( $mode, array( 'manual', 'ai_then_manual', 'ai_auto', 'off' ), true ) ? $mode : 'ai_then_manual';
+	}
+
+	/** Use the same configured gateways as checkout, even before SaaS is enabled. */
+	public static function readiness(): array {
+		$gateways = \Litheme\Commerce\Gateways\Manager::available();
+		return array(
+			'enabled'           => self::enabled(),
+			'paymentsEnabled'   => self::payments_enabled(),
+			'gatewayCount'      => count( $gateways ),
+			'guestGatewayCount' => count( array_filter( $gateways, static fn( array $gateway ): bool => 'external' === $gateway['type'] ) ),
+			'reviewMode'        => self::review_mode(),
+			'aiConfigured'      => AiService::configured(),
+			'prettyPermalinks'  => self::has_pretty_permalinks(),
+		);
+	}
+
+	public static function payments_enabled(): bool {
+		return '1' === (string) self::setting( 'saas_payments_enabled', '1' );
+	}
+
+	public static function withdraw_enabled(): bool {
+		return '1' === (string) self::setting( 'saas_withdraw_enabled', '1' );
+	}
+
+	public static function allow_zip_export(): bool {
+		return '1' === (string) self::setting( 'saas_allow_zip_export', '0' );
+	}
+
+	/**
+	 * Allowed user group IDs when access_mode is `membership`.
+	 *
+	 * @return array<int,int>
+	 */
+	public static function allowed_group_ids(): array {
+		$raw = trim( (string) self::setting( 'saas_allowed_groups', '' ) );
+		if ( '' === $raw ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( explode( ',', $raw ) as $part ) {
+			$id = absint( trim( $part ) );
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+		return array_values( array_unique( $ids ) );
 	}
 
 	/**

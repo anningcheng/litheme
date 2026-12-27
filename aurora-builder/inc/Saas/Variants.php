@@ -38,9 +38,13 @@ final class Variants {
 
 		$tbl      = Config::table( 'variants' );
 		$existing = $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$tbl} WHERE landing_id = %d AND locale = %s ORDER BY variant_key ASC", $landing_id, $locale )
+			$wpdb->prepare( "SELECT * FROM {$tbl} WHERE landing_id = %d AND locale = %s ORDER BY is_control DESC, variant_key ASC", $landing_id, $locale )
 		);
 		$keys     = array_map( static fn( object $r ): string => (string) $r->variant_key, $existing ?: array() );
+		$active   = array_values( array_filter( $existing, static fn( $row ) => 'active' === $row->status ) );
+		if ( ! $active || ! $active[0]->is_control ) {
+			return new WP_Error( 'lt_missing_control', '请先创建该语言的默认版本。', array( 'status' => 400 ) );
+		}
 
 		$next_key = '';
 		foreach ( array( 'B', 'C', 'D', 'E' ) as $candidate ) {
@@ -53,10 +57,10 @@ final class Variants {
 			return new WP_Error( 'lt_variant_limit', '同一语言下最多创建 5 个 A/B 变体。', array( 'status' => 400 ) );
 		}
 
-		$source_post_id = ! empty( $existing[0] ) ? (int) $existing[0]->wp_post_id : (int) $landing['primaryPostId'];
+		$source_post_id = (int) $active[0]->wp_post_id;
 		$source_tree    = Context::run( $workspace_id, true, static fn(): array => Tree::load( $source_post_id ) );
 
-		$new_post_id = (int) wp_insert_post(
+		$new_post_id = wp_insert_post(
 			array(
 				'post_type'   => Config::CPT_LANDING,
 				'post_status' => 'publish',
@@ -65,16 +69,16 @@ final class Variants {
 			),
 			true
 		);
-		if ( $new_post_id <= 0 ) {
+		if ( is_wp_error( $new_post_id ) || ! $new_post_id ) {
 			return new WP_Error( 'lt_variant_create_failed', '创建变体失败。', array( 'status' => 500 ) );
 		}
 
-		$total_after = count( $keys ) + 1;
+		$total_after = count( $active ) + 1;
 		$even_weight = (int) floor( 100 / $total_after );
 		$ctrl_weight = 100 - $even_weight * ( $total_after - 1 );
 		$now         = Config::now();
 
-		$wpdb->insert(
+		$created = $wpdb->insert(
 			$tbl,
 			array(
 				'landing_id'     => $landing_id,
@@ -91,8 +95,11 @@ final class Variants {
 			array( '%d', '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
 		);
 
-		// Rebalance existing active variants cleanly.
-		foreach ( $existing ?: array() as $row ) {
+		if ( ! $created ) {
+			wp_delete_post( $new_post_id, true );
+			return new WP_Error( 'lt_variant_create_failed', '创建变体失败，请刷新后重试。', array( 'status' => 409 ) );
+		}
+		foreach ( $active as $row ) {
 			$w = ! empty( $row->is_control ) ? $ctrl_weight : $even_weight;
 			$wpdb->update( $tbl, array( 'traffic_weight' => $w, 'updated_at' => $now ), array( 'id' => (int) $row->id ), array( '%d', '%s' ), array( '%d' ) );
 		}
@@ -160,20 +167,27 @@ final class Variants {
 			array( '%d', '%d', '%s', '%s' ),
 			array( '%d' )
 		);
+		$has_challenger = $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM {$tbl} WHERE landing_id = %d AND status = 'active' AND is_control = 0 LIMIT 1", $landing_id
+		) );
 		$wpdb->update(
 			Config::table( 'landings' ),
-			array( 'ab_enabled' => 0, 'updated_at' => $now ),
+			array( 'ab_enabled' => $has_challenger ? 1 : 0, 'updated_at' => $now ),
 			array( 'id' => $landing_id, 'workspace_id' => $workspace_id ),
 			array( '%d', '%s' ),
 			array( '%d', '%d' )
 		);
 
 		if ( 'published' === $landing['status'] ) {
-			StaticCompiler::publish_release( $workspace_id, $landing_id, $user_id );
+			$published = Moderation::submit_or_publish( $workspace_id, $landing_id, $user_id );
+			if ( is_wp_error( $published ) ) {
+				return new WP_Error( 'lt_winner_publish_failed', '对照组已修改，线上切换失败，请重新发布。' . $published->get_error_message(), array( 'status' => 500 ) );
+			}
 		}
 
 		return array(
 			'winnerVariantId' => $variant_id,
+			'submittedForReview' => ! empty( $published['submittedForReview'] ),
 			'landing'         => Landings::get( $landing_id, $workspace_id ),
 		);
 	}
@@ -189,31 +203,39 @@ final class Variants {
 		$summary = Analytics::summary( $workspace_id, $landing_id, $days );
 		$by_key  = array();
 		foreach ( $summary['variants'] as $row ) {
-			$by_key[ $row['variantKey'] ] = $row;
+			$by_key[ $row['locale'] ][ $row['variantKey'] ] = $row;
 		}
 
-		$ctrl_uv   = (int) ( $by_key['A']['uv'] ?? 0 );
-		$ctrl_conv = (int) ( $by_key['A']['conversions'] ?? 0 );
-		$ctrl_rate = $ctrl_uv > 0 ? $ctrl_conv / $ctrl_uv : 0.0;
+		$controls = array();
+		foreach ( $landing['variants'] as $v ) {
+			if ( $v['isControl'] ) {
+				$controls[ $v['locale'] ] = $by_key[ $v['locale'] ][ $v['variantKey'] ] ?? array();
+			}
+		}
 
 		$out         = array();
 		$best_winner = null;
-		$best_rate   = $ctrl_rate;
+		$best_rate   = 0;
 
 		foreach ( $landing['variants'] as $v ) {
 			$k    = (string) $v['variantKey'];
-			$uv   = (int) ( $by_key[ $k ]['uv'] ?? 0 );
-			$conv = (int) ( $by_key[ $k ]['conversions'] ?? 0 );
+			$control   = $controls[ $v['locale'] ] ?? array();
+			$ctrl_uv   = $control['uv'] ?? 0;
+			$ctrl_conv = $control['convertedVisitors'] ?? 0;
+			$ctrl_rate = $ctrl_uv ? $ctrl_conv / $ctrl_uv : 0.0;
+			$stats = $by_key[ $v['locale'] ][ $k ] ?? array();
+			$uv   = $stats['uv'] ?? 0;
+			$conv = $stats['convertedVisitors'] ?? 0;
 			$rate = $uv > 0 ? $conv / $uv : 0.0;
 			$conf = 0.0;
 			$uplift = $ctrl_rate > 0 ? round( ( ( $rate - $ctrl_rate ) / $ctrl_rate ) * 100, 1 ) : 0.0;
 
-			if ( 'A' !== $k && $ctrl_uv >= 10 && $uv >= 10 ) {
+			if ( ! $v['isControl'] && 'active' === $v['status'] && $ctrl_uv >= 10 && $uv >= 10 ) {
 				$pooled = ( $ctrl_conv + $conv ) / ( $ctrl_uv + $uv );
 				$se     = sqrt( max( 1e-12, $pooled * ( 1.0 - $pooled ) * ( 1.0 / $ctrl_uv + 1.0 / $uv ) ) );
 				$z      = abs( $rate - $ctrl_rate ) / $se;
 				$conf   = round( self::normal_cdf_confidence( $z ) * 100, 1 );
-				if ( $conf >= 95.0 && $rate > $best_rate ) {
+				if ( $v['locale'] === $landing['defaultLocale'] && $conf >= 95.0 && $rate > max( $ctrl_rate, $best_rate ) ) {
 					$best_rate   = $rate;
 					$best_winner = $k;
 				}
@@ -230,7 +252,8 @@ final class Variants {
 				'isControl'     => (bool) $v['isControl'],
 				'status'        => (string) $v['status'],
 				'uv'            => $uv,
-				'conversions'   => $conv,
+				'conversions'   => $stats['conversions'] ?? 0,
+				'convertedVisitors' => $conv,
 				'rate'          => round( $rate * 100, 2 ),
 				'uplift'        => $uplift,
 				'confidence'    => $conf,
