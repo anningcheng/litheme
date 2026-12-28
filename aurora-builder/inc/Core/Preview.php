@@ -1,9 +1,9 @@
 <?php
 /**
- * Editor preview mode: same front-end page, plus preview assets and flags.
+ * 编辑器预览模式：使用同一个前台页面，并附加预览资源和标记。
  *
- * Preview URLs use a dedicated nonce and require edit_post capability. The
- * page is rendered by the normal template and module renderer.
+ * 预览 URL 使用专用 nonce，并要求具备 edit_post 权限。
+ * 页面由常规模板和模块渲染器渲染。
  *
  * @package Litheme
  */
@@ -17,20 +17,20 @@ final class Preview {
 	private static bool $active = false;
 
 	/**
-	 * Register preview hooks.
+	 * 注册预览钩子。
 	 *
 	 * @return void
 	 */
 	public static function boot(): void {
-		add_action( 'template_redirect', array( self::class, 'setup' ), -1 ); // Before core decides on the admin bar at 0.
+		add_action( 'template_redirect', array( self::class, 'setup' ), -1 ); // 在核心于优先级 0 决定是否显示管理栏之前执行。
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 30 );
 		add_action( 'wp_head', array( self::class, 'print_page_css' ), 90 );
 	}
 
 	/**
-	 * Build a signed preview URL for a builder page.
+	 * 为搭建器页面生成带签名的预览 URL。
 	 *
-	 * @param int $post_id Page ID.
+	 * @param int $post_id 页面 ID。
 	 * @return string
 	 */
 	public static function url( int $post_id ): string {
@@ -44,12 +44,12 @@ final class Preview {
 	}
 
 	/**
-	 * Validate preview query args and mark the request as a preview.
+	 * 校验预览查询参数，并将当前请求标记为预览。
 	 *
 	 * @return void
 	 */
 	public static function setup(): void {
-		if ( empty( $_GET['lt_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
+		if ( empty( $_GET['lt_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce 在下方校验。
 			return;
 		}
 
@@ -74,7 +74,7 @@ final class Preview {
 	}
 
 	/**
-	 * Whether the current request is an authorized editor preview.
+	 * 当前请求是否为已授权的编辑器预览。
 	 *
 	 * @return bool
 	 */
@@ -83,9 +83,9 @@ final class Preview {
 	}
 
 	/**
-	 * Explicitly toggle preview mode (used by standalone SaaS landing preview).
+	 * 显式切换预览模式（供独立的 SaaS 落地页预览使用）。
 	 *
-	 * @param bool $active Active flag.
+	 * @param bool $active 激活标记。
 	 * @return void
 	 */
 	public static function force_active( bool $active ): void {
@@ -93,7 +93,7 @@ final class Preview {
 	}
 
 	/**
-	 * Enqueue preview-only CSS and JS (preview controller).
+	 * 加载仅用于预览的 CSS 和 JS（预览控制器）。
 	 *
 	 * @return void
 	 */
@@ -107,8 +107,8 @@ final class Preview {
 	}
 
 	/**
-	 * Output the initial preview #lt-page-css inside <head> so per-node live
-	 * override <style> tags appended to <head> win the CSS cascade.
+	 * 在 <head> 内输出初始预览 #lt-page-css，使后续追加到 <head> 的
+	 * 按节点实时覆写的 <style> 标签在 CSS 层叠中胜出。
 	 *
 	 * @return void
 	 */

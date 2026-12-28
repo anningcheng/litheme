@@ -1,9 +1,9 @@
 <?php
 /**
- * Native A/B Split Testing & Multi-Locale Variant Manager (Slice 6).
+ * 原生 A/B 分流测试与多语言区域变体管理器（第 6 阶段）。
  *
- * Clones control variants into B/C challengers, calculates two-proportion
- * Z-test statistical confidence, and promotes winning variants atomically.
+ * 将对照变体克隆为 B/C 挑战变体，计算双比例
+ * Z 检验的统计置信度，并以原子操作晋升优胜变体。
  *
  * @package Litheme\Saas
  */
@@ -18,11 +18,11 @@ defined( 'ABSPATH' ) || exit;
 final class Variants {
 
 	public static function boot(): void {
-		// Ready for REST calls.
+		// 可供 REST 调用。
 	}
 
 	/**
-	 * Clone the control variant for a locale into a new A/B challenger (B/C/D).
+	 * 将某个语言区域的对照变体克隆为新的 A/B 挑战变体（B/C/D）。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -133,7 +133,7 @@ final class Variants {
 	}
 
 	/**
-	 * Promote a winning variant to 100% control traffic and re-publish static release.
+	 * 将优胜变体晋升为 100% 流量并重新发布静态版本。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -150,7 +150,7 @@ final class Variants {
 		}
 		$now = Config::now();
 
-		// Pause all other variants in the same locale and mark winner 100% control.
+		// 暂停同一语言区域内的所有其他变体，并将优胜变体标记为 100% 对照。
 		$wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$tbl} SET is_control = 0, traffic_weight = 0, status = 'paused', updated_at = %s WHERE landing_id = %d AND locale = %s AND id != %d",
@@ -193,7 +193,7 @@ final class Variants {
 	}
 
 	/**
-	 * Compute A/B conversion comparison with two-proportion Z-test statistical confidence.
+	 * 使用双比例 Z 检验的统计置信度计算 A/B 转化率对比。
 	 */
 	public static function ab_report( int $workspace_id, int $landing_id, int $days = 30 ): array {
 		$landing = Landings::get( $landing_id, $workspace_id );
@@ -268,7 +268,7 @@ final class Variants {
 	}
 
 	/**
-	 * Two-sided confidence level (1 - p) from Z-score using Abramowitz & Stegun erf approx.
+	 * 根据 Z 分数，使用 Abramowitz & Stegun 的 erf 近似算法计算双侧置信水平（1 - p）。
 	 */
 	private static function normal_cdf_confidence( float $z ): float {
 		$x  = $z / sqrt( 2.0 );

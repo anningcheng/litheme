@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Render a field map against a reactive model object. Used by module settings
- * and theme settings; child controls mutate the provided object in place so the
- * same instance is both the form state and the REST payload.
+ * 将字段映射渲染到响应式模型对象上，供模块设置与主题设置使用；
+ * 子控件直接原地修改传入的对象，因此同一个实例既是表单状态，
+ * 也是 REST 请求载荷。
  */
 import FieldControl from './FieldControl.vue'
 import type { FieldSchema } from '../types'

@@ -3,9 +3,9 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Integer-cent money helpers. Never store money as a float. */
+/** 以整数分为单位的金额辅助函数。切勿以浮点数存储金额。 */
 final class Money {
-	/** Parse a non-negative yuan amount with at most two decimals into cents. */
+	/** 将最多两位小数的非负元金额解析为分。 */
 	public static function parse( mixed $value ): ?int {
 		if ( is_int( $value ) || is_float( $value ) ) {
 			$value = (string) $value;
@@ -22,7 +22,7 @@ final class Money {
 		return $cents >= 0 && $cents <= 99999999900 ? $cents : null;
 	}
 
-	/** Parse a signed yuan amount (used by admin adjustments and imports). */
+	/** 解析带符号的元金额（用于后台调整和导入）。 */
 	public static function parse_signed( mixed $value ): ?int {
 		if ( is_int( $value ) || is_float( $value ) ) {
 			$value = (string) $value;
@@ -39,21 +39,21 @@ final class Money {
 		return null === $abs ? null : ( $negative ? -$abs : $abs );
 	}
 
-	/** Format cents as a plain decimal string, e.g. 12.00. */
+	/** 将分格式化为普通十进制字符串，例如 12.00。 */
 	public static function plain( int $cents ): string {
 		$sign = $cents < 0 ? '-' : '';
 		$abs  = abs( $cents );
 		return $sign . intdiv( $abs, 100 ) . '.' . str_pad( (string) ( $abs % 100 ), 2, '0', STR_PAD_LEFT );
 	}
 
-	/** Format cents for display. */
+	/** 将分格式化为用于展示的金额。 */
 	public static function format( int $cents, string $symbol = '¥' ): string {
 		$sign = $cents < 0 ? '-' : '';
 		$abs  = abs( $cents );
 		return $sign . $symbol . number_format( intdiv( $abs, 100 ) ) . '.' . str_pad( (string) ( $abs % 100 ), 2, '0', STR_PAD_LEFT );
 	}
 
-	/** Mask an amount for logs. */
+	/** 为日志输出遮蔽金额。 */
 	public static function debug( int $cents ): string {
 		return self::plain( $cents );
 	}

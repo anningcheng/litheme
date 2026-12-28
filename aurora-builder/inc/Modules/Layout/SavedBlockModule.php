@@ -9,7 +9,7 @@ final class SavedBlockModule extends AbstractModule {
 	protected const LABEL = '引用已保存模块';
 	protected const ICON = 'bookmark';
 
-	// References are immutable library entries. Scope child IDs to each occurrence.
+	// 引用项是不可变的库条目。需按每次引用出现的位置限定子项 ID 的作用域。
 	public function resolve(array $s,string $id): ?array {
 		$ws_id = class_exists(\Litheme\Saas\Context::class) ? \Litheme\Saas\Context::workspace_id() : 0;
 		$block = \Litheme\Core\SavedBlocks::get((int)($s['blockId'] ?? 0), $ws_id);

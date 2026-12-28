@@ -19,7 +19,7 @@ final class ProductShowcaseModule extends AbstractModule {
 		$product = ['section'=>'数据来源','condition'=>['field'=>'source','op'=>'eq','value'=>'product']];
 		$fields['categories']['condition'] = $fields['order']['condition'] = ['field'=>'source','op'=>'neq','value'=>'product'];
 		$fields['number']['unit'] = '项';
-		// Saved showcases predating independent products display ordinary posts.
+		// 在独立产品功能之前保存的展示模块会显示普通文章。
 		return self::heading()+[
 			'source'=>self::choice('内容来源',['product'=>'独立产品','post'=>'普通文章'],'post')+['section'=>'数据来源'],
 			'productCategories'=>self::field('产品分类','select-multi',[],['options'=>$categories]+$product),

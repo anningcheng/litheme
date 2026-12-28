@@ -3,7 +3,7 @@
  * Template Name: 可视化页面搭建
  * Template Post Type: page
  *
- * The page is rendered by the same Renderer used by the editor preview.
+ * 该页面由编辑器预览所使用的同一个 Renderer 渲染。
  *
  * @package Litheme
  */

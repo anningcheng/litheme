@@ -1,6 +1,6 @@
 <?php
 /**
- * Sidebar template (Module style).
+ * 侧边栏模板（模块风格）。
  *
  * @package Litheme
  */

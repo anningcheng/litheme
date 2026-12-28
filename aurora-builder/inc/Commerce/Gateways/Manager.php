@@ -1,6 +1,6 @@
 <?php
 /**
- * Payment gateway registry + payment starter.
+ * 支付网关注册表与支付启动器。
  *
  * @package Litheme\Commerce
  */
@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Manager {
 	/**
-	 * External gateways in display order: id => [ class, channel (optional), icon ].
+	 * 按展示顺序排列的外部支付网关：id => [ class, channel（可选）, icon ]。
 	 *
 	 * @return array<string,array{class:class-string<Gateway>,channel?:string,icon:string}>
 	 */
@@ -33,9 +33,9 @@ final class Manager {
 	}
 
 	/**
-	 * Enabled gateways for the checkout UI.
+	 * 供收银台界面使用的已启用支付网关。
 	 *
-	 * @param bool $include_wallet Include the wallet entry when pay_wallet is on.
+	 * @param bool $include_wallet 当 pay_wallet 开启时包含钱包支付项。
 	 * @return array<int,array{id:string,label:string,description:string,type:string,icon:?string}>
 	 */
 	public static function available( bool $include_wallet = true ): array {
@@ -68,10 +68,10 @@ final class Manager {
 	}
 
 	/**
-	 * Get a gateway adapter by id (including 'wallet'); null for unknown ids.
-	 * Callers must check enabled() / use available() for display.
+	 * 按 ID 获取支付网关适配器（包括 'wallet'）；未知 ID 返回 null。
+	 * 调用方必须检查 enabled()，展示时应使用 available()。
 	 *
-	 * @param string $id Gateway id.
+	 * @param string $id 支付网关 ID。
 	 */
 	public static function get( string $id ): ?Gateway {
 		$id = strtolower( trim( $id ) );
@@ -93,14 +93,14 @@ final class Manager {
 	}
 
 	/**
-	 * Start a payment for an order.
+	 * 为订单发起支付。
 	 *
-	 * @param array  $order      Order row (re-read from DB by id/order_no).
-	 * @param string $gateway_id Gateway id.
-	 * @param string $return_url Optional browser return URL (defaults to Orders::success_url).
+	 * @param array  $order      订单行数据（会根据 id/order_no 从数据库重新读取）。
+	 * @param string $gateway_id 支付网关 ID。
+	 * @param string $return_url 可选的浏览器回跳 URL（默认为 Orders::success_url）。
 	 * @return array|WP_Error
-	 *         wallet: ['type'=>'completed','redirect'=>success_url,'gateway'=>'wallet','order_no'=>...]
-	 *         external: gateway create() result + ['gateway'=>id,'order_no'=>...]
+	 *         wallet: ['type'=>'completed','redirect'=>success_url,'gateway'=>'wallet','order_no'=>...]（钱包支付）
+	 *         external: gateway create() 返回值 + ['gateway'=>id,'order_no'=>...]（外部网关）
 	 */
 	public static function start( array $order, string $gateway_id, string $return_url = '' ): array|WP_Error {
 		$fresh = self::fresh_order( $order );
@@ -181,9 +181,9 @@ final class Manager {
 	}
 
 	/**
-	 * Re-read the authoritative order row.
+	 * 重新读取权威的订单行数据。
 	 *
-	 * @param array $order Possibly stale order.
+	 * @param array $order 可能已过期的订单数据。
 	 * @return array|null
 	 */
 	private static function fresh_order( array $order ): ?array {
@@ -201,7 +201,7 @@ final class Manager {
 		}
 	}
 
-	/** Whether a pending order row has passed expires_at (UTC datetime). */
+	/** 待支付订单行是否已超过 expires_at（UTC 日期时间）。 */
 	private static function is_expired( array $order ): bool {
 		$expires = isset( $order['expires_at'] ) ? (string) $order['expires_at'] : '';
 		if ( '' === $expires ) {
@@ -215,10 +215,10 @@ final class Manager {
 	}
 
 	/**
-	 * Pay with wallet balance: debit -> mark_paid, refund on failure.
-	 * The order must already be validated (pending, unexpired, owner present).
+	 * 使用钱包余额支付：扣款 -> mark_paid，失败时退款。
+	 * 订单必须已通过校验（待支付、未过期、存在所属用户）。
 	 *
-	 * @param array $order Fresh order row.
+	 * @param array $order 最新的订单行数据。
 	 * @return array|WP_Error
 	 */
 	private static function pay_with_wallet( array $order ): array|WP_Error {
@@ -229,9 +229,9 @@ final class Manager {
 		if ( $uid <= 0 || $order_id <= 0 || '' === $order_no || $payable <= 0 ) {
 			return new WP_Error( 'invalid_order', '订单信息不完整，无法使用余额支付。' );
 		}
-		// After a failed attempt that was refunded, the fixed idempotency keys
-		// already exist (debit returns without deducting). Count refund logs for
-		// this order and use suffix _N so a retry really moves money again.
+		// 在一次已退款的失败尝试之后，固定幂等键
+		// 已存在（扣款会直接返回而不实际扣减）。统计该订单的退款日志数量，
+		// 并使用后缀 _N，使重试时能真正再次发生资金变动。
 		$attempt    = self::wallet_attempt( $order_id, $order_no );
 		$suffix     = $attempt > 0 ? '_' . $attempt : '';
 		$pay_key    = 'order_pay_' . $order_no . $suffix;
@@ -269,8 +269,8 @@ final class Manager {
 			$code = $paid->get_error_code();
 			return new WP_Error( $code ? $code : 'wallet_pay_failed', $paid->get_error_message() . '（已退回余额）' );
 		}
-		// Another gateway settled this order concurrently (wallet's mark_paid is
-		// idempotent and returns the existing paid order) -> refund our debit.
+		// 另一个支付网关并发结算了该订单（钱包的 mark_paid 是
+		// 幂等的，会返回已有的已支付订单）-> 退回本次扣款。
 		if ( is_array( $paid ) && ! empty( $paid['gateway_txn'] ) && (string) $paid['gateway_txn'] !== $txn_id ) {
 			$refund = self::refund_wallet( $uid, $payable, $order_id, $refund_key );
 			if ( is_wp_error( $refund ) ) {
@@ -318,17 +318,17 @@ final class Manager {
 	}
 
 	/**
-	 * Number of refunded wallet attempts recorded for this order.
-	 * Read-only query; falls back to 0 if the table is unavailable.
+	 * 该订单已记录的退款钱包尝试次数。
+	 * 只读查询；数据表不可用时回退为 0。
 	 */
 	private static function wallet_attempt( int $order_id, string $order_no ): int {
 		global $wpdb;
 		try {
 			$table = Db::table( 'wallet_log' );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Payment-critical read of wallet log idempotency keys.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- 对钱包日志幂等键的关键支付读取。
 			$count = $wpdb->get_var(
 				$wpdb->prepare(
-					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is built from the WP prefix.
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名由 WP 前缀拼接而成。
 					"SELECT COUNT(*) FROM {$table} WHERE type = %s AND ref_type = %s AND ref_id = %d AND idempotency LIKE %s",
 					'order_refund',
 					'order',
@@ -343,9 +343,9 @@ final class Manager {
 	}
 
 	/**
-	 * Refund a wallet debit (idempotent via refund key).
+	 * 退回钱包扣款（通过退款键保证幂等）。
 	 *
-	 * @return bool|WP_Error True on success (including idempotent replay).
+	 * @return bool|WP_Error 成功时返回 true（包括幂等重放）。
 	 */
 	private static function refund_wallet( int $uid, int $cents, int $order_id, string $refund_key ): bool|WP_Error {
 		try {
@@ -359,7 +359,7 @@ final class Manager {
 		return true;
 	}
 
-	/** Absolute http(s) URL check. */
+	/** 检查是否为绝对的 http(s) URL。 */
 	private static function is_http_url( string $url ): bool {
 		if ( '' === $url ) {
 			return false;
@@ -371,20 +371,20 @@ final class Manager {
 		return in_array( strtolower( (string) $parts['scheme'] ), [ 'http', 'https' ], true );
 	}
 
-	/** Trim an exception message for the payment log. */
+	/** 截断异常消息以供支付日志记录。 */
 	private static function snippet( string $text ): string {
 		$text = preg_replace( '/[\x00-\x1F\x7F]+/u', ' ', $text ) ?? $text;
 		return substr( trim( $text ), 0, 160 );
 	}
 
-	/** Best-effort payment log write; never throws. */
+	/** 尽力写入支付日志；绝不抛出异常。 */
 	private static function safe_log( string $gateway, string $order_no, string $event_type, array $payload ): void {
 		try {
 			if ( class_exists( '\Litheme\Commerce\PaymentRouter' ) ) {
 				\Litheme\Commerce\PaymentRouter::log( $gateway, $order_no, $event_type, $payload );
 			}
 		} catch ( \Throwable $e ) {
-			// Logging must never break checkout.
+			// 日志记录绝不能中断收银台流程。
 		}
 	}
 }

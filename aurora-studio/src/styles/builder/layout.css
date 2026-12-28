@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Builder Shell — Minimalist Blue & White Studio Bar, Canvas & Drag Ghost
+   搭建器外壳 — 极简蓝白工作台栏、画布与拖拽残影
    ========================================================================== */
 
 body.lt-builder-active {
@@ -225,7 +225,7 @@ body.lt-builder-active #wpbody-content {
 	}
 }
 
-/* Minimal Blue & White Drag Ghost */
+/* 极简蓝白拖拽残影 */
 .lt-ve__drag-ghost {
 	position: fixed;
 	top: 0;
@@ -275,7 +275,7 @@ body.lt-dragging-module {
 	cursor: grabbing !important;
 }
 
-/* Canvas drags keep receiving their events (and wheel) inside the iframe. */
+/* 画布拖拽仍能持续接收其事件（以及滚轮事件）。 */
 body.lt-dragging-module--new .lt-ve__iframe {
 	pointer-events: none;
 }

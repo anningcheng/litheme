@@ -26,7 +26,7 @@ final class Docs {
 			],
 			'public' => true, 'show_in_rest' => true, 'show_in_nav_menus' => true,
 			'has_archive' => true, 'hierarchical' => true, 'menu_icon' => 'dashicons-book-alt',
-			// ID links survive moves between chapters and work without rewriting site rules.
+			// 文档在章节之间移动后，基于 ID 的链接依然有效，无需改写站点规则。
 			'rewrite' => false, 'query_var' => false,
 			'capability_type' => 'page', 'map_meta_cap' => true,
 			'supports' => [ 'title', 'editor', 'excerpt', 'revisions', 'page-attributes' ],
@@ -40,7 +40,7 @@ final class Docs {
 			'<button type="submit" aria-label="搜索文档">' . \Litheme\Support\Icons::render( 'search' ) . '</button></form>';
 	}
 
-	/** Directory, section links and reading order share one query per request. */
+	/** 目录、章节链接和阅读顺序在每次请求中共享同一次查询。 */
 	public static function directory(): array {
 		if ( null !== self::$directory ) return self::$directory;
 		$posts = get_posts( [
@@ -57,7 +57,7 @@ final class Docs {
 		}
 		self::$directory = [];
 		foreach ( $branches[0] ?? [] as $root ) self::index( $root, 0, $branches );
-		// Imported hierarchies may contain a parent cycle with no reachable root.
+		// 导入的层级结构可能包含没有可达根节点的父级循环。
 		foreach ( $posts as $post ) {
 			if ( ! isset( self::$directory[ $post->ID ] ) ) self::index( $post, 0, $branches );
 		}

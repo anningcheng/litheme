@@ -17,7 +17,7 @@ $lt_sorts = [ '' => '默认排序' ];
 foreach ( [ 'latest', 'oldest', 'updated' ] as $lt_key ) $lt_sorts[ $lt_key ] = PostFilters::SORTS[ $lt_key ][0];
 if ( $lt_keyword !== '' ) $lt_filters['lt_keyword'] = rawurlencode( $lt_keyword );
 if ( $lt_sort !== '' ) $lt_filters['lt_sort'] = $lt_sort;
-// GET submissions replace the query string, including the product archive or taxonomy key.
+// GET 提交会替换查询字符串，包括产品归档或分类法的查询键。
 wp_parse_str( (string) wp_parse_url( $lt_base, PHP_URL_QUERY ), $lt_args );
 if ( $lt_list ) $lt_args['lt_view'] = 'list';
 if ( $lt_showcase && $lt_sort !== '' ) $lt_args['lt_sort'] = $lt_sort;

@@ -1,9 +1,9 @@
 <?php
 /**
- * Encrypted Multi-Channel Notification & Webhook Dispatcher (Slice 5).
+ * 加密的多渠道通知与 Webhook 分发器（第 5 阶段）。
  *
- * Channels: webhook (HMAC-SHA256), wecom (企业微信), feishu (飞书),
- * dingtalk (钉钉), slack, email.
+ * 渠道：webhook（HMAC-SHA256）、wecom（企业微信）、feishu（飞书）、
+ * dingtalk（钉钉）、slack、email。
  *
  * @package Litheme\Saas
  */
@@ -19,7 +19,7 @@ final class Webhooks {
 	private const CHANNELS = array( 'webhook', 'wecom', 'feishu', 'dingtalk', 'slack', 'email' );
 
 	public static function boot(): void {
-		// Ready for workspace CRUD & lead dispatch.
+		// 可供工作空间 CRUD 与销售线索分发使用。
 	}
 
 	/**
@@ -93,7 +93,7 @@ final class Webhooks {
 	}
 
 	/**
-	 * Dispatch a newly captured lead to all matching active workspace channels.
+	 * 将新捕获的销售线索分发到工作空间内所有匹配且已启用的渠道。
 	 */
 	public static function dispatch_lead( int $workspace_id, int $landing_id, string $landing_name, array $lead ): void {
 		global $wpdb;
@@ -191,8 +191,8 @@ final class Webhooks {
 	}
 
 	/**
-	 * Guard Webhook URLs against SSRF (blocks non-HTTP(S), credentials, loopback,
-	 * link-local / cloud metadata, and private RFC1918/ULA ranges).
+	 * 防范 Webhook URL 的 SSRF 风险（拦截非 HTTP(S)、携带凭证、环回地址、
+	 * 链路本地/云元数据地址以及 RFC1918/ULA 私有地址范围）。
 	 *
 	 * @return true|WP_Error
 	 */

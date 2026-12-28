@@ -1,9 +1,9 @@
 <?php
 /**
- * Site header: announcement, utility bar, brand, navigation and actions.
+ * 站点页头：公告、顶部工具栏、品牌、导航和操作按钮。
  *
- * `.header` keeps a constant height and `.header-panel` shrinks inside it on
- * scroll, so the page below never jumps.
+ * `.header` 保持固定高度，`.header-panel` 随滚动在它内部收缩，
+ * 因此下方页面绝不会跳动。
  *
  * @package Litheme
  */
@@ -44,13 +44,13 @@ if ( $lt_news !== '' ) :
 	<div class="header-panel <?php echo esc_attr( $lt_wide ); ?>">
 		<?php if ( Theme::has_topbar() ) : ?>
 			<div class="topbar">
-				<ul class="topbar-links"><?php echo $lt_link_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></ul>
-				<?php echo $lt_tel_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>
+				<ul class="topbar-links"><?php echo $lt_link_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。 ?></ul>
+				<?php echo $lt_tel_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。 ?>
 			</div>
 		<?php endif; ?>
 		<div class="header-wrap">
-			<?php echo Theme::mobile_menu_toggle( 1 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG button. ?>
-			<div class="logo"><?php echo litheme_brand(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></div>
+			<?php echo Theme::mobile_menu_toggle( 1 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 静态 SVG 按钮。 ?>
+			<div class="logo"><?php echo litheme_brand(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在辅助函数中转义。 ?></div>
 			<nav id="lt-module-nav" class="<?php echo esc_attr( NavWalker::nav_menu_classes() ); ?>" aria-label="主导航">
 				<?php
 				if ( has_nav_menu( 'primary' ) ) {
@@ -74,7 +74,7 @@ if ( $lt_news !== '' ) :
 					echo '</ul>';
 				}
 				if ( $lt_link_html || $lt_tel_html || $lt_cta ) {
-					echo '<div class="nav-extra">' . ( $lt_link_html ? '<ul class="topbar-links">' . $lt_link_html . '</ul>' : '' ) . $lt_tel_html . $lt_cta . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+					echo '<div class="nav-extra">' . ( $lt_link_html ? '<ul class="topbar-links">' . $lt_link_html . '</ul>' : '' ) . $lt_tel_html . $lt_cta . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。
 				}
 				?>
 			</nav>
@@ -95,8 +95,8 @@ if ( $lt_news !== '' ) :
 				<?php if ( Settings::get( 'header_login' ) === '1' ) : ?>
 					<a class="header-icon header-login" href="<?php echo esc_url( Account::entry_url() ); ?>" aria-label="<?php echo is_user_logged_in() ? '用户中心' : '登录'; ?>"><?php echo Icons::render( 'user' ); ?><span><?php echo is_user_logged_in() ? '我的' : '登录'; ?></span></a>
 				<?php endif; ?>
-				<?php echo $lt_cta; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>
-				<?php echo Theme::mobile_menu_toggle( 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG button. ?>
+				<?php echo $lt_cta; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。 ?>
+				<?php echo Theme::mobile_menu_toggle( 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 静态 SVG 按钮。 ?>
 			</div>
 		</div>
 	</div>

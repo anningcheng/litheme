@@ -1,12 +1,12 @@
 <?php
 /**
- * Tenant-isolated Media Vault.
+ * 租户隔离的媒体库。
  *
- * Replaces WordPress's shared wp_enqueue_media() library for SaaS tenants:
- *  - Files stored under uploads/lt-tenants/ws-{id}/{ym}/{uuid}.{ext}
- *  - Strict raster MIME allowlist (JPEG/PNG/WebP/GIF; rejects SVG/HTML/PHP)
- *  - Image decode + re-encode via WP_Image_Editor (strips EXIF & polyglots)
- *  - Enforces per-workspace storage quota
+ * 为 SaaS 租户替代 WordPress 共享的 wp_enqueue_media() 媒体库：
+ *  - 文件存储在 uploads/lt-tenants/ws-{id}/{ym}/{uuid}.{ext} 下
+ *  - 严格的栅格图像 MIME 白名单（JPEG/PNG/WebP/GIF；拒绝 SVG/HTML/PHP）
+ *  - 通过 WP_Image_Editor 解码并重新编码图像（移除 EXIF 与多态混合文件）
+ *  - 强制执行每个工作空间的存储配额
  *
  * @package Litheme\Saas
  */
@@ -30,11 +30,11 @@ final class MediaVault {
 	);
 
 	public static function boot(): void {
-		// Ready for REST calls.
+		// 可供 REST 调用。
 	}
 
 	/**
-	 * List media files owned by one workspace.
+	 * 列出某个工作空间拥有的媒体文件。
 	 *
 	 * @return array{items:array<int,array>,total:int}
 	 */
@@ -72,11 +72,11 @@ final class MediaVault {
 	}
 
 	/**
-	 * Validate, re-encode, store and record an uploaded image for a workspace.
+	 * 校验、重新编码、存储并登记上传到某个工作空间的图片。
 	 *
-	 * @param int   $workspace_id Workspace ID.
-	 * @param int   $user_id      Uploader user ID.
-	 * @param array $file         Entry from $_FILES.
+	 * @param int   $workspace_id 工作空间 ID。
+	 * @param int   $user_id      上传者用户 ID。
+	 * @param array $file         $_FILES 中的条目。
 	 * @return array|WP_Error
 	 */
 	public static function upload( int $workspace_id, int $user_id, array $file ): array|WP_Error {
@@ -131,7 +131,7 @@ final class MediaVault {
 		}
 		self::harden_directory( rtrim( $uploads['basedir'], '/\\' ) . '/lt-tenants' );
 
-		// Re-encode non-animated raster images via WP_Image_Editor to strip EXIF/payloads.
+		// 通过 WP_Image_Editor 重新编码非动图栅格图像，以移除 EXIF 与恶意载荷。
 		if ( 'image/gif' !== $mime ) {
 			$editor = wp_get_image_editor( $tmp, array( 'mime_type' => $mime ) );
 			if ( is_wp_error( $editor ) ) {
@@ -200,7 +200,7 @@ final class MediaVault {
 	}
 
 	/**
-	 * Delete a media file strictly scoped to the given workspace.
+	 * 严格限定在指定工作空间内删除媒体文件。
 	 *
 	 * @return true|WP_Error
 	 */
@@ -235,7 +235,7 @@ final class MediaVault {
 	}
 
 	/**
-	 * Ensure tenant upload / release directories cannot execute uploaded scripts or list directory contents.
+	 * 确保租户上传/发布目录无法执行上传的脚本，也无法列出目录内容。
 	 */
 	public static function harden_directory( string $base_dir ): void {
 		if ( ! is_dir( $base_dir ) ) {

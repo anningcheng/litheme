@@ -7,13 +7,12 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * WeChat Official Account ("微信公众号") QR login.
+ * 微信公众号（WeChat Official Account）扫码登录。
  *
- * - Builds a temporary string-scene QR via the MP API.
- * - Handles the `?lt_wechat=callback` server URL: GET signature verification and
- *   POST subscribe / SCAN events (plain XML mode; encrypted mode is acknowledged).
- * - Maps an openid to a local subscriber (auto-provisioning on first scan) and
- *   confirms the matching QR login request.
+ * - 通过微信公众平台 API 构建临时的字符串场景二维码。
+ * - 处理 `?lt_wechat=callback` 服务端 URL：GET 请求做签名校验，POST 请求处理
+ *   subscribe / SCAN 事件（明文 XML 模式；加密模式会返回成功应答）。
+ * - 将 openid 映射到本地订阅者（首次扫码时自动创建账号），并确认匹配的扫码登录请求。
  */
 final class WeChat {
 	private const TOKEN_TRANSIENT = 'lt_wx_mp_token';
@@ -50,7 +49,7 @@ final class WeChat {
 		return self::appid() !== '' && self::secret() !== '' && self::token() !== '';
 	}
 
-	/** QR validity in seconds, bounded to what a temporary string-scene QR allows. */
+	/** 二维码有效期（秒），限制在临时字符串场景二维码允许的范围内。 */
 	public static function qr_expire(): int {
 		$expire = (int) Settings::get( 'wechat_mp_qr_expire', 300 );
 		if ( $expire <= 0 ) {
@@ -63,7 +62,7 @@ final class WeChat {
 		return add_query_arg( 'lt_wechat', 'callback', home_url( '/' ) );
 	}
 
-	/** sha1 of the sorted token/timestamp/nonce tuple (WeChat server signature). */
+	/** 对 token/timestamp/nonce 排序后计算 sha1（微信服务器签名）。 */
 	public static function signature_for( string $token, string $timestamp, string $nonce ): string {
 		$parts = [ $token, $timestamp, $nonce ];
 		sort( $parts, SORT_STRING );
@@ -83,7 +82,7 @@ final class WeChat {
 	}
 
 	/**
-	 * Create a temporary string-scene QR code for a login token.
+	 * 为登录令牌创建临时的字符串场景二维码。
 	 *
 	 * @return array{image:string,expire:int}|WP_Error
 	 */
@@ -141,7 +140,7 @@ final class WeChat {
 			}
 			$errcode = is_array( $data ) ? (int) ( $data['errcode'] ?? 0 ) : 0;
 			$last_message = is_array( $data ) && isset( $data['errmsg'] ) && is_string( $data['errmsg'] ) && $data['errmsg'] !== '' ? $data['errmsg'] : '未知错误';
-			// 40001/40014/42001: invalid or expired access_token → refresh once.
+			// 40001/40014/42001：access_token 无效或已过期 → 刷新后重试一次。
 			if ( $attempt === 1 && in_array( $errcode, [ 40001, 40014, 42001 ], true ) ) {
 				delete_transient( self::TOKEN_TRANSIENT );
 				continue;
@@ -152,7 +151,7 @@ final class WeChat {
 	}
 
 	/**
-	 * Map a WeChat openid to a local user, auto-creating a subscriber on first scan.
+	 * 将微信 openid 映射到本地用户，首次扫码时自动创建订阅者账号。
 	 */
 	public static function user_for_openid( string $openid ): int {
 		$openid = self::clean_openid( $openid );
@@ -161,8 +160,8 @@ final class WeChat {
 		}
 		$existing = get_users(
 			[
-				'meta_key'   => '_lt_wechat_openid', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- required mapping.
-				'meta_value' => $openid, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- required mapping.
+				'meta_key'   => '_lt_wechat_openid', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- 映射所必需。
+				'meta_value' => $openid, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 映射所必需。
 				'number'     => 1,
 				'fields'     => 'ID',
 				'orderby'    => 'ID',
@@ -172,7 +171,7 @@ final class WeChat {
 		if ( ! empty( $existing ) ) {
 			return (int) $existing[0];
 		}
-		// A stale transient lock could leave a just-created user visible only to a later retry.
+		// 过期的临时缓存锁可能导致刚创建的用户仅在之后重试时才可见。
 		$salt     = wp_salt( 'auth' );
 		$username = '';
 		for ( $i = 0; $i < 6; $i++ ) {
@@ -205,8 +204,8 @@ final class WeChat {
 	}
 
 	/**
-	 * Process a parsed WeChat event: confirm the matching QR login request when possible.
-	 * Only subscribe / SCAN events with a valid pending "wechat" QR token do anything.
+	 * 处理已解析的微信事件：尽可能确认匹配的扫码登录请求。
+	 * 仅当 subscribe / SCAN 事件携带有效且待确认的 "wechat" 二维码令牌时才会执行操作。
 	 */
 	public static function process_event( string $openid, string $msg_type, string $event, string $event_key ): bool {
 		if ( ! self::enabled() || ! QrLogin::enabled() ) {
@@ -258,9 +257,9 @@ final class WeChat {
 	}
 
 	/**
-	 * Handle the WeChat server callback and terminate the request.
-	 * Every POST after a valid signature ends with "success" to stop WeChat retries,
-	 * even when the scene is unknown, expired or login is disabled.
+	 * 处理微信服务器回调并终止请求。
+	 * 签名有效后的每个 POST 请求都会以 "success" 结束，以阻止微信重试，
+	 * 即使场景未知、已过期或登录功能已禁用也是如此。
 	 */
 	public static function handle_callback(): void {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( $_SERVER['REQUEST_METHOD'] ) : 'GET';
@@ -283,7 +282,7 @@ final class WeChat {
 		if ( $token === '' || ! self::verify_signature( $signature, $timestamp, $nonce ) ) {
 			self::reply_text( 'invalid signature', 403 );
 		}
-		// Encrypted messages are not supported; acknowledge so WeChat does not keep retrying.
+		// 不支持加密消息；返回确认应答，避免微信持续重试。
 		if ( self::query_string( 'encrypt_type' ) !== '' ) {
 			self::reply_text( 'success' );
 		}
@@ -291,12 +290,12 @@ final class WeChat {
 			self::reply_text( 'success' );
 		}
 
-		$raw = file_get_contents( 'php://input', false, null, 0, self::MAX_XML_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- raw WeChat XML body.
+		$raw = file_get_contents( 'php://input', false, null, 0, self::MAX_XML_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- 原始微信 XML 请求体。
 		$raw = is_string( $raw ) ? trim( $raw ) : '';
 		if ( $raw === '' ) {
 			self::reply_text( 'success' );
 		}
-		// Never allow DTDs / external entities through the parser.
+		// 绝不允许解析器处理 DTD / 外部实体。
 		if ( stripos( $raw, '<!DOCTYPE' ) !== false || stripos( $raw, '<!ENTITY' ) !== false ) {
 			self::reply_text( 'success' );
 		}
@@ -316,13 +315,13 @@ final class WeChat {
 				self::xml_value( $xml, 'EventKey' )
 			);
 		} catch ( \Throwable $e ) {
-			// A broken scene or database hiccup must never trigger WeChat's retry storm.
+			// 场景异常或数据库短暂故障绝不能引发微信的重试风暴。
 			unset( $e );
 		}
 		self::reply_text( 'success' );
 	}
 
-	/** @return string|WP_Error Cached mp access_token (transient lt_wx_mp_token). */
+	/** @return string|WP_Error 缓存的公众号 access_token（临时缓存键 lt_wx_mp_token）。 */
 	private static function access_token( bool $force = false ): string|WP_Error {
 		if ( ! $force ) {
 			$cached = get_transient( self::TOKEN_TRANSIENT );
@@ -378,7 +377,7 @@ final class WeChat {
 			header( 'Content-Type: text/plain; charset=utf-8' );
 			nocache_headers();
 		}
-		echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text protocol reply (signature verified or fixed string).
+		echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 纯文本协议应答（签名已校验或为固定字符串）。
 		exit;
 	}
 }

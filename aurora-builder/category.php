@@ -1,6 +1,6 @@
 <?php
 /**
- * Category / taxonomy archive template (Module style).
+ * 分类 / 分类法归档模板（模块风格）。
  *
  * @package Litheme
  */

@@ -7,7 +7,7 @@ use Litheme\Commerce\WeChat;
 
 defined( 'ABSPATH' ) || exit;
 
-/** One detail per WeChat Pay v3 merchant transfer batch. Acceptance is not settlement. */
+/** 每个微信支付 v3 商家转账批次仅含一条明细。受理不等于结算完成。 */
 final class WeChatTransfer implements PayoutGatewayInterface {
 	public const ROUTE = 'litheme/v1/payouts/wechat';
 	private const PATH = '/v3/transfer/batches';
@@ -20,7 +20,7 @@ final class WeChatTransfer implements PayoutGatewayInterface {
 	public function destination( int $user_id, string $account, int $cents ): string {
 		$appid  = GatewaySupport::setting( 'wechatpay_appid' );
 		$openid = (string) get_user_meta( $user_id, '_lt_wechat_openid', true );
-		// Never interpret a free-form WeChat ID or phone number as an OpenID.
+		// 切勿将自由格式的微信号或手机号当作 OpenID。
 		if ( ! GatewaySupport::flag( 'saas_withdraw_wechat' ) || $cents >= 200000
 			|| ! preg_match( '/^[A-Za-z0-9_-]{1,64}$/D', $openid )
 			|| ( '本人绑定微信' !== $account && $openid !== $account )
@@ -121,7 +121,7 @@ final class WeChatTransfer implements PayoutGatewayInterface {
 		return is_array( $decoded ) ? $decoded : [];
 	}
 
-	/** Authenticate before looking up a batch, including duplicate notifications. */
+	/** 先完成认证，再查找批次，重复通知也不例外。 */
 	public function notification( \WP_REST_Request $request ): ?array {
 		$raw = $request->get_body();
 		if ( '' === $raw || strlen( $raw ) > 16384 ) {
@@ -160,7 +160,7 @@ final class WeChatTransfer implements PayoutGatewayInterface {
 		return is_string( $ref ) && 1 === preg_match( '/^[a-z0-9]{1,64}$/iD', $ref );
 	}
 
-	/** Validate the same signed one-detail totals for both polling and callbacks. */
+	/** 轮询和回调均校验相同的带签名单条明细汇总数据。 */
 	public function outcome( array $batch, array $row ): ?array {
 		$amount = (int) $row['amount'];
 		if ( 'wechat' !== $row['method'] || $this->merchant() !== $row['payout_merchant']

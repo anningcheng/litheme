@@ -3,7 +3,7 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Creates and upgrades the commerce tables. */
+/** 创建并升级商城数据表。 */
 final class Installer {
 	public const VERSION = '1.1.0';
 	private const OPTION = 'lt_commerce_db_version';
@@ -331,7 +331,7 @@ final class Installer {
 		if ( $missing ) {
 			return;
 		}
-		// dbDelta can leave an existing table only partially upgraded.
+		// dbDelta 可能使已存在的表仅完成部分升级。
 		$required = [
 			'plans'       => [ 'saas_meta' ],
 			'subs'        => [ 'reminder_notice', 'reminder_email' ],

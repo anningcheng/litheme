@@ -1,7 +1,7 @@
 <?php
 /**
- * Litheme compatible navigation walker with full 6-style MegaMenu,
- * icon/image, submenu description, badge (`flag`) and CTA button (`btn`) support.
+ * 兼容 Litheme 的导航 walker，完整支持 6 种样式的 MegaMenu、
+ * 图标/图片、子菜单简介、角标（`flag`）与行动按钮（`btn`）。
  *
  * @package Litheme
  */
@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 final class NavWalker extends Walker_Nav_Menu {
 
 	/**
-	 * Build `<nav>` container classes 
+	 * 构建 `<nav>` 容器类名
 	 *
 	 * @return string
 	 */
@@ -43,8 +43,8 @@ final class NavWalker extends Walker_Nav_Menu {
 	}
 
 	/**
-	 * Build `<ul>` classes for the primary navigation menu including Module's
-	 * menu-hover-style-{1|2|3}.
+	 * 为主导航菜单构建 `<ul>` 类名，其中包括 Module 的
+	 * menu-hover-style-{1|2|3}。
 	 *
 	 * @return string
 	 */
@@ -56,18 +56,18 @@ final class NavWalker extends Walker_Nav_Menu {
 		return 'nav navbar-nav main-menu lt-menu menu-hover-style-' . $hover;
 	}
 
-	/** @var array<int,string> Propagated root dropdown style per menu item db_id. */
+	/** @var array<int,string> 按菜单项 db_id 传递的根级下拉样式。 */
 	private array $root_style = array();
 
-	/** @var array<int,bool> Tracks style-5 items that opened a mega-menu wrapper div. */
+	/** @var array<int,bool> 记录打开了 mega-menu 包装 div 的 style-5 菜单项。 */
 	private array $style5_wrapped = array();
 
 	/**
-	 * Starts the submenu list.
+	 * 开始一个子菜单列表。
 	 *
-	 * @param string         $output Output HTML.
-	 * @param int            $depth  Depth.
-	 * @param \stdClass|null $args   Menu args.
+	 * @param string         $output 输出的 HTML。
+	 * @param int            $depth  深度。
+	 * @param \stdClass|null $args   菜单参数。
 	 * @return void
 	 */
 	public function start_lvl( &$output, $depth = 0, $args = null ): void {
@@ -84,13 +84,13 @@ final class NavWalker extends Walker_Nav_Menu {
 	}
 
 	/**
-	 * Starts one menu item element.
+	 * 开始一个菜单项元素。
 	 *
-	 * @param string         $output            Output HTML.
-	 * @param \WP_Post       $data_object       Menu item.
-	 * @param int            $depth             Depth.
-	 * @param \stdClass|null $args              Menu args.
-	 * @param int            $current_object_id Current ID.
+	 * @param string         $output            输出的 HTML。
+	 * @param \WP_Post       $data_object       菜单项。
+	 * @param int            $depth             深度。
+	 * @param \stdClass|null $args              菜单参数。
+	 * @param int            $current_object_id 当前 ID。
 	 * @return void
 	 */
 	public function start_el( &$output, $data_object, $depth = 0, $args = null, $current_object_id = 0 ): void {
@@ -116,7 +116,7 @@ final class NavWalker extends Walker_Nav_Menu {
 		if ( Account::active() && ! str_contains( (string) $item->url, 'lt_account=' ) ) {
 			$classes = array_diff( $classes, $current );
 		} elseif ( str_contains( (string) $item->url, '#' ) ) {
-			// WordPress marks every link to a section of this page as current.
+			// WordPress 会把指向本页任一区块的所有链接都标记为当前项。
 			$classes = array_diff( $classes, $current );
 		} elseif ( array_intersect( $current, $classes ) ) {
 			$classes[] = 'active';
@@ -158,7 +158,7 @@ final class NavWalker extends Walker_Nav_Menu {
 			$link_classes[] = 'dropdown-toggle';
 		}
 
-		// Top-level CTA button styling (`adv_style === 'btn'`).
+		// 一级菜单的 CTA 按钮样式（`adv_style === 'btn'`）。
 		if ( 0 === $depth && 'btn' === $adv_style ) {
 			$btn_color  = isset( $item->lt_btn_color ) ? \Litheme\Support\Color::solid( (string) $item->lt_btn_color ) : '';
 			$btn_bg     = isset( $item->lt_btn_bg ) ? (string) $item->lt_btn_bg : '';
@@ -198,7 +198,7 @@ final class NavWalker extends Walker_Nav_Menu {
 		$link_before = is_object( $args ) && isset( $args->link_before ) ? (string) $args->link_before : '';
 		$link_after  = is_object( $args ) && isset( $args->link_after ) ? (string) $args->link_after : '';
 
-		// Badge flag (`adv_style === 'flag'`).
+		// 角标（`adv_style === 'flag'`）。
 		$flag = '';
 		if ( 'flag' === $adv_style ) {
 			$flag_text = isset( $item->lt_flag_text ) ? trim( (string) $item->lt_flag_text ) : '';
@@ -243,11 +243,11 @@ final class NavWalker extends Walker_Nav_Menu {
 				$item_output .= '</span>';
 			}
 
-			// Inside the link, so mega menu items keep it next to their label.
+			// 放在链接内部，使 MegaMenu 菜单项的角标紧邻其标签。
 			$item_output .= $flag . '</a>';
 		}
 
-		// Style 5 wraps nested categories in a dedicated mega-menu container div.
+		// 样式 5 将嵌套分类包裹在专用的 mega-menu 容器 div 中。
 		if ( 0 === $depth && '5' === $style && $has_children ) {
 			$this->style5_wrapped[ $db_id ] = true;
 			$item_output                   .= '<div class="dropdown-menu menu-item-wrap menu-item-col-5">';
@@ -258,12 +258,12 @@ final class NavWalker extends Walker_Nav_Menu {
 	}
 
 	/**
-	 * Closes the menu item element (and style-5 wrapper when applicable).
+	 * 闭合菜单项元素（以及在适用时闭合 style-5 包装层）。
 	 *
-	 * @param string         $output      Output HTML.
-	 * @param \WP_Post       $data_object Menu item.
-	 * @param int            $depth       Depth.
-	 * @param \stdClass|null $args        Menu args.
+	 * @param string         $output      输出的 HTML。
+	 * @param \WP_Post       $data_object 菜单项。
+	 * @param int            $depth       深度。
+	 * @param \stdClass|null $args        菜单参数。
 	 * @return void
 	 */
 	public function end_el( &$output, $data_object, $depth = 0, $args = null ): void {
@@ -281,14 +281,14 @@ final class NavWalker extends Walker_Nav_Menu {
 	}
 
 	/**
-	 * Track children state and count per item.
+	 * 跟踪每个菜单项的子项状态与数量。
 	 *
-	 * @param object $element           Item.
-	 * @param array  $children_elements Children map.
-	 * @param int    $max_depth         Max depth.
-	 * @param int    $depth             Depth.
-	 * @param array  $args              Args.
-	 * @param string $output            Output HTML.
+	 * @param object $element           菜单项。
+	 * @param array  $children_elements 子项映射表。
+	 * @param int    $max_depth         最大深度。
+	 * @param int    $depth             深度。
+	 * @param array  $args              参数。
+	 * @param string $output            输出的 HTML。
 	 * @return void
 	 */
 	public function display_element( $element, &$children_elements, $max_depth, $depth, $args, &$output ): void {

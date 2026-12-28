@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Visual 24-column Grid Layout editor.
- * Supports one-click layout presets, proportional preview strip, spacious
- * per-column steppers (1–24), smart auto-balanced column add & equal split.
+ * 可视化 24 栏网格布局编辑器。
+ * 支持一键布局预设、按比例显示的预览条、宽裕的单列步进器（1–24），
+ * 以及智能自动均衡的添加列与均分功能。
  */
 import { computed } from 'vue'
 import type { FieldSchema } from '../../types'
@@ -81,7 +81,7 @@ function equalize(): void {
 
 <template>
   <div class="lt-columns-field">
-    <!-- One-click layout presets -->
+    <!-- 一键布局预设 -->
     <div class="lt-columns-presets" role="group" aria-label="常用栅格比例">
       <n-button
         v-for="preset in PRESETS"
@@ -99,7 +99,7 @@ function equalize(): void {
       </n-button>
     </div>
 
-    <!-- Live 24-column proportion preview bar -->
+    <!-- 实时 24 栏比例预览条 -->
     <div class="lt-columns-preview" aria-label="当前栅格比例预览">
       <div
         v-for="(width, index) in widths"
@@ -112,7 +112,7 @@ function equalize(): void {
       </div>
     </div>
 
-    <!-- Spacious per-column width controls -->
+    <!-- 宽裕的单列宽度控件 -->
     <div class="lt-columns-cards">
       <div v-for="(width, index) in widths" :key="index" class="lt-columns-card">
         <div class="lt-columns-card__head">
@@ -139,7 +139,7 @@ function equalize(): void {
       </div>
     </div>
 
-    <!-- Footer status & quick actions -->
+    <!-- 底部状态与快捷操作 -->
     <div class="lt-columns-field__foot">
       <span class="lt-columns-field__sum" :class="statusClass">
         共 {{ widths.length }} 列 · 合计 {{ total }}/24

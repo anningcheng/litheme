@@ -1,8 +1,8 @@
 <?php
 /**
- * Wallet balance "gateway" descriptor. Actual debiting/crediting lives in
- * Manager::start()/pay_with_wallet() so that the order row is re-read and
- * validated before money moves.
+ * 钱包余额“支付网关”描述符。实际的扣款与入账逻辑位于
+ * Manager::start()/pay_with_wallet()，以便在资金变动前重新读取
+ * 并校验订单行数据。
  *
  * @package Litheme\Commerce
  */
@@ -31,12 +31,12 @@ final class WalletGateway implements Gateway {
 	}
 
 	/**
-	 * Delegates to Manager::start() which validates the order again and performs
-	 * the atomic debit + mark_paid (with refund on failure).
+	 * 委托给 Manager::start()，由其再次校验订单，并执行
+	 * 原子性的扣款 + mark_paid（失败时退款）。
 	 *
-	 * @param array  $order      Order row.
-	 * @param string $return_url Unused for wallet payments.
-	 * @param string $notify_url Unused for wallet payments.
+	 * @param array  $order      订单行数据。
+	 * @param string $return_url 钱包支付不使用。
+	 * @param string $notify_url 钱包支付不使用。
 	 * @return array|WP_Error
 	 */
 	public function create( array $order, string $return_url, string $notify_url ): array|WP_Error {
@@ -52,6 +52,6 @@ final class WalletGateway implements Gateway {
 	}
 
 	public function notify_reply( bool $ok ): void {
-		// Nothing to acknowledge.
+		// 无需确认应答。
 	}
 }

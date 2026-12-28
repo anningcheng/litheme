@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * Litheme Studio — Right Module Inspector Drawer
+ * Litheme Studio — 右侧模块属性面板抽屉
  *
- * Upgraded with:
- *  - Element short ID badge
- *  - Style quick-action bar (copy style / paste style / batch sync same-type / export JSON)
- *  - Live cross-tab field search for fast editing on complex modules
- *  - Debounced single-subtree preview refresh (120ms)
+ * 升级内容：
+ *  - 元素短 ID 徽标
+ *  - 样式快捷操作栏（复制样式 / 粘贴样式 / 批量同步同类型 / 导出 JSON）
+ *  - 实时的跨标签页字段搜索，便于快速编辑复杂模块
+ *  - 防抖的单子树预览刷新（120ms）
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NButton, NTabs, NTab, NInput, NEmpty, NCollapse, NCollapseItem, NPopconfirm, useMessage } from 'naive-ui'
@@ -91,8 +91,8 @@ watch(activeTab, () => {
   if (bodyEl.value) bodyEl.value.scrollTop = 0
 })
 
-// Coalesce rapid keystroke diffs before running deep JSON comparison so typing
-// in large multi-item modules stays smooth at 60fps.
+// 在执行深层 JSON 比较前合并快速的按键变更差异，
+// 让大型多条目模块中的输入保持 60fps 的流畅度。
 watch(
   () => store.selectedNode?.settings,
   () => {

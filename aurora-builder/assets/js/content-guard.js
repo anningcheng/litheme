@@ -1,6 +1,6 @@
 /**
- * Litheme content guard: copy protection for paid-copy articles + "copy full text" action.
- * Plain JS, no dependencies. Messages are provided through LithemeContentGuard (wp_localize_script).
+ * Litheme 内容守卫：针对付费复制文章的复制保护，以及“复制全文”操作。
+ * 纯 JS，无依赖。提示消息通过 LithemeContentGuard（wp_localize_script）提供。
  */
 (function () {
 	'use strict';

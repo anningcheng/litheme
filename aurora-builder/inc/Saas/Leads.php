@@ -1,9 +1,9 @@
 <?php
 /**
- * Multi-tenant Lead Capture & CRM Service (Slice 5).
+ * 多租户销售线索收集与 CRM 服务（第 5 阶段）。
  *
- * Handles public cross-origin form submissions (Honeypot + IP-hash rate limit +
- * UTM attribution), CRM queries, status transitions, CSV export and webhook dispatch.
+ * 处理公开的跨域表单提交（蜜罐 + IP 哈希限流 +
+ * UTM 归因）、CRM 查询、状态流转、CSV 导出与 Webhook 分发。
  *
  * @package Litheme\Saas
  */
@@ -20,11 +20,11 @@ final class Leads {
 	private const VALID_STATUSES = array( 'new', 'contacted', 'qualified', 'won', 'lost', 'spam' );
 
 	public static function boot(): void {
-		// Ready for public & workspace REST calls.
+		// 可供公开及工作空间的 REST 调用使用。
 	}
 
 	/**
-	 * Process a public lead form submission.
+	 * 处理公开的销售线索表单提交。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -35,7 +35,7 @@ final class Leads {
 			return new WP_Error( 'lt_invalid_landing', '无效的落地页标识。', array( 'status' => 400 ) );
 		}
 
-		// Silent honeypot drop for bots.
+		// 针对机器人命中蜜罐时静默丢弃。
 		if ( ! is_string( $payload['_lt_hp'] ?? '' ) || '' !== trim( $payload['_lt_hp'] ?? '' ) ) {
 			return array( 'ok' => true, 'id' => 0 );
 		}
@@ -156,7 +156,7 @@ final class Leads {
 		);
 	}
 
-	/** Only an email field and message from the live release may trigger mail. */
+	/** 仅当线上发布版本中存在邮箱字段和留言内容时才可触发邮件。 */
 	private static function send_reply( array $landing, string $locale, string $variant_key, string $form_node, array $fields, int $lead_id ): void {
 		$tree = StaticCompiler::published_tree( $landing, $locale, $variant_key );
 		$node = $tree ? ( Tree::find_node( $tree, $form_node )['node'] ?? null ) : null;
@@ -180,7 +180,7 @@ final class Leads {
 			return;
 		}
 
-		// The IP submission limit alone cannot prevent repeated mail to one recipient.
+		// 仅靠 IP 提交次数限制无法阻止向同一收件人反复发送邮件。
 		$key = 'lt_lead_reply_' . wp_hash( $landing['id'] . '|' . $form_node . '|' . strtolower( $email ) );
 		if ( get_transient( $key ) ) {
 			return;
@@ -301,13 +301,13 @@ final class Leads {
 		return $wpdb->delete( Config::table( 'leads' ), array( 'id' => $lead_id, 'workspace_id' => $workspace_id ), array( '%d', '%d' ) ) > 0;
 	}
 
-	/** Stream in descending ID order so new submissions cannot shift subsequent batches. */
+	/** 按 ID 降序流式输出，避免新提交导致后续批次发生位移。 */
 	public static function download_csv( int $workspace_id, array $filters ): void {
 		global $wpdb;
 		list( $where, $params ) = self::filter_query( $workspace_id, $filters );
 		$tbl = Config::table( 'leads' );
 		$out = fopen( 'php://output', 'w' );
-		fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM for Excel CN compatibility
+		fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM，用于兼容中文版 Excel
 		fputcsv( $out, array( 'ID', '时间 (UTC)', '状态', '姓名', '邮箱', '电话', '变体', 'UTM来源', '表单详情', '备注', '落地页 ID', 'UTM活动' ), ',', '"', '' );
 		$before = 0;
 		do {
@@ -325,7 +325,7 @@ final class Leads {
 					$item['utm']['utm_source'] ?? '', wp_json_encode( $item['fields'], JSON_UNESCAPED_UNICODE ),
 					$item['notes'], $item['landingId'], $item['utm']['utm_campaign'] ?? '',
 				);
-				// Spreadsheet applications can interpret visitor input as a formula.
+				// 电子表格应用可能将访客输入解释为公式。
 				foreach ( $cells as $i => $value ) {
 					if ( is_string( $value ) && preg_match( '/^\s*[=+@\-]/u', $value ) ) {
 						$cells[ $i ] = "'" . $value;

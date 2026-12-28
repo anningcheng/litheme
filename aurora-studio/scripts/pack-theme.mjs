@@ -1,9 +1,9 @@
 /**
- * One-command production theme packager.
+ * 一键式生产主题打包脚本。
  *
- * Packages ../aurora-builder into dist/litheme-<version>.zip with
- * top-level `aurora-builder/` folder, excluding any dev/VCS/stale clutter,
- * and runs the full post-pack verification gate (scripts/verify-pack.mjs).
+ * 将 ../aurora-builder 打包为 dist/litheme-<version>.zip，包内使用
+ * 顶层 `aurora-builder/` 目录，并排除所有开发/VCS/过期杂物，
+ * 然后运行完整的打包后校验关卡（scripts/verify-pack.mjs）。
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -64,8 +64,8 @@ for (const file of ['inc/Core/ModuleRegistry.php', 'assets/css/main.css', 'asset
   if (!existsSync(resolve(themeDir, file))) throw new Error('Missing theme asset ' + file)
 }
 
-// Prune stale unreferenced hashed chunks left over from earlier front-end builds
-// (aurora-builder/src/vite.config.mjs uses emptyOutDir: false to preserve images/vendor/build).
+// 清理此前前台构建遗留的、未被引用的过期哈希分包
+// （aurora-builder/src/vite.config.mjs 使用 emptyOutDir: false 以保留 images/vendor/build）。
 for (const sub of ['js/chunks', 'css/chunks']) {
   const dir = resolve(themeDir, 'assets', sub)
   if (!existsSync(dir)) continue
@@ -80,8 +80,8 @@ for (const sub of ['js/chunks', 'css/chunks']) {
 
 mkdirSync(distDir, { recursive: true })
 
-// Use Python's built-in zipfile for cross-platform deterministic archive creation
-// with POSIX forward slashes (required by WordPress theme installer).
+// 使用 Python 内置的 zipfile 实现跨平台、确定性的压缩包生成，
+// 并使用 POSIX 正斜杠（WordPress 主题安装器要求）。
 const pyScript = `
 import json, os, sys, zipfile
 theme_dir, zip_path = sys.argv[1], sys.argv[2]
@@ -109,7 +109,7 @@ print(f'Packed {count} files -> {zip_path}')
 `
 
 execFileSync('python', ['-c', pyScript, themeDir, zipPath, JSON.stringify([...frontFiles]), JSON.stringify([...studioFiles])], { stdio: 'inherit' })
-// Upload this next to the zip: inc/Core/Updater.php reads it from the latest release.
+// 请将此文件与压缩包一同上传：inc/Core/Updater.php 会从最新发布版本中读取它。
 const header = (name) => styleCss.match(new RegExp(`^${name}:\\s*(.+?)\\s*$`, 'm'))?.[1]
 writeFileSync(resolve(distDir, 'update.json'), JSON.stringify({
   version,
@@ -120,5 +120,5 @@ writeFileSync(resolve(distDir, 'update.json'), JSON.stringify({
 const kb = (statSync(zipPath).size / 1024).toFixed(1)
 console.log(`Archive size: ${kb} KB`)
 
-// Run the release verification gate immediately after packaging.
+// 打包后立即运行发布校验关卡。
 execFileSync(process.execPath, [resolve(__dirname, 'verify-pack.mjs')], { stdio: 'inherit' })

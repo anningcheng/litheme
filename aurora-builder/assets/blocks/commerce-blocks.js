@@ -1,11 +1,11 @@
 /**
- * Litheme commerce blocks (editor only, no build step).
+ * Litheme 商城区块（仅用于编辑器，无构建步骤）。
  *
- * Registers:
- *  - litheme/paid-content   (InnerBlocks, purchasable)
- *  - litheme/paid-download  (server rendered)
- *  - litheme/hidden-download (server rendered, access gated)
- *  - litheme/paid-copy-info (server rendered copy notice / purchase bar)
+ * 注册以下区块：
+ *  - litheme/paid-content   （InnerBlocks，可购买）
+ *  - litheme/paid-download  （服务端渲染）
+ *  - litheme/hidden-download （服务端渲染，访问需校验）
+ *  - litheme/paid-copy-info （服务端渲染的复制提示 / 购买栏）
  */
 (function (wp) {
 	'use strict';
@@ -99,7 +99,7 @@
 		return (prefix || 'b') + out;
 	}
 
-	/** Generate a stable key once for new blocks; it is stored in the block comment. */
+	/** 为新区块只生成一次稳定键；该键保存在区块注释中。 */
 	function useAutoKey(attributes, setAttributes, prefix) {
 		useEffect(function () {
 			if (!attributes.key) {
@@ -143,7 +143,7 @@
 	}
 
 	/* ------------------------------------------------------------------
-	 * Paid content (InnerBlocks)
+	 * 付费内容（InnerBlocks）
 	 * ---------------------------------------------------------------- */
 	registerBlockType('litheme/paid-content', {
 		apiVersion: 2,
@@ -218,7 +218,7 @@
 	});
 
 	/* ------------------------------------------------------------------
-	 * Paid download (server rendered)
+	 * 付费下载（服务端渲染）
 	 * ---------------------------------------------------------------- */
 	registerBlockType('litheme/paid-download', {
 		apiVersion: 2,
@@ -313,7 +313,7 @@
 	});
 
 	/* ------------------------------------------------------------------
-	 * Hidden download (server rendered)
+	 * 隐藏下载（服务端渲染）
 	 * ---------------------------------------------------------------- */
 	registerBlockType('litheme/hidden-download', {
 		apiVersion: 2,
@@ -428,7 +428,7 @@
 	});
 
 	/* ------------------------------------------------------------------
-	 * Paid copy info (server rendered, optional helper)
+	 * 付费复制提示（服务端渲染，可选辅助组件）
 	 * ---------------------------------------------------------------- */
 	registerBlockType('litheme/paid-copy-info', {
 		apiVersion: 2,

@@ -104,7 +104,7 @@ body.lt-showcase {
   .lt-more-link { margin-left: auto; }
 }
 
-// The outer node owns the padding. Paint the scene all the way to its edges, below the mask.
+// 内边距由外层节点负责。将场景绘制到其边缘，位于遮罩下方。
 .lt-scene-mountain,
 body.lt-showcase .lt-page > .lt-node--section.lt-pale:first-child > .lt-scene-auto:has(.lt-heading > h1) {
   &::before {
@@ -152,7 +152,7 @@ body.lt-showcase .lt-page > .lt-node--section.lt-pale:first-child > .lt-scene-au
 .lt-overlay .lt-page > .lt-node--section:first-child > .lt-section {
   padding-top: var(--lt-header-total);
 }
-// With a full-bleed slider the photograph continues under the transparent header.
+// 使用通栏轮播时，照片会一直延伸到透明页头下方。
 .lt-overlay .lt-page > .lt-node--section:first-child > .lt-section:has(> .lt-slot > .lt-node--slider:only-of-type) {
   padding-top: 0;
   > .lt-slot > .lt-node--slider .lt-slider article {

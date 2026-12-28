@@ -6,12 +6,12 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * User groups (用户分组) with optional default group and discount rate.
+ * 用户分组（支持可选的默认分组与折扣比例）。
  *
- * A user's effective groups are: explicit meta `_lt_group_id` plus the group_id of
- * every active membership plan. `discount_rate()` only considers the explicit
- * group (falling back to the default group); membership discounts are handled by
- * Memberships::discount_rate().
+ * 用户的有效分组包括：显式元数据 `_lt_group_id`，再加上每个生效中的会员方案
+ * 所关联的 group_id。`discount_rate()` 只考虑显式分组
+ * （没有显式分组时回退到默认分组）；会员折扣由
+ * Memberships::discount_rate() 处理。
  */
 final class Groups {
 	private static bool $booted = false;
@@ -28,7 +28,7 @@ final class Groups {
 	public static function all(): array {
 		global $wpdb;
 		$table = self::table();
-		$rows  = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY sort_order ASC, id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$rows  = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY sort_order ASC, id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		return array_map( [ self::class, 'shape' ], is_array( $rows ) ? $rows : [] );
 	}
 
@@ -39,15 +39,15 @@ final class Groups {
 		}
 		global $wpdb;
 		$table = self::table();
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		return $row ? self::shape( $row ) : null;
 	}
 
 	/**
-	 * Create or update a group.
+	 * 创建或更新用户分组。
 	 *
-	 * @param array $data id?,name,slug?,description?,badge_color?,discount_rate?,is_default?,sort_order?.
-	 * @return int|WP_Error Group id.
+	 * @param array $data 字段：id?,name,slug?,description?,badge_color?,discount_rate?,is_default?,sort_order?。
+	 * @return int|WP_Error 用户分组 ID。
 	 */
 	public static function save( array $data ): int|WP_Error {
 		global $wpdb;
@@ -111,7 +111,7 @@ final class Groups {
 			$saved_id = Db::tx(
 				static function () use ( $wpdb, $table, $id, $row, $formats, $is_default, $now ): int {
 					if ( $is_default ) {
-						$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET is_default = 0, updated_at = %s WHERE is_default = 1 AND id <> %d", $now, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+						$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET is_default = 0, updated_at = %s WHERE is_default = 1 AND id <> %d", $now, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 					}
 					if ( $id > 0 ) {
 						$updated = $wpdb->update( $table, $row, [ 'id' => $id ], $formats, [ '%d' ] );
@@ -135,8 +135,8 @@ final class Groups {
 	}
 
 	/**
-	 * Delete a non-default group and detach it from users and membership plans.
-	 * The default group is kept (returns false, no changes).
+	 * 删除非默认用户分组，并解除其与用户及会员方案的关联。
+	 * 默认分组会保留（返回 false，不做任何更改）。
 	 */
 	public static function delete( int $id ): bool {
 		$group = self::get( $id );
@@ -165,7 +165,7 @@ final class Groups {
 						],
 						[ '%s', '%s' ]
 					);
-					$wpdb->query( $wpdb->prepare( "UPDATE {$plans} SET group_id = 0, updated_at = %s WHERE group_id = %d", $now, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+					$wpdb->query( $wpdb->prepare( "UPDATE {$plans} SET group_id = 0, updated_at = %s WHERE group_id = %d", $now, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 					$deleted = $wpdb->delete( $table, [ 'id' => $id ], [ '%d' ] );
 					if ( false === $deleted ) {
 						throw new \RuntimeException( 'delete failed' );
@@ -181,7 +181,7 @@ final class Groups {
 		return true;
 	}
 
-	/** Assign a group to a user; 0 clears the explicit group. */
+	/** 为用户分配分组；传 0 会清除显式分组。 */
 	public static function assign( int $user_id, int $group_id ): bool {
 		$user = get_userdata( $user_id );
 		if ( ! $user instanceof \WP_User ) {
@@ -200,7 +200,7 @@ final class Groups {
 	}
 
 	/**
-	 * All valid group ids for a user: explicit group + active membership plan groups.
+	 * 获取用户所有有效的分组 ID：显式分组加上生效中的会员方案所关联的分组。
 	 *
 	 * @return int[]
 	 */
@@ -218,7 +218,7 @@ final class Groups {
 		$plans       = Db::table( 'plans' );
 		$plan_groups = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT DISTINCT p.group_id FROM {$subs} s INNER JOIN {$plans} p ON p.id = s.plan_id WHERE s.user_id = %d AND s.status = %s AND s.expires_at > %s AND p.group_id > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from Db::table().
+				"SELECT DISTINCT p.group_id FROM {$subs} s INNER JOIN {$plans} p ON p.id = s.plan_id WHERE s.user_id = %d AND s.status = %s AND s.expires_at > %s AND p.group_id > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id,
 				'active',
 				Db::now()
@@ -233,7 +233,7 @@ final class Groups {
 		}
 		$table        = self::table();
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		$existing     = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE id IN ({$placeholders})", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table + placeholder list generated internally.
+		$existing     = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE id IN ({$placeholders})", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名与占位符列表均由内部生成。
 		$existing     = array_map( 'intval', is_array( $existing ) ? $existing : [] );
 		return array_values( array_filter( $ids, static fn( int $gid ): bool => in_array( $gid, $existing, true ) ) );
 	}
@@ -245,7 +245,7 @@ final class Groups {
 		return in_array( $group_id, self::user_groups( $user_id ), true );
 	}
 
-	/** @return array<string,mixed>|null Explicit group, otherwise the default group. */
+	/** @return array<string,mixed>|null 显式分组；否则返回默认分组。 */
 	public static function primary( int $user_id ): ?array {
 		if ( $user_id <= 0 ) {
 			return null;
@@ -260,7 +260,7 @@ final class Groups {
 		return self::default_group();
 	}
 
-	/** Discount rate from the explicit group, else the default group, else 100. */
+	/** 优先取显式分组的折扣比例，否则取默认分组，再否则为 100。 */
 	public static function discount_rate( int $user_id ): int {
 		if ( $user_id <= 0 ) {
 			return 100;
@@ -273,7 +273,7 @@ final class Groups {
 		return ( $rate >= 1 && $rate <= 100 ) ? $rate : 100;
 	}
 
-	/** user_register hook: put new users in the default group when one is configured. */
+	/** user_register 钩子：配置了默认分组时，将新用户加入默认分组。 */
 	public static function assign_default( int $user_id ): void {
 		if ( $user_id <= 0 || ! get_userdata( $user_id ) ) {
 			return;
@@ -292,7 +292,7 @@ final class Groups {
 	private static function default_group(): ?array {
 		global $wpdb;
 		$table = self::table();
-		$row   = $wpdb->get_row( "SELECT * FROM {$table} WHERE is_default = 1 ORDER BY id ASC LIMIT 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$row   = $wpdb->get_row( "SELECT * FROM {$table} WHERE is_default = 1 ORDER BY id ASC LIMIT 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		return $row ? self::shape( $row ) : null;
 	}
 
@@ -301,8 +301,8 @@ final class Groups {
 	}
 
 	/**
-	 * Turn a label into a unique slug. Non-ASCII-only labels fall back to a short
-	 * generated ASCII slug so the value stays URL friendly and within 80 chars.
+	 * 将名称标签转换为唯一的 slug。仅含非 ASCII 字符的标签会回退为一个自动生成的
+	 * 短 ASCII slug，以确保该值对 URL 友好且不超过 80 个字符。
 	 */
 	private static function unique_slug( string $source, int $ignore_id ): string {
 		global $wpdb;
@@ -320,7 +320,7 @@ final class Groups {
 		$candidate = $base;
 		for ( $i = 2; $i <= 60; $i++ ) {
 			$exists = $wpdb->get_var(
-				$wpdb->prepare( "SELECT id FROM {$table} WHERE slug = %s AND id <> %d LIMIT 1", $candidate, $ignore_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				$wpdb->prepare( "SELECT id FROM {$table} WHERE slug = %s AND id <> %d LIMIT 1", $candidate, $ignore_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 			);
 			if ( ! $exists ) {
 				return $candidate;
@@ -332,7 +332,7 @@ final class Groups {
 	}
 
 	/**
-	 * @param object $row Database row.
+	 * @param object $row 数据库行。
 	 * @return array<string,mixed>
 	 */
 	private static function shape( object $row ): array {

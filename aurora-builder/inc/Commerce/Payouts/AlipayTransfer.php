@@ -7,7 +7,7 @@ use Litheme\Commerce\Money;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Alipay certificate-mode payouts to a verified login name and real name. */
+/** 支付宝证书模式打款，要求登录名和真实姓名均通过实名验证。 */
 final class AlipayTransfer implements PayoutGatewayInterface {
 	public function merchant(): string {
 		return 'live' === GatewaySupport::setting( 'alipay_mode' ) ? GatewaySupport::setting( 'alipay_app_id' ) : '';
@@ -59,7 +59,7 @@ final class AlipayTransfer implements PayoutGatewayInterface {
 		if ( is_wp_error( $reply ) || ( isset( $reply['out_biz_no'] ) && $row['payout_no'] !== $reply['out_biz_no'] ) ) {
 			return $pending;
 		}
-		// A duplicate request, transport error or a failed query says nothing about the first transfer.
+		// 重复请求、传输错误或查询失败，都不能说明首次转账的状态。
 		if ( $submit && '40004' === ( $reply['code'] ?? '' ) && in_array( $reply['sub_code'] ?? '', [
 			'PAYEE_NOT_EXIST', 'PAYEE_USERINFO_ERROR', 'PAYEE_NOT_RELNAME_CERTIFY',
 			'PAYEE_USERINFO_STATUS_ERROR', 'PAYER_BALANCE_NOT_ENOUGH', 'PAYMENT_FAIL',

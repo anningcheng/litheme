@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Tiny inline SVG icon set for the admin UI. Kept local so the admin app has
- * no icon-font/CDN dependency; module content icons are rendered by PHP.
+ * 管理后台界面使用的精简内联 SVG 图标集。图标保留在本地，
+ * 使管理后台不依赖图标字体或 CDN；模块内容图标由 PHP 渲染。
  */
 import { computed } from 'vue'
 

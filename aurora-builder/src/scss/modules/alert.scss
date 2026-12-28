@@ -52,7 +52,7 @@
   padding: 0;
   gap: 6px;
 
-  // Keep the row as tall as the longest notice so rotation never shifts the content below.
+  // 让该行始终保持最高那条公告所需的高度，这样轮播切换时下方内容不会跳动。
   li[aria-hidden] {
     grid-area: 1 / 1;
     align-self: center;

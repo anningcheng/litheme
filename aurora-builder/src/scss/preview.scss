@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Litheme — Minimalist Blue & White Canvas Overlay (inside iframe)
-   Clean docked floating toolbar (never overlaps module titles), inline delete
-   Popconfirm popover, crisp focus outlines & 60fps drag indicators.
+   Litheme — 极简蓝白画布遮罩层（位于 iframe 内）
+   简洁的停靠式浮动工具栏（绝不遮挡模块标题）、行内删除
+   Popconfirm 气泡、清晰的焦点轮廓与 60fps 拖拽指示器。
    ========================================================================== */
 
 .lt-preview-mode .lt-page {
@@ -35,8 +35,8 @@
   z-index: 10002;
 }
 
-/* Sleek Floating Toolbar — docks cleanly ABOVE top-left outer border so it
-   never covers section headings, with an invisible hover bridge underneath. */
+/* 精致浮动工具栏——干净地停靠在左上方外边框之上，
+   绝不遮挡区块标题，下方带有不可见的悬停桥接区。 */
 .lt-node-toolbar {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -72,7 +72,7 @@
   user-select: none;
 }
 
-/* Invisible hover bridge connecting the docked bar to the module border */
+/* 不可见的悬停桥接区，连接停靠工具栏与模块边框 */
 .lt-node-toolbar::after {
   content: '';
   position: absolute;
@@ -82,7 +82,7 @@
   height: 10px;
 }
 
-/* When module sits near top edge of viewport, dock cleanly inside top-left */
+/* 当模块靠近视口顶部边缘时，干净地停靠到左上角内侧 */
 .lt-node-toolbar.lt-node-toolbar--inside {
   bottom: auto;
   top: 8px;
@@ -230,7 +230,7 @@
   color: #dc2626;
 }
 
-/* Inline Anchored Delete Popconfirm Bubble (replaces heavy modal dialog) */
+/* 行内锚定的删除 Popconfirm 气泡（取代笨重的模态对话框） */
 .lt-node-popconfirm {
   position: absolute;
   top: calc(100% + 7px);
@@ -330,7 +330,7 @@
   background: #b91c1c;
 }
 
-/* Preview-only clickable placeholder for newly dragged empty modules */
+/* 仅用于预览的可点击占位符，供新拖入的空模块使用 */
 .lt-node-empty {
   display: flex;
   align-items: center;
@@ -379,7 +379,7 @@
   font-size: 12.5px;
 }
 
-/* Visible empty container drop zones in preview */
+/* 预览中可见的空容器拖放区域 */
 .lt-preview-mode .lt-slot-add {
   display: none !important;
 }
@@ -414,8 +414,8 @@
   pointer-events: none;
 }
 
-/* Grid columns: keep real gutter gap between adjacent empty columns so dashed
-   boxes never collide edge-to-edge */
+/* 网格列：在相邻空列之间保留真实的间距，
+   让虚线框不会边贴边相撞 */
 .lt-preview-mode .lt-grid .lt-slot:not(:has(> .lt-node)) {
   border: 0;
   border-radius: 0;
@@ -447,7 +447,7 @@
   content: '拖入模块到此列';
 }
 
-/* 60fps Drag & Sort Performance Layer */
+/* 60fps 拖拽与排序性能优化层 */
 body.lt-is-sorting .lt-node {
   transition: none !important;
 }
@@ -469,7 +469,7 @@ body.lt-is-sorting .lt-slot:not(.lt-page):not(.lt-drop-target) {
   background-color: rgba(37, 99, 235, 0.03);
 }
 
-/* Persistent GPU-composited drop indicator */
+/* 持久化的 GPU 合成拖放指示器 */
 .lt-drop-indicator {
   position: absolute;
   top: 0;
@@ -533,7 +533,7 @@ body.lt-is-sorting .lt-slot:not(.lt-page):not(.lt-drop-target) {
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
 }
 
-/* The dragged module stays in place, dimmed; a compact card follows the pointer. */
+/* 被拖拽的模块留在原位并变暗；一张紧凑卡片跟随指针移动。 */
 .lt-preview-mode .lt-drag-source {
   opacity: 0.35;
   outline: 1.5px dashed #2563eb !important;
@@ -545,7 +545,7 @@ body.lt-is-sorting * {
   cursor: grabbing !important;
 }
 
-/* Modules can be grabbed anywhere, so a press must not start a text selection. */
+/* 模块任意位置都可被抓取，因此按下时不能开始选中文本。 */
 .lt-preview-mode:not(.lt-clean-preview) .lt-page {
   -webkit-user-select: none;
   user-select: none;
@@ -556,7 +556,7 @@ body.lt-is-sorting * {
   user-select: auto;
 }
 
-/* Same slim scrollbars as the studio (aurora-studio styles/base/scrollbar.css). */
+/* 与工作台相同的纤细滚动条（aurora-studio styles/base/scrollbar.css）。 */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -621,7 +621,7 @@ body.lt-is-sorting * {
 }
 
 /* --------------------------------------------------------------------------
-   Zero-Reload Clean Preview Mode (`body.lt-clean-preview`)
+   零刷新的纯净预览模式（`body.lt-clean-preview`）
    -------------------------------------------------------------------------- */
 
 body.lt-clean-preview .lt-page {
@@ -666,7 +666,7 @@ body.lt-clean-preview .lt-slot:not(.lt-page):not(:has(> .lt-node))::after {
   padding-top: 0;
 }
 
-/* Header and footer are edited by clicking them. */
+/* 点击页头和页脚即可编辑它们。 */
 .lt-preview-mode:not(.lt-clean-preview) :is(.header-panel, .footer, .top-news) {
   cursor: pointer;
 }

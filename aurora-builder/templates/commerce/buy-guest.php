@@ -1,6 +1,6 @@
 <?php
 /**
- * Guest email step between the unified purchase form and the checkout.
+ * 统一购买表单与收银台之间的访客邮箱步骤。
  *
  * @package Litheme
  */

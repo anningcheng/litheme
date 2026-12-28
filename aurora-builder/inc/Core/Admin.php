@@ -1,11 +1,11 @@
 <?php
 /**
- * WordPress admin integration for the Vue apps.
+ * WordPress Vue 应用的后台集成。
  *
- * - Top-level "主题设置" menu → SettingsApp
- * - "页面" submenu "页面搭建" → BuilderApp (with iframe)
- * - Row action + front-end admin bar shortcut to the builder
- * - Manifest-based Vite asset loading and `window.LithemeStudio` config injection
+ * - 顶级「主题设置」菜单 → SettingsApp
+ * - 「页面」子菜单「页面搭建」→ BuilderApp（带 iframe）
+ * - 列表行操作 + 前台管理栏中的搭建器快捷入口
+ * - 基于清单的 Vite 静态资源加载与 `window.LithemeStudio` 配置注入
  *
  * @package Litheme
  */
@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 final class Admin {
 
 	/**
-	 * Register admin hooks.
+	 * 注册后台钩子。
 	 *
 	 * @return void
 	 */
@@ -37,7 +37,7 @@ final class Admin {
 	}
 
 	/**
-	 * Register the settings page and the hidden builder page under Pages.
+	 * 在「页面」下注册设置页和隐藏的页面搭建页。
 	 *
 	 * @return void
 	 */
@@ -63,9 +63,9 @@ final class Admin {
 	}
 
 	/**
-	 * Builder admin URL for a page.
+	 * 获取页面的搭建器后台 URL。
 	 *
-	 * @param int $post_id Page ID.
+	 * @param int $post_id 页面 ID。
 	 * @return string
 	 */
 	public static function builder_url( int $post_id ): string {
@@ -73,9 +73,9 @@ final class Admin {
 	}
 
 	/**
-	 * Add the shell body class on our two app pages.
+	 * 为我们的两个应用页面添加外壳 body 类名。
 	 *
-	 * @param string $classes Existing classes.
+	 * @param string $classes 现有的类名。
 	 * @return string
 	 */
 	public static function admin_body_class( string $classes ): string {
@@ -87,7 +87,7 @@ final class Admin {
 	}
 
 	/**
-	 * Enqueue the Vite-built Vue app and inline runtime config.
+	 * 加载 Vite 构建的 Vue 应用及内联运行时配置。
 	 *
 	 * @return void
 	 */
@@ -100,7 +100,7 @@ final class Admin {
 		$post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( 'lt-builder' === $page ) {
 			if ( ! $post_id ) {
-				return; // The picker page is plain PHP and needs no app bundle.
+				return; // 选择页是纯 PHP 页面，无需应用构建产物。
 			}
 			$post = get_post( $post_id );
 			if ( ! $post || 'page' !== $post->post_type || 'page-builder.php' !== get_page_template_slug( $post_id ) ) {
@@ -112,7 +112,7 @@ final class Admin {
 				wp_enqueue_editor();
 			}
 		} else {
-			// Theme settings also uses upload fields (logo, banner, QR images).
+			// 主题设置也会使用上传字段（Logo、横幅、二维码图片）。
 			wp_enqueue_media();
 		}
 
@@ -169,7 +169,7 @@ final class Admin {
 	}
 
 	/**
-	 * Settings page mount point.
+	 * 主题设置页挂载点。
 	 *
 	 * @return void
 	 */
@@ -181,8 +181,8 @@ final class Admin {
 	}
 
 	/**
-	 * Builder page: either the Vue mount point or a PHP picker when no valid
-	 * builder page was specified.
+	 * 页面搭建页：当指定了有效的页面搭建页面时输出 Vue 挂载点，
+	 * 否则输出 PHP 选择页。
 	 *
 	 * @return void
 	 */
@@ -199,7 +199,7 @@ final class Admin {
 			return;
 		}
 
-		// Picker screen (plain PHP; no Vue bundle needed).
+		// 选择页面（纯 PHP，无需 Vue 构建产物）。
 		$pages = get_posts(
 			array(
 				'post_type'      => 'page',
@@ -240,10 +240,10 @@ final class Admin {
 	}
 
 	/**
-	 * Add a "页面搭建" row action to pages using the builder template.
+	 * 为使用页面搭建模板的页面添加「页面搭建」行操作。
 	 *
-	 * @param array   $actions Existing actions.
-	 * @param WP_Post $post    Page object.
+	 * @param array   $actions 现有的操作项。
+	 * @param WP_Post $post    页面对象。
 	 * @return array
 	 */
 	public static function row_actions( array $actions, $post ): array {
@@ -269,9 +269,9 @@ final class Admin {
 	}
 
 	/**
-	 * Front-end admin bar shortcut on builder pages.
+	 * 在搭建页面的前台管理栏添加快捷入口。
 	 *
-	 * @param WP_Admin_Bar $wp_admin_bar Admin bar.
+	 * @param WP_Admin_Bar $wp_admin_bar 管理栏。
 	 * @return void
 	 */
 	public static function admin_bar( $wp_admin_bar ): void {

@@ -19,7 +19,7 @@
   )
   if (headings.length < 3) return
 
-  // A hand-written list of links to headings may not have a navigation landmark.
+  // 手工编写的标题链接列表可能不包含导航地标。
   const links = content.querySelectorAll<HTMLAnchorElement>('li a[href^="#"]')
   const anchors = new Set(Array.from(links, (link) => link.hash))
   const linked = headings.filter(({ heading }) => heading.id && anchors.has('#' + encodeURIComponent(heading.id)))
@@ -55,6 +55,6 @@
   }
   toc.querySelector('small')!.textContent = headings.length + ' 节'
   toc.hidden = false
-  // The browser may have looked for the shared fragment before its heading had an ID.
+  // 标题获得 ID 之前，浏览器可能已经查找过共享的片段标识。
   target?.scrollIntoView()
 })()

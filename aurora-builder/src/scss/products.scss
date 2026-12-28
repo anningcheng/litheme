@@ -379,7 +379,7 @@ body.lt-showcase {
     }
   }
   .lt-product-stage:not(:has(img)), .lt-catalog-grid figure:not(:has(img)) {
-    // A technical drawing grid keeps the product's place when no photo is supplied.
+    // 未提供照片时，用工程制图风格的网格保留商品的位置。
     color: var(--lt-muted);
     background-color: var(--lt-tint);
     background-image:

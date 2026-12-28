@@ -1,14 +1,14 @@
 <?php
 /**
- * WordPress Menu Admin ("外观 → 菜单") visual extension fields.
+ * WordPress 菜单后台（「外观 → 菜单」）的可视化扩展字段。
  *
- * Adds full Module-compatible MegaMenu controls to every menu item using the
- * standard WordPress `wp_nav_menu_item_custom_fields` hook (no fragile core
- * walker override needed):
- *  - Icon slug or uploaded image URL
- *  - 6 Dropdown MegaMenu layout styles (`0`..`5`, top-level items)
- *  - Navigation item description (shown in styles 4 & 5)
- *  - Extra top-level style: Badge (`flag`) or CTA Button (`btn`) with colors/radius
+ * 使用标准的 WordPress `wp_nav_menu_item_custom_fields` 钩子，
+ * 为每个菜单项添加完整的、与 Module 兼容的 MegaMenu 控件
+ * （无需脆弱的核心 walker 覆写）：
+ *  - 图标 slug 或上传的图片 URL
+ *  - 6 种下拉菜单 MegaMenu 布局样式（`0`..`5`，仅一级菜单项）
+ *  - 导航项简介（在样式 4 和 5 中展示）
+ *  - 额外的一级菜单样式：角标（`flag`）或行动按钮（`btn`），可配置颜色/圆角
  *
  * @package Litheme
  */
@@ -23,7 +23,7 @@ final class MenuMeta {
 	private const FIELDS = ['image','style','desc','adv_style','btn_color','btn_bg','btn_radius','flag_text','flag_color','flag_bg'];
 
 	/**
-	 * Register hooks.
+	 * 注册钩子。
 	 *
 	 * @return void
 	 */
@@ -35,9 +35,9 @@ final class MenuMeta {
 	}
 
 	/**
-	 * Enqueue compact admin CSS/JS + media picker on nav-menus.php only.
+	 * 仅在 nav-menus.php 加载精简的后台 CSS/JS 与媒体选择器。
 	 *
-	 * @param string $hook Current admin page hook.
+	 * @param string $hook 当前后台页面钩子。
 	 * @return void
 	 */
 	public static function enqueue_assets( string $hook ): void {
@@ -52,9 +52,9 @@ final class MenuMeta {
 	}
 
 	/**
-	 * Attach custom meta properties onto menu item objects.
+	 * 将自定义元数据属性挂载到菜单项对象上。
 	 *
-	 * @param object $item Menu item object.
+	 * @param object $item 菜单项对象。
 	 * @return object
 	 */
 	public static function hydrate_item( $item ) {
@@ -70,12 +70,12 @@ final class MenuMeta {
 	}
 
 	/**
-	 * Render visual MegaMenu configuration controls inside each menu item box.
+	 * 在每个菜单项框内渲染可视化的 MegaMenu 配置控件。
 	 *
-	 * @param int      $item_id Menu item ID.
-	 * @param \WP_Post $item    Menu item object.
-	 * @param int      $depth   Depth.
-	 * @param object   $args    Menu args.
+	 * @param int      $item_id 菜单项 ID。
+	 * @param \WP_Post $item    菜单项对象。
+	 * @param int      $depth   深度。
+	 * @param object   $args    菜单参数。
 	 * @return void
 	 */
 	public static function render_fields( $item_id, $item, $depth, $args ): void {
@@ -122,7 +122,7 @@ final class MenuMeta {
 					<?php foreach ( $styles as $val => $meta ) : ?>
 						<label class="lt-menu-style-card<?php echo $style === (string) $val ? ' is-selected' : ''; ?>">
 							<input type="radio" name="lt_menu_style[<?php echo (int) $id; ?>]" value="<?php echo esc_attr( (string) $val ); ?>" <?php checked( $style, (string) $val ); ?>>
-							<svg viewBox="0 0 60 40" width="60" height="40" aria-hidden="true"><?php echo $meta['svg']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></svg>
+							<svg viewBox="0 0 60 40" width="60" height="40" aria-hidden="true"><?php echo $meta['svg']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 静态 SVG。 ?></svg>
 							<span><?php echo esc_html( $meta['label'] ); ?></span>
 						</label>
 					<?php endforeach; ?>
@@ -178,10 +178,10 @@ final class MenuMeta {
 	}
 
 	/**
-	 * Persist submitted menu item extension metadata.
+	 * 保存提交的菜单项扩展元数据。
 	 *
-	 * @param int $menu_id Menu ID.
-	 * @param int $item_id Menu item ID.
+	 * @param int $menu_id 菜单 ID。
+	 * @param int $item_id 菜单项 ID。
 	 * @return void
 	 */
 	public static function save_fields( $menu_id, $item_id ): void {
@@ -204,7 +204,7 @@ final class MenuMeta {
 		);
 
 		foreach ( $map as $prop => $post_key ) {
-			if ( ! isset( $_POST[ $post_key ] ) || ! is_array( $_POST[ $post_key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WP nav-menus nonce already verified before action fires.
+			if ( ! isset( $_POST[ $post_key ] ) || ! is_array( $_POST[ $post_key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WP nav-menus 的 nonce 已在该动作触发前验证。
 				continue;
 			}
 			$raw = isset( $_POST[ $post_key ][ $id ] ) ? wp_unslash( $_POST[ $post_key ][ $id ] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -216,16 +216,16 @@ final class MenuMeta {
 			}
 		}
 
-		// Checkbox for button radius.
+		// 按钮圆角的复选框。
 		$radius = ! empty( $_POST['lt_menu_btn_radius'][ $id ] ) ? '1' : '0'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		update_post_meta( $id, '_lt_menu_btn_radius', $radius );
 	}
 
 	/**
-	 * Sanitize one menu meta field.
+	 * 清理单个菜单元数据字段。
 	 *
-	 * @param string $prop  Property name.
-	 * @param string $value Raw value.
+	 * @param string $prop  属性名。
+	 * @param string $value 原始值。
 	 * @return string
 	 */
 	private static function sanitize_field( string $prop, string $value ): string {

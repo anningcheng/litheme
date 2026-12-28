@@ -3,7 +3,7 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Transaction helper with savepoint nesting for commerce services. */
+/** 供商城服务使用的事务辅助类，支持保存点嵌套。 */
 final class Db {
 	private static int $depth = 0;
 
@@ -21,10 +21,10 @@ final class Db {
 	}
 
 	/**
-	 * Run a callback inside a database transaction. Nested calls use savepoints.
+	 * 在数据库事务中执行回调。嵌套调用使用保存点。
 	 *
 	 * @template T
-	 * @param callable():T $callback Callback.
+	 * @param callable():T $callback 回调。
 	 * @return T
 	 */
 	public static function tx( callable $callback ): mixed {
@@ -37,7 +37,7 @@ final class Db {
 				throw new \RuntimeException( '无法开启数据库事务。' );
 			}
 		} else {
-			$wpdb->query( "SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal savepoint name.
+			$wpdb->query( "SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部保存点名称。
 		}
 		++self::$depth;
 		try {
@@ -46,7 +46,7 @@ final class Db {
 			if ( $outer ) {
 				$wpdb->query( 'COMMIT' );
 			} else {
-				$wpdb->query( "RELEASE SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal savepoint name.
+				$wpdb->query( "RELEASE SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部保存点名称。
 			}
 			return $result;
 		} catch ( \Throwable $e ) {
@@ -54,14 +54,14 @@ final class Db {
 			if ( $outer ) {
 				$wpdb->query( 'ROLLBACK' );
 			} else {
-				$wpdb->query( "ROLLBACK TO SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal savepoint name.
-				$wpdb->query( "RELEASE SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal savepoint name.
+				$wpdb->query( "ROLLBACK TO SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部保存点名称。
+				$wpdb->query( "RELEASE SAVEPOINT $name" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部保存点名称。
 			}
 			throw $e;
 		}
 	}
 
-	/** Unwrap a service result, rolling back the surrounding transaction on error. */
+	/** 解包服务返回值，出错时回滚外层事务。 */
 	public static function ensure( mixed $value ): mixed {
 		if ( is_wp_error( $value ) ) {
 			throw new \RuntimeException( $value->get_error_message() );
@@ -69,7 +69,7 @@ final class Db {
 		return $value;
 	}
 
-	/** Generate URL-safe randomness using WordPress' CSPRNG. */
+	/** 使用 WordPress 的 CSPRNG 生成 URL 安全的随机值。 */
 	public static function random( int $bytes = 16 ): string {
 		return bin2hex( random_bytes( $bytes ) );
 	}

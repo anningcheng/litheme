@@ -54,7 +54,7 @@ final class Avatars {
 		if ( filesize( $path ) > MB_IN_BYTES || ! $size || $size[2] !== IMAGETYPE_JPEG || $size[0] !== $size[1] || $size[0] < 96 || $size[0] > 1024 ) {
 			wp_send_json_error( '请上传裁剪后的正方形头像。', 400 );
 		}
-		// Decode and re-encode the crop. Never publish the submitted file or its filename.
+		// 解码并重新编码裁剪后的图片。绝不直接发布提交的文件或其文件名。
 		$editor = wp_get_image_editor( $path, [ 'mime_type' => 'image/jpeg' ] );
 		if ( is_wp_error( $editor ) || ( $size[0] > 400 && is_wp_error( $editor->resize( 400, 400 ) ) ) ) {
 			wp_send_json_error( '无法处理图片，请换一张图片重试。', 400 );

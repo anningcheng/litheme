@@ -1,6 +1,6 @@
 <?php
 /**
- * Compact post list item (used by default-posts module list mode).
+ * 紧凑型文章列表项（供默认文章模块的列表模式使用）。
  *
  * @package Litheme
  */

@@ -16,7 +16,7 @@
       : incomplete ? '请同时填写参数名和参数值。' : ''
     if (error.textContent !== message) {
       error.textContent = message
-      // Gutenberg submits classic meta boxes separately, bypassing HTML form validation.
+      // Gutenberg 会单独提交经典元数据框，从而绕过 HTML 表单校验。
       const editor = window.wp?.data?.dispatch('core/editor')
       if (message) editor?.lockPostSaving('lt-product')
       else editor?.unlockPostSaving('lt-product')

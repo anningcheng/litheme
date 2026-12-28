@@ -1,6 +1,6 @@
 <?php
 /**
- * Standard page template (Module style: banner + breadcrumb + content + sidebar).
+ * 标准页面模板（模块风格：横幅 + 面包屑 + 内容 + 侧边栏）。
  *
  * @package Litheme
  */

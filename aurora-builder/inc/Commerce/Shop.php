@@ -3,7 +3,7 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Digital products and card-key inventory. */
+/** 数字商品与卡密库存。 */
 final class Shop {
 	public const PACK_TYPES = [
 		'ai_credits' => 'AI 点数加油包',
@@ -58,7 +58,7 @@ final class Shop {
 	}
 
 	/**
-	 * Sellable stock: available card keys, or remaining product stock (-1 unlimited).
+	 * 可售库存：可用卡密数量，或商品剩余库存（-1 表示不限量）。
 	 */
 	public static function stock( int $product_id ): int {
 		global $wpdb;
@@ -79,7 +79,7 @@ final class Shop {
 		);
 	}
 
-	/** Pack orders hold stock until cancellation or successful delivery. */
+	/** 权益包订单在取消或成功交付之前会一直占用库存。 */
 	public static function reserved_packs( int $product_id ): int {
 		global $wpdb;
 		$orders = Db::table( 'orders' );
@@ -93,9 +93,9 @@ final class Shop {
 	}
 
 	/**
-	 * Create or update a product. Money values are integer cents.
+	 * 创建或更新商品。金额值均以整数分为单位。
 	 *
-	 * @param array $data Product fields; numeric amount strings with decimals are parsed as yuan.
+	 * @param array $data 商品字段；带小数点的数字金额字符串按元解析。
 	 * @return int|\WP_Error
 	 */
 	public static function save_product( array $data ): int|\WP_Error {
@@ -207,7 +207,7 @@ final class Shop {
 	}
 
 	/**
-	 * Delete a product, its unsold card keys, while keeping sold keys for history.
+	 * 删除商品及其未售出的卡密，同时保留已售出的卡密作为历史记录。
 	 */
 	public static function delete_product( int $id ): bool {
 		global $wpdb;
@@ -242,9 +242,9 @@ final class Shop {
 	}
 
 	/**
-	 * Import card keys. Each line is "card_no" or "card_no----card_secret".
+	 * 导入卡密。每行格式为 "card_no" 或 "card_no----card_secret"。
 	 *
-	 * @param string|array $lines Lines.
+	 * @param string|array $lines 待导入的文本行。
 	 * @return array{added:int,duplicates:int,errors:array<int,string>}|\WP_Error
 	 */
 	public static function import_cards( int $product_id, string|array $lines, string $batch_no = '' ): array|\WP_Error {

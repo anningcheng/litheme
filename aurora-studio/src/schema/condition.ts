@@ -25,7 +25,7 @@ function evaluate(condition: Condition, model: Record<string, any>): boolean {
   }
 }
 
-/** Evaluate a field-level condition against the current form model. */
+/** 根据当前表单模型判断字段级条件是否成立。 */
 export function isFieldVisible(field: FieldSchema, model: Record<string, any>): boolean {
   if (!field.condition) return true
   return evaluate(field.condition, model || {})

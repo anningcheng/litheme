@@ -1,16 +1,16 @@
 <?php
 /**
- * Alipay computer website payment (alipay.trade.page.pay) via RSA2.
+ * 支付宝电脑网站支付（alipay.trade.page.pay），采用 RSA2。
  *
- * - create(): builds a signed GET redirect URL to gateway.do.
- *   Request signing includes every non-empty parameter except `sign`
- *   (sign_type participates), signed with the application private key.
- * - verify_notify(): verifies RSA2 over all POST parameters except `sign`
- *   and `sign_type` (empty values dropped, keys ASCII-sorted), then checks
- *   app_id, out_trade_no, total_amount and trade_status.
- * - verify_return(): verifies the GET signature, then calls
- *   alipay.trade.query and verifies the response node signature before
- *   reporting success. Anything unconfirmed returns WP_Error('pending').
+ * - create()：构建带签名的 GET 跳转 URL，指向 gateway.do。
+ *   请求签名包含除 `sign` 之外的每个非空参数（sign_type 也参与），
+ *   使用应用私钥签名。
+ * - verify_notify()：使用 RSA2 校验除 `sign` 和 `sign_type` 之外的
+ *   所有 POST 参数（丢弃空值，键按 ASCII 排序），然后检查
+ *   app_id、out_trade_no、total_amount 和 trade_status。
+ * - verify_return()：校验 GET 签名，然后调用 alipay.trade.query
+ *   并校验响应节点签名，之后才报告成功。任何未确认的结果都返回
+ *   WP_Error('pending')。
  *
  * @package Litheme\Commerce
  */
@@ -52,13 +52,13 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Build the canonical signing string.
+	 * 构建待签名字符串。
 	 *
-	 * Alipay request signing includes sign_type (only `sign` is excluded);
-	 * callback / return verification excludes both `sign` and `sign_type`.
+	 * 支付宝请求签名包含 sign_type（仅排除 `sign`）；
+	 * 回调 / 回跳验签同时排除 `sign` 和 `sign_type`。
 	 *
-	 * @param array $params              Parameter map.
-	 * @param bool  $exclude_sign_type   True for notify/return verification.
+	 * @param array $params              参数映射。
+	 * @param bool  $exclude_sign_type   为 true 时用于异步通知/回跳验签。
 	 * @return string
 	 */
 	public static function sign_content( array $params, bool $exclude_sign_type = false ): string {
@@ -89,8 +89,8 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * @param array $params Request parameters without sign.
-	 * @return string|WP_Error Base64 RSA2 signature.
+	 * @param array $params 不含 sign 的请求参数。
+	 * @return string|WP_Error Base64 编码的 RSA2 签名。
 	 */
 	private function sign_params( array $params ): string|WP_Error {
 		$key = GatewaySupport::load_private_key( GatewaySupport::setting( 'alipay_private_key' ) );
@@ -109,7 +109,7 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Verify a signature over a raw signing string with the Alipay public key.
+	 * 使用支付宝公钥校验原始待签名字符串上的签名。
 	 */
 	private function verify_raw( string $content, string $signature_b64 ): bool {
 		$public_key = GatewaySupport::load_public_key( GatewaySupport::setting( 'alipay_public_key' ) );
@@ -120,10 +120,10 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Verify notify / return / response parameter signature.
+	 * 校验异步通知 / 同步回跳 / 响应参数的签名。
 	 *
-	 * @param array $params            Parameters.
-	 * @param bool  $exclude_sign_type True for notify & return verification.
+	 * @param array $params            参数。
+	 * @param bool  $exclude_sign_type 为 true 时用于异步通知与同步回跳验签。
 	 */
 	private function verify_sign( array $params, bool $exclude_sign_type ): bool {
 		$sign = isset( $params['sign'] ) && is_string( $params['sign'] ) ? $params['sign'] : '';
@@ -134,12 +134,12 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Build the common request parameters for gateway.do.
+	 * 构建 gateway.do 的公共请求参数。
 	 *
-	 * @param string $method     API method.
-	 * @param array  $biz        Business parameters.
-	 * @param string $notify_url Notify URL (optional).
-	 * @param string $return_url Return URL (optional).
+	 * @param string $method     API 方法。
+	 * @param array  $biz        业务参数。
+	 * @param string $notify_url 异步通知 URL（可选）。
+	 * @param string $return_url 同步回跳 URL（可选）。
 	 * @return array<string,string>
 	 */
 	private function common_params( string $method, array $biz, string $notify_url = '', string $return_url = '' ): array {
@@ -209,9 +209,9 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Validate an asynchronous notification parameter set (testable without HTTP).
+	 * 校验异步通知参数集（无需发起 HTTP 请求即可测试）。
 	 *
-	 * @param array $params Raw (unslashed) POST parameters.
+	 * @param array $params 原始（未去除反斜杠转义的）POST 参数。
 	 * @return array|WP_Error
 	 */
 	public function parse_notify_params( array $params ): array|WP_Error {
@@ -274,9 +274,9 @@ final class AlipayGateway implements Gateway {
 		if ( isset( $query['sign_type'] ) && 'RSA2' !== strtoupper( (string) $query['sign_type'] ) ) {
 			return new WP_Error( 'alipay_signature', '支付宝返回信息签名类型不受支持。' );
 		}
-		// Alipay appends its signed params to our return_url, which already
-		// carries routing / order params (lt_order, key, lt_payment, gateway).
-		// Those were not part of Alipay's signed payload and must be removed.
+		// 支付宝会把其签名参数追加到我们的 return_url 上，而该 URL 本身
+		// 已携带路由 / 订单参数（lt_order、key、lt_payment、gateway）。
+		// 这些参数不属于支付宝的签名载荷，必须移除。
 		foreach ( [ 'lt_payment', 'gateway', 'lt_order', 'key', 'lt_checkout', 'pay_error' ] as $framework_key ) {
 			unset( $query[ $framework_key ] );
 		}
@@ -336,14 +336,14 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Call alipay.trade.query and verify the signed response node.
+	 * 调用 alipay.trade.query，并校验响应节点的签名。
 	 *
-	 * @param string $out_trade_no Merchant order number.
-	 * @return array|WP_Error Response node.
+	 * @param string $out_trade_no 商户订单号。
+	 * @return array|WP_Error 响应节点。
 	 */
 	private function query_trade( string $out_trade_no ): array|WP_Error {
-		// Deliberately checks configuration, not the pay_alipay switch: an order
-		// paid just before the switch was turned off must still be confirmable.
+		// 这里刻意只检查配置，而不检查 pay_alipay 开关：在开关关闭前
+		// 刚刚完成支付的订单，仍必须能够确认支付结果。
 		if ( '' === GatewaySupport::setting( 'alipay_app_id' )
 			|| '' === GatewaySupport::setting( 'alipay_private_key' )
 			|| '' === GatewaySupport::setting( 'alipay_public_key' ) ) {
@@ -352,7 +352,7 @@ final class AlipayGateway implements Gateway {
 		return $this->signed_request( 'alipay.trade.query', [ 'out_trade_no' => $out_trade_no ] );
 	}
 
-	/** Post a gateway.do request and decode only the signed bytes of its response node. */
+	/** 发送 gateway.do 请求，并仅解码其响应节点中经过签名的原始字节。 */
 	public function signed_request( string $method, array $biz, bool $cert_mode = false ): array|WP_Error {
 		$params = $this->common_params( $method, $biz );
 		if ( $cert_mode ) {
@@ -396,11 +396,11 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Extract the raw JSON object text of a top-level response node so the
-	 * original bytes (not a re-encoding) can be signature-verified.
+	 * 提取顶层响应节点的原始 JSON 对象文本，以便对原始字节
+	 * （而非重新编码后的内容）进行验签。
 	 *
-	 * @param string $raw  Raw response body.
-	 * @param string $node Node name.
+	 * @param string $raw  原始响应正文。
+	 * @param string $node 节点名称。
 	 * @return string|null
 	 */
 	public static function extract_node( string $raw, string $node ): ?string {
@@ -457,9 +457,9 @@ final class AlipayGateway implements Gateway {
 	}
 
 	/**
-	 * Reject nested values (callbacks are always flat form data).
+	 * 拒绝嵌套值（回调始终是扁平的表单数据）。
 	 *
-	 * @param array $params Parameters.
+	 * @param array $params 参数。
 	 * @return array|WP_Error
 	 */
 	private static function scalar_params( array $params ): array|WP_Error {

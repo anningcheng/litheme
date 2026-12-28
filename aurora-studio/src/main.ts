@@ -1,7 +1,7 @@
 /**
- * Vue admin entry. Loaded as an ES module only on Litheme's two admin
- * screens; Naive UI components are registered selectively and the two screens
- * are code-split via dynamic imports in App.vue.
+ * Vue 管理后台入口。仅作为 ES 模块加载到 Litheme 的两个管理后台页面；
+ * Naive UI 组件按需注册，这两个页面在 App.vue 中
+ * 通过动态导入进行代码分割。
  */
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

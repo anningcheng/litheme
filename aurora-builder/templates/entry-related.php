@@ -1,6 +1,6 @@
 <?php
 /**
- * Single post related posts block.
+ * 单篇文章的相关文章区块。
  *
  * @package Litheme
  */

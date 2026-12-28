@@ -1,7 +1,7 @@
 <?php
 /**
- * Site footer: brand, link columns, contact, QR code, friend links and filing
- * information. Without configured columns it falls back to real site content.
+ * 站点页脚：品牌、链接栏目、联系方式、二维码、友情链接以及备案
+ * 信息。未配置链接栏目时，会回退为站点的实际内容。
  *
  * @package Litheme
  */
@@ -68,7 +68,7 @@ $lt_qr          = Settings::get( 'footer_qr' );
 					<div class="footer-widget"><?php dynamic_sidebar( 'footer' ); ?></div>
 				<?php else : ?>
 					<div class="footer-brand">
-						<div class="logo"><?php echo litheme_brand( true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?></div>
+						<div class="logo"><?php echo litheme_brand( true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在辅助函数中转义。 ?></div>
 						<?php if ( $lt_text !== '' ) : ?>
 							<p><?php echo nl2br( esc_html( $lt_text ) ); ?></p>
 						<?php endif; ?>
@@ -77,7 +77,7 @@ $lt_qr          = Settings::get( 'footer_qr' );
 								<?php if ( $lt_soc['type'] === '1' && ( $lt_img = Sanitizer::image_url( $lt_soc['target'] ) ) ) : ?>
 									<span class="sns-wx" tabindex="0" role="img" aria-label="二维码"><?php echo Icons::render( $lt_soc['icon'] ); ?><span style="background-image:url(<?php echo esc_url( $lt_img ); ?>)"></span></span>
 								<?php elseif ( $lt_soc['type'] === '0' && ( $lt_attrs = Html::link_attrs( $lt_soc['target'] ) ) ) : ?>
-									<a <?php echo $lt_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?> aria-label="<?php echo esc_attr( wp_parse_url( $lt_soc['target'], PHP_URL_HOST ) ?: '社交链接' ); ?>"><?php echo Icons::render( $lt_soc['icon'] ); ?></a>
+									<a <?php echo $lt_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在辅助函数中转义。 ?> aria-label="<?php echo esc_attr( wp_parse_url( $lt_soc['target'], PHP_URL_HOST ) ?: '社交链接' ); ?>"><?php echo Icons::render( $lt_soc['icon'] ); ?></a>
 								<?php endif; ?>
 							<?php endforeach; ?>
 						</div>
@@ -85,21 +85,21 @@ $lt_qr          = Settings::get( 'footer_qr' );
 					<?php foreach ( $lt_columns as [$lt_title, $lt_items] ) : ?>
 						<nav class="footer-col" aria-label="<?php echo esc_attr( $lt_title ?: '页脚链接' ); ?>">
 							<h3 class="widget-title"><?php echo esc_html( $lt_title ); ?></h3>
-							<ul><li><?php echo implode( '</li><li>', $lt_items ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></li></ul>
+							<ul><li><?php echo implode( '</li><li>', $lt_items ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。 ?></li></ul>
 						</nav>
 					<?php endforeach; ?>
 				<?php endif; ?>
 				<?php if ( $lt_contact || ! empty( $lt_contact_btn['url'] ) ) : ?>
 					<div class="footer-contact">
 						<h3 class="widget-title"><?php echo esc_html( Settings::get( 'contact_title' ) ?: '联系我们' ); ?></h3>
-						<ul><?php echo implode( '', $lt_contact ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></ul>
+						<ul><?php echo implode( '', $lt_contact ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在上方转义。 ?></ul>
 						<?php if ( ! empty( $lt_contact_btn['url'] ) ) : ?>
-							<a class="contact-btn" <?php echo Html::link_attrs( $lt_contact_btn ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?>><?php echo esc_html( Settings::get( 'contact_btn' ) ?: '在线咨询' ); ?></a>
+							<a class="contact-btn" <?php echo Html::link_attrs( $lt_contact_btn ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在辅助函数中转义。 ?>><?php echo esc_html( Settings::get( 'contact_btn' ) ?: '在线咨询' ); ?></a>
 						<?php endif; ?>
 					</div>
 				<?php endif; ?>
 				<?php if ( $lt_qr ) : ?>
-					<figure class="footer-qr"><?php echo litheme_image( $lt_qr, Settings::get( 'footer_qr_text' ) ?: '二维码' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper. ?><figcaption><?php echo esc_html( Settings::get( 'footer_qr_text' ) ); ?></figcaption></figure>
+					<figure class="footer-qr"><?php echo litheme_image( $lt_qr, Settings::get( 'footer_qr_text' ) ?: '二维码' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已在辅助函数中转义。 ?><figcaption><?php echo esc_html( Settings::get( 'footer_qr_text' ) ); ?></figcaption></figure>
 				<?php endif; ?>
 			</div>
 		<?php endif; ?>
@@ -125,7 +125,7 @@ $lt_qr          = Settings::get( 'footer_qr' );
 				<?php endif; ?>
 			</p>
 			<?php
-			// With no custom columns the footer menu already fills the first column.
+			// 没有自定义栏目时，页脚菜单已经填满了第一栏。
 			if ( has_nav_menu( 'footer' ) && ( $lt_simple || Settings::get( 'footer_columns' ) ) ) {
 				wp_nav_menu( array( 'theme_location' => 'footer', 'container' => false, 'depth' => 1, 'menu_class' => 'footer-menu', 'fallback_cb' => false ) );
 			}

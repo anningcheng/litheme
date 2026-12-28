@@ -1,9 +1,9 @@
 <?php
 /**
- * Account shell. Legacy profile/security/notifications/favorites/comments (and
- * the password login/register screens) are enhanced by Vue; the commerce and
- * social pages are rendered on the server and intentionally never receive the
- * Vue mount ids, so the existing client bundle leaves them alone.
+ * 账户页面外壳。旧版个人资料/安全/通知/收藏/评论（以及
+ * 密码登录/注册页面）由 Vue 增强；商城与
+ * 社交页面由服务端渲染，且刻意不提供
+ * Vue 挂载 id，因此现有客户端包不会处理它们。
  *
  * @package Litheme
  */
@@ -34,7 +34,7 @@ get_header();
 	<?php endif; ?>
 <?php else : ?>
 	<?php
-	// Register icons used by the Vue views, including sections opened after the first render.
+	// 注册 Vue 视图会用到的图标，包括首次渲染后才打开的各个分区。
 	foreach ( [ 'camera', 'inbox', 'arrow-up-right', 'arrow-left' ] as $icon_name ) Icons::render( $icon_name );
 	$groups = [];
 	foreach ( $view['menu'] as $key => $link ) {

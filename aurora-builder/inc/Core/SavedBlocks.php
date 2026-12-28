@@ -1,9 +1,9 @@
 <?php
 /**
- * Database-backed "My Modules" library (persisted as an internal CPT).
+ * 基于数据库的「我的模块」库（以内部自定义文章类型持久化）。
  *
- * Replaces browser-only localStorage so saved modules sync across browsers,
- * devices and editors, and also power the `saved-block` reference block.
+ * 取代仅存于浏览器的 localStorage，使已保存模块可在不同浏览器、
+ * 设备和编辑器之间同步，同时也为 `saved-block` 引用区块提供支持。
  *
  * @package Litheme
  */
@@ -24,7 +24,7 @@ final class SavedBlocks {
 	public const META_WORKSPACE = '_lt_workspace_id';
 
 	/**
-	 * Register post type hook.
+	 * 注册文章类型钩子。
 	 *
 	 * @return void
 	 */
@@ -33,7 +33,7 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Register internal CPT for saved modules.
+	 * 为已保存模块注册内部自定义文章类型。
 	 *
 	 * @return void
 	 */
@@ -61,7 +61,7 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Resolve effective workspace ID (explicit parameter overrides active context).
+	 * 解析实际生效的工作空间 ID（显式参数优先于当前上下文）。
 	 */
 	private static function effective_workspace( ?int $workspace_id ): int {
 		if ( null !== $workspace_id ) {
@@ -71,9 +71,9 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * List saved modules scoped to either a SaaS workspace (>0) or the classic site (0).
+	 * 列出限定在 SaaS 工作空间（>0）或经典站点（0）范围内的已保存模块。
 	 *
-	 * @param int|null $workspace_id Optional explicit workspace ID.
+	 * @param int|null $workspace_id 可选显式指定的工作空间 ID。
 	 * @return array<int,array{id:string,dbId:int,label:string,type:string,icon:string,settings:array,updatedAt:string}>
 	 */
 	public static function all( ?int $workspace_id = null ): array {
@@ -121,10 +121,10 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Load one saved module by post ID, enforcing workspace isolation when in SaaS context.
+	 * 按文章 ID 加载一个已保存模块；在 SaaS 上下文中强制工作空间隔离。
 	 *
-	 * @param int      $post_id      Post ID.
-	 * @param int|null $workspace_id Optional explicit workspace ID.
+	 * @param int      $post_id      文章 ID。
+	 * @param int|null $workspace_id 可选显式指定的工作空间 ID。
 	 * @return array|null
 	 */
 	public static function get( int $post_id, ?int $workspace_id = null ): ?array {
@@ -147,12 +147,12 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Compute a canonical SHA-256 fingerprint for a validated module type & settings,
-	 * ignoring transient node IDs and internal UI keys so structurally identical
-	 * modules cannot be saved repeatedly.
+	 * 为已校验的模块类型与设置计算规范的 SHA-256 指纹，
+	 * 忽略临时节点 ID 和内部 UI 键，从而使结构完全相同的模块
+	 * 不能被反复保存。
 	 *
-	 * @param string $type     Module type id.
-	 * @param array  $settings Validated settings array.
+	 * @param string $type     模块类型 ID。
+	 * @param array  $settings 已校验的设置数组。
 	 * @return string
 	 */
 	public static function fingerprint( string $type, array $settings ): string {
@@ -165,9 +165,9 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Recursively strip volatile IDs / UI keys and sort associative keys.
+	 * 递归剔除易变的 ID / UI 键，并对关联键排序。
 	 *
-	 * @param mixed $value Arbitrary value.
+	 * @param mixed $value 任意值。
 	 * @return mixed
 	 */
 	private static function normalize_for_hash( $value ) {
@@ -194,11 +194,11 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Locate an existing saved module with the exact same type & canonical hash.
+	 * 查找类型和规范哈希完全相同的现有已保存模块。
 	 *
-	 * @param string $type Module type id.
-	 * @param string $hash SHA-256 fingerprint.
-	 * @return array|null Existing saved module DTO or null.
+	 * @param string $type 模块类型 ID。
+	 * @param string $hash SHA-256 指纹。
+	 * @return array|null 已存在的已保存模块 DTO，或 null。
 	 */
 	public static function find_duplicate( string $type, string $hash, ?int $workspace_id = null ): ?array {
 		$ws_id      = self::effective_workspace( $workspace_id );
@@ -240,15 +240,15 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Validate and persist a module snapshot to the database, rejecting identical
-	 * duplicates so the same module configuration cannot be saved repeatedly.
+	 * 校验并将模块快照持久化到数据库，拒绝完全相同的重复项，
+	 * 使同一模块配置不能被反复保存。
 	 *
-	 * @param string   $label        Display label.
-	 * @param string   $type         Module type id.
-	 * @param array    $settings     Raw module settings (including nested children).
-	 * @param int|null $workspace_id Optional explicit workspace ID.
+	 * @param string   $label        显示标签。
+	 * @param string   $type         模块类型 ID。
+	 * @param array    $settings     原始模块设置（包含嵌套子项）。
+	 * @param int|null $workspace_id 可选显式指定的工作空间 ID。
 	 * @return array{item:array,duplicate:bool}
-	 * @throws InvalidArgumentException On invalid module data.
+	 * @throws InvalidArgumentException 当模块数据无效时抛出。
 	 */
 	public static function create_unique( string $label, string $type, array $settings, ?int $workspace_id = null ): array {
 		$ws_id  = self::effective_workspace( $workspace_id );
@@ -317,13 +317,13 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Backwards-compatible wrapper returning the saved module DTO.
+	 * 向后兼容的包装方法，返回已保存模块 DTO。
 	 *
-	 * @param string $label    Display label.
-	 * @param string $type     Module type id.
-	 * @param array  $settings Raw module settings.
+	 * @param string $label    显示标签。
+	 * @param string $type     模块类型 ID。
+	 * @param array  $settings 原始模块设置。
 	 * @return array
-	 * @throws InvalidArgumentException On invalid module data.
+	 * @throws InvalidArgumentException 当模块数据无效时抛出。
 	 */
 	public static function create( string $label, string $type, array $settings ): array {
 		$res = self::create_unique( $label, $type, $settings );
@@ -331,10 +331,10 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Rename an existing saved module.
+	 * 重命名现有的已保存模块。
 	 *
-	 * @param int    $post_id Post ID.
-	 * @param string $label   New display name.
+	 * @param int    $post_id 文章 ID。
+	 * @param string $label   新的显示名称。
 	 * @return array|null
 	 */
 	public static function rename( int $post_id, string $label ): ?array {
@@ -357,9 +357,9 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Permanently remove a saved module from the database.
+	 * 从数据库中永久移除已保存模块。
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int $post_id 文章 ID。
 	 * @return bool
 	 */
 	public static function delete( int $post_id ): bool {
@@ -371,12 +371,12 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Whether the current user may rename/modify a saved module.
+	 * 当前用户是否可以重命名/修改已保存模块。
 	 *
-	 * Authors may manage their own saved modules; modifying another user's saved
-	 * module requires both edit_others_pages and object-level edit_post.
+	 * 作者可管理自己的已保存模块；修改其他用户的已保存模块
+	 * 需要同时具备 edit_others_pages 和对象级 edit_post 权限。
 	 *
-	 * @param \WP_Post $post Saved module post.
+	 * @param \WP_Post $post 已保存模块对应的文章。
 	 * @return bool
 	 */
 	public static function user_can_edit( \WP_Post $post ): bool {
@@ -399,12 +399,12 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Whether the current user may permanently delete a saved module.
+	 * 当前用户是否可以永久删除已保存模块。
 	 *
-	 * Authors may delete their own saved modules (with delete_post or delete_pages);
-	 * deleting another user's saved module requires delete_others_pages and delete_post.
+	 * 作者可删除自己的已保存模块（需具备 delete_post 或 delete_pages）；
+	 * 删除其他用户的已保存模块需要 delete_others_pages 和 delete_post。
 	 *
-	 * @param \WP_Post $post Saved module post.
+	 * @param \WP_Post $post 已保存模块对应的文章。
 	 * @return bool
 	 */
 	public static function user_can_delete( \WP_Post $post ): bool {
@@ -427,10 +427,10 @@ final class SavedBlocks {
 	}
 
 	/**
-	 * Format a CPT record into the editor/API DTO, merging latest module schema
-	 * defaults and safely rejecting unknown/removed module types.
+	 * 将自定义文章类型记录格式化为编辑器/API DTO，合并最新的模块字段结构
+	 * 默认值，并安全地拒绝未知或已移除的模块类型。
 	 *
-	 * @param \WP_Post $post Post object.
+	 * @param \WP_Post $post 文章对象。
 	 * @return array|null
 	 */
 	private static function format_post( \WP_Post $post ): ?array {

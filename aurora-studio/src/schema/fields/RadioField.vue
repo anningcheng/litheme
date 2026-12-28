@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Accessible chip-style radio selector that wraps cleanly across multiple lines
- * without height clipping or overlapping subsequent fields.
+ * 无障碍友好的标签式单选选择器，支持整洁地多行换行，
+ * 不会被截断高度，也不会遮挡后续字段。
  */
 import { computed } from 'vue'
 import type { FieldSchema } from '../../types'

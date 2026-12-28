@@ -21,7 +21,7 @@ final class PostFilters {
 		return array_filter( $types, 'is_post_type_viewable' );
 	}
 
-	/** The header, builder module and result list offer the same searchable types. */
+	/** 页头、搭建器模块与结果列表提供相同的可搜索类型。 */
 	public static function type_options( string $selected = '' ): string {
 		$html = '<option value="">全部内容</option>';
 		foreach ( self::types() as $key => $type ) {
@@ -58,11 +58,11 @@ final class PostFilters {
 			$query->set( 'ignore_sticky_posts', true );
 		}
 
-		// Set s after WP has identified the archive so its template and term are preserved.
+		// 在 WP 识别出归档页之后再设置 s，以保留其模板和分类项。
 		if ( ! $query->is_search() ) {
 			$keyword = mb_substr( self::field( 'lt_keyword' ), 0, 100 );
 			if ( $keyword !== '' ) {
-				// WP_Query URL-decodes the main query when there is no native ?s= argument.
+				// 当没有原生的 ?s= 参数时，WP_Query 会对主查询进行 URL 解码。
 				$query->set( 's', rawurlencode( $keyword ) );
 				$query->set( 'ignore_sticky_posts', true );
 			} elseif ( $docs ) {

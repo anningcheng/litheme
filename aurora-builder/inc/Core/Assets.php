@@ -10,7 +10,7 @@ final class Assets {
 		add_filter( 'script_loader_tag', [ self::class, 'script_loader_tag' ], 10, 2 );
 	}
 
-	/** Changes with the file, so browsers never keep an outdated copy. */
+	/** 随文件变化而更新，浏览器不会保留过期的副本。 */
 	private static function version( string $file ): string {
 		return (string) filemtime( LITHEME_DIR . '/' . $file );
 	}
@@ -28,7 +28,7 @@ final class Assets {
 				wp_dequeue_style( $handle );
 			}
 		}
-		// Preview renders its own replaceable #lt-page-css inside the iframe.
+		// 预览会在 iframe 内自行渲染可替换的 #lt-page-css。
 		if ( $builder && ! Preview::is_active() ) {
 			$assets = get_post_meta( $id, '_lt_used_assets', true );
 			if ( ! is_array( $assets ) || ( $assets['version'] ?? '' ) !== LITHEME_CACHE_VERSION ) {
@@ -51,7 +51,7 @@ final class Assets {
 			'homeUrl' => esc_url_raw( home_url( '/' ) ),
 		] );
 		if ( Preview::is_active() ) {
-			// Main registers module listeners before preview emits lt:mount and lt:ready.
+			// 主脚本在预览触发 lt:mount 和 lt:ready 之前注册模块监听器。
 			wp_register_script( 'lt-preview', LITHEME_URI . 'assets/js/preview.js', [ 'lt-core' ], self::version( 'assets/js/preview.js' ), true );
 		}
 		if ( $singular && comments_open() && get_option( 'thread_comments' ) && Settings::get( 'comments_open' ) === '1' ) {
@@ -77,9 +77,9 @@ final class Assets {
 	}
 
 	/**
-	 * Read a Vite manifest entry.
+	 * 读取一条 Vite 清单条目。
 	 *
-	 * @param string $key Manifest source key, e.g. src/main.ts.
+	 * @param string $key 清单中的源文件键，例如 src/main.ts。
 	 * @return array|null
 	 */
 	public static function manifest_entry( string $key ): ?array {
@@ -87,7 +87,7 @@ final class Assets {
 		if ( ! is_readable( $file ) ) {
 			return null;
 		}
-		$manifest = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local build file.
+		$manifest = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- 本地构建文件。
 		if ( ! is_array( $manifest ) || empty( $manifest[ $key ] ) || ! is_array( $manifest[ $key ] ) ) {
 			return null;
 		}

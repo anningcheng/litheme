@@ -102,7 +102,7 @@
     padding-left: 6px;
     border-left: 1px solid var(--lt-line);
   }
-  // Limit indentation on deeply nested manuals.
+  // 限制深层嵌套手册的缩进。
   ul ul ul ul {
     margin-left: 5px;
   }

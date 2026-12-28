@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Litheme SaaS Workspace Shell — Crisp White-Label Studio Interface
+   Litheme SaaS 工作空间外壳 — 清爽的白标工作台界面
    ========================================================================== */
 
-/* The standalone console has no wp-admin toolbar. Let lists scroll with the document. */
+/* 独立控制台没有 wp-admin 工具栏。让列表随文档一同滚动。 */
 .lt-saas-shell #lt-admin-app {
   height: auto;
   overflow: visible;
@@ -431,7 +431,7 @@
   color: #1d4ed8;
 }
 
-/* Main workspace canvas */
+/* 工作空间主画布 */
 .lt-saas__main {
   min-width: 0;
   padding: 28px 36px 48px;
@@ -496,7 +496,7 @@
   gap: 6px;
 }
 
-/* Media grid & uploader */
+/* 媒体网格与上传器 */
 .lt-media-dropzone {
   border: 1.5px dashed #cbd5e1;
   border-radius: 12px;
@@ -578,7 +578,7 @@
   color: #64748b;
 }
 
-/* Panels & settings cards */
+/* 面板与设置卡片 */
 .lt-panel-card {
   background: #ffffff;
   border: 1px solid #e5eaf2;
@@ -686,7 +686,7 @@
   color: #64748b;
 }
 
-/* Project and lead lists share the same reading order on narrow screens. */
+/* 项目列表与销售线索列表在窄屏下共用相同的阅读顺序。 */
 .lt-saas__main { container-type: inline-size; }
 .lt-saas button { font-family: inherit; }
 .lt-saas__toolbar .lt-list-search { max-width: 296px; flex: 1 1 240px; }
@@ -797,7 +797,7 @@
 .lt-settings-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); gap: 0 14px; }
 .lt-settings-grid > * { min-width: 0; }
 
-/* Keep the rendered page at its actual breakpoint and scale it to the available space. */
+/* 让渲染后的页面保持其实际断点宽度，并缩放以适配可用空间。 */
 .lt-template-picker {
   display: grid;
   grid-template-columns: 244px minmax(0,1fr);

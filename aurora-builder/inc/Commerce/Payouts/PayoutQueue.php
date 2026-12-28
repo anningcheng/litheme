@@ -11,12 +11,12 @@ use Litheme\Core\Settings;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Hybrid risk classifier, async payout queue, polling reconciler and WeChat callback handler.
+ * 混合风控分类器、异步打款队列、轮询对账器与微信回调处理器。
  *
- * Invariants:
- * - Every auto-payout receives one immutable payout_no on enqueue.
- * - Status transitions queued -> processing commit BEFORE any outbound transfer HTTP call.
- * - Only confirmed terminal outcomes (paid / failed) release the hold or refund the wallet.
+ * 不变量：
+ * - 每笔自动打款在入队时都会获得一个不可变的 payout_no。
+ * - 状态从 queued 转为 processing 的变更，必须在任何对外转账 HTTP 调用之前提交。
+ * - 只有确认的终态结果（paid / failed）才会解除冻结或向钱包退款。
  */
 final class PayoutQueue {
 	public const CRON_HOOK   = 'lt_commerce_process_payouts';
@@ -78,9 +78,9 @@ final class PayoutQueue {
 	}
 
 	/**
-	 * Evaluate hybrid risk rules inside the caller's withdrawal transaction.
+	 * 在调用方的提现事务内评估混合风控规则。
 	 *
-	 * Returns column values to merge into the withdrawals insert row.
+	 * 返回需要合并到 withdrawals 插入行的列值。
 	 *
 	 * @return array{
 	 *   auto:bool,
@@ -143,7 +143,7 @@ final class PayoutQueue {
 			}
 		}
 
-		// Serialize the site-wide daily counter against a deterministic existing row to avoid gap-lock deadlocks.
+		// 通过对确定存在的行加锁，将全站每日计数操作串行化，避免间隙锁死锁。
 		$wpdb->get_var(
 			$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s FOR UPDATE", 'lt_commerce_db_version' )
 		);
@@ -168,7 +168,7 @@ final class PayoutQueue {
 	}
 
 	/**
-	 * Process queued submissions and due processing polls.
+	 * 处理排队中的提交以及到期的处理中打款轮询。
 	 *
 	 * @return array{submitted:int,polled:int,paid:int,failed:int}
 	 */
@@ -182,7 +182,7 @@ final class PayoutQueue {
 		$table = Db::table( 'withdrawals' );
 		$now   = Db::now();
 
-		// 1. Submit queued withdrawals (claim queued -> processing before outbound HTTP).
+		// 1. 提交排队中的提现（在对外发起 HTTP 前将 queued 认领为 processing）。
 		$queued_ids = $wpdb->get_col(
 			$wpdb->prepare( "SELECT id FROM {$table} WHERE status = 'queued' ORDER BY id ASC LIMIT %d", $limit )
 		);
@@ -205,7 +205,7 @@ final class PayoutQueue {
 			}
 			$gw = self::gateway( (string) $row['method'] );
 			if ( ! $gw || '' === (string) $row['payout_no'] || '' === (string) $row['payout_merchant'] ) {
-				// No outbound call has been made; safely refund.
+				// 尚未发起任何对外调用，可以安全退款。
 				$applied = self::apply_outcome( $row, [ 'status' => 'failed' ], 0, '自动打款通道不可用，已退回余额' );
 				if ( ! is_wp_error( $applied ) ) {
 					++$stats['failed'];
@@ -224,7 +224,7 @@ final class PayoutQueue {
 			}
 		}
 
-		// 2. Poll processing withdrawals whose next check time has arrived.
+		// 2. 轮询已到下次检查时间的处理中提现。
 		$due = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT id, payout_checks, payout_check_at FROM {$table}
@@ -289,7 +289,7 @@ final class PayoutQueue {
 		return $stats;
 	}
 
-	/** Handle signed WeChat Pay v3 merchant transfer batch callbacks. */
+	/** 处理微信支付 v3 商家转账批次的带签名回调。 */
 	public static function handle_wechat_callback( \WP_REST_Request $request ): \WP_REST_Response {
 		$wx    = new WeChatTransfer();
 		$batch = $wx->notification( $request );
@@ -323,7 +323,7 @@ final class PayoutQueue {
 	}
 
 	/**
-	 * Admin manual reconciliation for a `processing` auto-payout after checking the provider console.
+	 * 核对支付渠道后台后，由管理员对 `processing` 状态的自动打款进行手工对账。
 	 *
 	 * @return true|\WP_Error
 	 */
@@ -367,7 +367,7 @@ final class PayoutQueue {
 	}
 
 	/**
-	 * Apply a gateway or manual reconciliation outcome atomically.
+	 * 原子性地应用来自支付网关或人工对账的结果。
 	 *
 	 * @param array{status:string,ref?:string} $outcome
 	 * @return true|\WP_Error
@@ -495,7 +495,7 @@ final class PayoutQueue {
 		try {
 			Notifications::send( $user_id, $title, $message );
 		} catch ( \Throwable $e ) {
-			// Best-effort notification.
+			// 尽力发送通知。
 		}
 	}
 

@@ -13,7 +13,7 @@ interface InternalDropTarget extends CanvasDropTarget {
   top: number
   width: number
   hint: string
-  /** The dragged module already sits here, so dropping changes nothing. */
+  /** 被拖拽的模块已位于此处，因此放下后不会产生任何变化。 */
   unchanged: boolean
 }
 
@@ -48,26 +48,26 @@ interface DragState {
 }
 
 const DRAG_THRESHOLD = 6
-/** Pause before edge scrolling starts, so picking up a module near an edge doesn't jump. */
+/** 边缘滚动开始前的停顿时间，避免在靠近边缘处拿起模块时画面立即跳动。 */
 const EDGE_DELAY = 220
 const EDGE_MIN_SPEED = 120
 const EDGE_MAX_SPEED = 1500
-/** Strip along a nested container's edge that still targets its parent. */
+/** 嵌套容器边缘留出的狭长区域，在此范围内仍以父级容器为放置目标。 */
 const NESTED_EDGE = 10
 const GHOST_WIDTH = 230
 
 const INTERACTIVE = 'input, textarea, select, video, audio, iframe, [contenteditable="true"]'
 
 /**
- * Pointer-based drag engine shared by "library → canvas" and "reorder in canvas".
+ * 基于指针的拖拽引擎，供「模块库 → 画布」与「在画布内重新排序」共用。
  *
- * Native HTML5 drag-and-drop is avoided on purpose: it drags a full-size bitmap
- * of the module and the browser stops delivering wheel events until the drop.
- * Here a compact card follows the pointer, and the canvas scrolls with the
- * wheel, near the top/bottom edges, and with PageUp / PageDown / Home / End.
+ * 有意避开原生 HTML5 拖放：原生拖拽会拖动模块的完整尺寸位图，
+ * 且浏览器在放下前会停止派发滚轮事件。
+ * 这里改为让一张紧凑卡片跟随指针，画布则可通过滚轮、
+ * 靠近顶部/底部边缘，以及 PageUp / PageDown / Home / End 键滚动。
  *
- * Coordinates: pointer positions are in the parent viewport; cached module
- * geometry is in iframe document space so scrolling never invalidates it.
+ * 坐标：指针位置使用父窗口视口坐标；缓存的模块几何信息使用
+ * iframe 文档坐标，因此滚动不会使其失效。
  */
 export function useCanvasDrag(options: {
   iframe: Ref<HTMLIFrameElement | null>
@@ -108,7 +108,7 @@ export function useCanvasDrag(options: {
     }
   }
 
-  /* ---------------------------------------------------------------- Geometry */
+  /* ---------------------------------------------------------------- 几何计算 */
 
   function depthOf(el: HTMLElement): number {
     let depth = 0
@@ -126,7 +126,7 @@ export function useCanvasDrag(options: {
     const sourceEl = drag?.source.kind === 'node' ? drag.source.el : null
 
     doc.querySelectorAll<HTMLElement>('[data-lt-slot]').forEach((el) => {
-      // A module can't be dropped inside itself, nor inside a shared library block.
+      // 模块不能放到自身内部，也不能放到共享库中已保存模块的内部。
       if (sourceEl?.contains(el) || el.closest('.lt-node--saved-block')) return
       const r = el.getBoundingClientRect()
       const isRoot = el.classList.contains('lt-page')
@@ -158,7 +158,7 @@ export function useCanvasDrag(options: {
     schedule()
   }
 
-  /** Drawers float above the canvas; the pointer over them is not a drop. */
+  /** 抽屉浮在画布上方；指针位于抽屉上时不视为放置操作。 */
   function overCanvas(): boolean {
     if (!frameRect) return false
     if (pointerX < frameRect.left || pointerX > frameRect.right || pointerY < frameRect.top || pointerY > frameRect.bottom) {
@@ -175,7 +175,7 @@ export function useCanvasDrag(options: {
     if (!canvasWin || !frameRect || !overCanvas()) return null
     const x = pointerX - frameRect.left + canvasWin.scrollX
     const y = pointerY - frameRect.top + canvasWin.scrollY
-    // Anywhere outside a container, even below the last module, means the page itself.
+    // 容器外的任意位置（即使位于最后一个模块下方），都视为页面本身。
     const match =
       slots.find((s) => x >= s.left && x <= s.right && y >= s.top && y <= s.bottom) ||
       slots.find((s) => s.parentId === 'root' && s.slot === 'modules')
@@ -193,8 +193,8 @@ export function useCanvasDrag(options: {
       else top = (kids[index - 1].bottom + kids[index].top) / 2
       hint = index < kids.length ? `放到「${labelOf(kids[index].el)}」上方` : `放到「${labelOf(kids[index - 1].el)}」下方`
     }
-    // Next to a module taller than the screen the real line may be off-screen;
-    // keep it at the viewport edge so the target is always visible.
+    // 当模块高度超过屏幕时，实际插入线可能位于屏幕外；
+    // 将其限制在视口边缘，确保放置目标始终可见。
     const viewTop = canvasWin.scrollY + 14
     top = Math.min(Math.max(top, viewTop), viewTop + canvasWin.innerHeight - 28)
 
@@ -213,7 +213,7 @@ export function useCanvasDrag(options: {
     }
   }
 
-  /* ------------------------------------------------------------ Drop visuals */
+  /* ------------------------------------------------------------ 放置视觉反馈 */
 
   function showDrop(target: InternalDropTarget | null): void {
     currentDrop = target && !target.unchanged ? target : null
@@ -251,9 +251,9 @@ export function useCanvasDrag(options: {
     options.ghostEl.value.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }
 
-  /* --------------------------------------------------------------- Scrolling */
+  /* --------------------------------------------------------------- 滚动 */
 
-  /** Pixels per second, signed; 0 when the pointer is away from both edges. */
+  /** 每秒滚动的像素数，带正负号；指针不在顶部或底部边缘区域时为 0。 */
   function edgeSpeed(): number {
     if (!frameRect || pointerX < frameRect.left || pointerX > frameRect.right) return 0
     const inside = pointerY >= frameRect.top && pointerY <= frameRect.bottom
@@ -272,7 +272,7 @@ export function useCanvasDrag(options: {
 
   function onParentWheel(event: WheelEvent): void {
     if (!drag?.active || event.ctrlKey || !frameRect) return
-    // Let the library panel keep its own scrolling while the pointer is over it.
+    // 指针位于模块库面板上时，保留该面板自身的滚动行为。
     if (drag.source.kind === 'new' && !overCanvas()) return
     event.preventDefault()
     const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? frameRect.height : 1
@@ -289,7 +289,7 @@ export function useCanvasDrag(options: {
       return
     }
     if (!drag.active || !canvasWin) return
-    // Editor shortcuts must not change the page in the middle of a drag.
+    // 拖拽过程中，编辑器快捷键不得修改页面。
     event.preventDefault()
     event.stopPropagation()
     const page = canvasWin.innerHeight * 0.85
@@ -301,14 +301,14 @@ export function useCanvasDrag(options: {
     else if (event.key === 'End') canvasWin.scrollTo({ top: canvasWin.document.documentElement.scrollHeight, behavior: 'smooth' })
   }
 
-  /* -------------------------------------------------------------- Frame loop */
+  /* -------------------------------------------------------------- 帧循环 */
 
   function runFrame(now: number): void {
     raf = 0
     if (!drag?.active || !canvasWin) return
     const source = drag.source
     if (source.kind === 'node' && !source.el.isConnected) {
-      // A finished preview request replaced the module's DOM mid-drag.
+      // 拖拽过程中，已完成的预览请求替换了该模块的 DOM。
       const fresh = getDoc()?.querySelector<HTMLElement>(`.lt-node[data-lt-id="${CSS.escape(source.nodeId)}"]`)
       if (!fresh) {
         cleanup()
@@ -339,7 +339,7 @@ export function useCanvasDrag(options: {
     if (!raf && drag?.active) raf = window.requestAnimationFrame(runFrame)
   }
 
-  /* ---------------------------------------------------------------- Lifecycle */
+  /* ---------------------------------------------------------------- 生命周期 */
 
   function activate(state: DragState): void {
     const doc = getDoc()
@@ -357,10 +357,10 @@ export function useCanvasDrag(options: {
       ghostImage.value = img?.complete && img.naturalWidth ? img.currentSrc || img.src : ''
       source.el.classList.add('lt-drag-source')
       try {
-        // Keeps events coming while the pointer is over the toolbar or outside the window.
+        // 确保指针位于工具栏上或窗口外时仍能持续接收事件。
         source.frameWin.document.documentElement.setPointerCapture(state.pointerId)
       } catch {
-        // The pointer was released in the meantime; pointerup ends the drag.
+        // 指针在此期间已松开；pointerup 会结束本次拖拽。
       }
       source.frameWin.getSelection()?.removeAllRanges()
     }
@@ -372,7 +372,7 @@ export function useCanvasDrag(options: {
       doc.body.classList.add('lt-is-sorting')
       canvasWin.addEventListener('scroll', schedule, { passive: true })
       canvasWin.addEventListener('resize', markDirty, { passive: true })
-      // Lazy images change module heights while scrolling through the page.
+      // 滚动页面时，懒加载图片会改变模块高度。
       resizeObserver = new ResizeObserver(markDirty)
       resizeObserver.observe(doc.body)
     }
@@ -404,7 +404,7 @@ export function useCanvasDrag(options: {
     if (rect) moveTo(event, event.clientX + rect.left, event.clientY + rect.top)
   }
 
-  /** Releasing a drag also fires a click, which would select or add a module. */
+  /** 松开拖拽时还会触发一次 click，可能会选中或添加模块。 */
   function swallowClick(): void {
     if (!drag?.active) return
     if (drag.source.kind === 'new') {
@@ -425,7 +425,7 @@ export function useCanvasDrag(options: {
     if (!drag || event.pointerId !== drag.pointerId) return
     const { source, active } = drag
     if (active) {
-      // Resolve against the final position rather than the last painted frame.
+      // 按最终位置判定放置目标，而不是按最后一帧已绘制的位置。
       if (cacheDirty) rebuildCache()
       showDrop(hitTest())
     }
@@ -494,7 +494,7 @@ export function useCanvasDrag(options: {
     cacheDirty = true
   }
 
-  /* ----------------------------------------------------------------- Sources */
+  /* ----------------------------------------------------------------- 拖拽来源 */
 
   function startDrag(event: PointerEvent, def: ModuleDefinition): void {
     if (event.button !== 0 || drag) return
@@ -506,7 +506,7 @@ export function useCanvasDrag(options: {
     return !!doc && !doc.body.classList.contains('lt-clean-preview')
   }
 
-  /** Press-and-drag anywhere on a module (mouse), or on its handle (any pointer). */
+  /** 鼠标可在模块任意位置按住拖拽；任何指针设备均可从拖拽手柄开始拖动。 */
   function onCanvasPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary || drag || !isEditing()) return
     const target = event.target as HTMLElement | null
@@ -519,7 +519,7 @@ export function useCanvasDrag(options: {
       if (target.closest(`${INTERACTIVE}, .lt-node-popconfirm`)) return
       if (target.closest('.lt-node-toolbar') && !target.closest('.lt-node-toolbar__badge')) return
     }
-    // Otherwise a carousel would swipe along with the module being dragged.
+    // 否则轮播组件会在拖拽模块时一起滑动。
     event.stopPropagation()
     begin(
       event,
@@ -529,7 +529,7 @@ export function useCanvasDrag(options: {
     )
   }
 
-  /** Images and links would otherwise start the browser's own full-size drag. */
+  /** 否则图片和链接会触发浏览器自带的完整尺寸拖拽。 */
   function onNativeDragStart(event: Event): void {
     if (isEditing()) event.preventDefault()
   }

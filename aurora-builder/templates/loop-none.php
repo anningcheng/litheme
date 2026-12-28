@@ -1,6 +1,6 @@
 <?php
 /**
- * Empty archive / search state (Module style).
+ * 归档 / 搜索无结果时的空状态（模块风格）。
  *
  * @package Litheme
  */

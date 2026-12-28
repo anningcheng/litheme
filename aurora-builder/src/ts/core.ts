@@ -1,5 +1,5 @@
 ;(() => {
-  // Elements are looked up on use: the page builder replaces the header live.
+  // 元素在用到时才查找：页面搭建器会实时替换页头。
   const q = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)
   function nav(open: boolean) {
     q('.navbar-toggle')?.setAttribute('aria-expanded', String(open))
@@ -19,7 +19,7 @@
     q('.header-fixed .header')?.classList.toggle('lt-solid', scrollY > 24)
   }
 
-  // Items that don't fit move into a "更多" dropdown, so the menu never wraps.
+  // 放不下的菜单项会移入“更多”下拉菜单，因此菜单永远不会换行。
   let menuItems: HTMLElement[] = [],
     menu: HTMLElement | null = null
   function fitMenu() {
@@ -57,7 +57,7 @@
     dlg.showModal()
   }
 
-  // navigator.clipboard only exists on https, so fall back to a selection.
+  // navigator.clipboard 只在 HTTPS 下存在，因此回退为选中文本复制。
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -66,7 +66,7 @@
     const field = document.createElement('textarea')
     field.value = text
     field.style.cssText = 'position:fixed;opacity:0'
-    // Everything outside an open modal dialog is inert and cannot be selected.
+    // 打开的模态对话框之外的所有内容都处于 inert 状态，无法被选中。
     ;(q('dialog[open]') || document.body).append(field)
     field.select()
     const done = document.execCommand('copy')
@@ -130,7 +130,7 @@
     if (!(e.target instanceof Element)) return
     const el = e.target.closest<HTMLElement>('a,button,[role=button]')
     if (!e.target.closest('.header')) nav(false)
-    // A click on the dialog element itself is a click on its backdrop.
+    // 点击 dialog 元素本身，等同于点击它的背景遮罩。
     if (e.target instanceof HTMLDialogElement && e.target.matches('.lt-search')) {
       const r = e.target.getBoundingClientRect()
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)

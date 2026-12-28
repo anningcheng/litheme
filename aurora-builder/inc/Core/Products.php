@@ -162,7 +162,7 @@ final class Products {
 			</fieldset>
 		</div>
 		<?php
-		// Keep the nonce last so a truncated POST cannot overwrite a partial gallery.
+		// 将 nonce 放在最后，使被截断的 POST 无法用不完整的相册覆盖现有数据。
 		wp_nonce_field( 'lt_product_' . $post->ID, 'lt_product_nonce', false );
 	}
 

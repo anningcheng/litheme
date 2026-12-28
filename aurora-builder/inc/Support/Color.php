@@ -2,7 +2,7 @@
 namespace Litheme\Support;
 
 final class Color {
-	/** Only adapt near-white, opaque surfaces. Leave branded fills and overlays alone. */
+	/** 仅适配不透明的近白色表面；品牌填充与遮罩层保持不变。 */
 	public static function pale( mixed $value ): bool {
 		$color = self::normalize( $value );
 		$stops = is_string( $color ) ? [ $color ] : ( $color['mode'] === 'gradient' ? [ $color['from'], $color['to'] ] : [ $color['color'] ] );

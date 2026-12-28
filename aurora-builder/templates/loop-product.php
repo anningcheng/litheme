@@ -1,6 +1,6 @@
 <?php
 /**
- * Product card loop item (used by product & hot carousel modules).
+ * 商品卡片循环项（供商品与热门轮播模块使用）。
  *
  * @package Litheme
  */

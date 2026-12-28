@@ -11,11 +11,11 @@ use WP_REST_Server;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * QR login ("扫码登录"):
- * - POST  litheme/v1/auth/qr          create a pending login token (public)
- * - GET   litheme/v1/auth/qr/status   poll state; logs the browser in once confirmed
- * - POST  litheme/v1/auth/qr/confirm  confirm a scanned token as a logged-in user
- * - ?lt_qr=TOKEN                      standalone confirmation page (login required)
+ * 扫码登录：
+ * - POST  litheme/v1/auth/qr          创建待确认的登录令牌（公开）
+ * - GET   litheme/v1/auth/qr/status   轮询状态；确认后使浏览器登录
+ * - POST  litheme/v1/auth/qr/confirm  以已登录用户身份确认已扫描的令牌
+ * - ?lt_qr=TOKEN                      独立确认页（需登录）
  */
 final class QrLogin {
 	public const TTL = 300;
@@ -40,15 +40,15 @@ final class QrLogin {
 		return (string) Settings::get( 'account_qr_login', '1' ) === '1';
 	}
 
-	/** Whether the WeChat Official Account tab can be offered. */
+	/** 是否可提供微信公众号登录选项卡。 */
 	public static function wechat_available(): bool {
 		return (string) Settings::get( 'account_wechat_login', '0' ) === '1' && WeChat::enabled();
 	}
 
 	/**
-	 * Create a pending QR login request.
+	 * 创建待确认的扫码登录请求。
 	 *
-	 * @param string $mode generic|wechat.
+	 * @param string $mode generic|wechat。
 	 * @return array{token:string,key:string,mode:string,expires:int,qr:string,image:bool,poll:string}|WP_Error
 	 */
 	public static function create( string $mode = 'generic' ): array|WP_Error {
@@ -112,9 +112,9 @@ final class QrLogin {
 	}
 
 	/**
-	 * Confirm a scanned token as a logged-in user.
+	 * 以已登录用户身份确认已扫描的令牌。
 	 *
-	 * @return bool|WP_Error True on success.
+	 * @return bool|WP_Error 成功时返回 true。
 	 */
 	public static function confirm( string $token, int $user_id ): bool|WP_Error {
 		$token = self::clean_token( $token );
@@ -153,8 +153,8 @@ final class QrLogin {
 	}
 
 	/**
-	 * Poll state for the browser that created the QR.
-	 * On confirmed, the transient is deleted and (optionally) the user is logged in.
+	 * 供创建二维码的浏览器轮询状态。
+	 * 确认后会删除临时缓存，并（可选地）登录该用户。
 	 *
 	 * @return array{status:string,redirect?:string}|WP_Error
 	 */
@@ -180,7 +180,7 @@ final class QrLogin {
 			}
 			return [ 'status' => 'pending' ];
 		}
-		// Confirmed: single-use, delete before logging in so concurrent polls cannot replay it.
+		// 已确认：单次使用，在登录前先删除，避免并发轮询重放。
 		delete_transient( $name );
 		if ( 'confirmed' !== $data['status'] || ( $expires_at > 0 && $expires_at <= time() ) ) {
 			return [ 'status' => 'expired' ];
@@ -254,7 +254,7 @@ final class QrLogin {
 		);
 	}
 
-	/** POST litheme/v1/auth/qr — public, IP limited to 20 requests / 10 minutes. */
+	/** POST litheme/v1/auth/qr —— 公开接口，每个 IP 限制为每 10 分钟 20 次请求。 */
 	public static function rest_create( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$limited = self::rate_hit( 'create', 20, 600 );
 		if ( $limited ) {
@@ -274,7 +274,7 @@ final class QrLogin {
 		return self::no_store( new WP_REST_Response( $result, 200 ) );
 	}
 
-	/** GET litheme/v1/auth/qr/status — public; polling limited generously per IP. */
+	/** GET litheme/v1/auth/qr/status —— 公开接口；按 IP 放宽轮询次数限制。 */
 	public static function rest_status( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$limited = self::rate_hit( 'status', 600, 600 );
 		if ( $limited ) {
@@ -293,7 +293,7 @@ final class QrLogin {
 		return self::no_store( new WP_REST_Response( $result, 200 ) );
 	}
 
-	/** POST litheme/v1/auth/qr/confirm — logged-in users only (wp_rest nonce verified by core). */
+	/** POST litheme/v1/auth/qr/confirm —— 仅限已登录用户（wp_rest nonce 由核心校验）。 */
 	public static function rest_confirm( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$result = self::confirm( (string) $request->get_param( 'token' ), get_current_user_id() );
 		if ( is_wp_error( $result ) ) {
@@ -309,7 +309,7 @@ final class QrLogin {
 		return self::no_store( new WP_REST_Response( [ 'ok' => true ], 200 ) );
 	}
 
-	/** Render the standalone `?lt_qr=TOKEN` confirmation page, login required. */
+	/** 渲染独立的 `?lt_qr=TOKEN` 确认页，需要登录。 */
 	public static function route(): void {
 		if ( ! isset( $_GET['lt_qr'] ) || ! is_string( $_GET['lt_qr'] ) ) {
 			return;
@@ -367,7 +367,7 @@ final class QrLogin {
 		add_filter( 'template_include', static fn(): string => LITHEME_DIR . '/templates/qr-confirm.php', 99 );
 	}
 
-	/** Enqueue the shared auth / social stylesheet and the QR panel script where needed. */
+	/** 在需要时加载公共的认证/社交样式表和二维码面板脚本。 */
 	public static function enqueue(): void {
 		$account_qr = isset( $_GET['lt_account'] ) && is_string( $_GET['lt_account'] ) && wp_unslash( $_GET['lt_account'] ) === 'qr';
 		$confirm    = isset( $_GET['lt_qr'] );
@@ -398,7 +398,7 @@ final class QrLogin {
 		return $response;
 	}
 
-	/** The IP used for public endpoint throttling. */
+	/** 用于公开接口限流的 IP 地址。 */
 	private static function client_ip(): string {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : '';
 		$ip = apply_filters( 'lt_qr_client_ip', $ip );
@@ -406,9 +406,9 @@ final class QrLogin {
 	}
 
 	/**
-	 * Fixed-window per-IP limiter for public QR endpoints.
+	 * 公开扫码登录接口按 IP 的固定窗口限流器。
 	 *
-	 * @return WP_Error|null Error once the bucket is exhausted.
+	 * @return WP_Error|null 配额耗尽时返回错误。
 	 */
 	private static function rate_hit( string $bucket, int $limit, int $window ): ?WP_Error {
 		$key  = self::RATE_KEY . $bucket . '_' . hash( 'sha256', self::client_ip() );

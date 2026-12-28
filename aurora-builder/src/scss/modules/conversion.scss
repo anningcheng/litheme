@@ -1,13 +1,13 @@
 /* ==========================================================================
-   SaaS Conversion Modules & Landing Polish
+   SaaS 转化模块与落地页视觉优化
    - PopupModalModule (.lt-popup-*)
    - StickyShowcaseModule (.lt-sticky-show*)
    - LottieMotionModule (.lt-motion-card*)
-   - Sticky CTA Bar (.lt-sticky-cta*)
-   - Scroll-Reveal animations ([data-lt-animate])
+   - 吸底 CTA 栏（.lt-sticky-cta*）
+   - 滚动显现动画（[data-lt-animate]）
    ========================================================================== */
 
-/* Popup Modal */
+/* 弹窗 */
 .lt-popup-wrap {
   display: flex;
   flex-direction: column;
@@ -120,7 +120,7 @@
   opacity: 0.6;
 }
 
-/* Sticky Split Showcase */
+/* 吸顶分栏展示 */
 .lt-sticky-show__head {
   text-align: center;
   max-width: 680px;
@@ -294,7 +294,7 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   }
 }
 
-/* Lottie / Vector Motion Card */
+/* Lottie / 矢量动效卡片 */
 .lt-motion-card {
   display: flex;
   flex-direction: column;
@@ -383,7 +383,7 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   line-height: 1.7;
 }
 
-/* Sticky Floating CTA Bar */
+/* 吸底悬浮 CTA 栏 */
 .lt-sticky-cta {
   position: fixed;
   left: 16px;
@@ -427,7 +427,7 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   padding: 8px 18px !important;
 }
 
-/* Scroll Reveal Animations */
+/* 滚动显现动画 */
 .lt-node[data-lt-animate]:not(.lt-in-view) {
   opacity: 0;
   transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -445,7 +445,7 @@ html[data-lt-theme="dark"] .lt-sticky-step {
   .lt-node[data-lt-animate] { opacity: 1 !important; transform: none !important; transition: none !important; }
 }
 
-/* Multi-Step Lead Capture Form */
+/* 多步销售线索收集表单 */
 .lt-lead-card {
   max-width: 620px;
   margin: 0 auto;
@@ -525,7 +525,7 @@ html[data-lt-theme="dark"] .lt-lead-form__msg.is-error { color: #fda4af; }
   opacity: 0.65;
 }
 
-/* WeChat Lead Card */
+/* 微信销售线索卡片 */
 .lt-wx-lead {
   max-width: 720px;
   margin: 0 auto;
@@ -590,7 +590,7 @@ html[data-lt-theme="dark"] .lt-lead-form__msg.is-error { color: #fda4af; }
 }
 .lt-btn--wa:hover { background: #15803d !important; }
 
-/* Embedded Checkout Card */
+/* 嵌入式收银台卡片 */
 .lt-checkout-card {
   max-width: 480px;
   margin: 0 auto;
@@ -661,7 +661,7 @@ html[data-lt-theme="dark"] .lt-lead-form__msg.is-error { color: #fda4af; }
   opacity: 0.65;
 }
 
-/* Viral Waitlist Referral */
+/* 裂变式候补名单邀请 */
 .lt-waitlist-card {
   max-width: 620px;
   margin: 0 auto;

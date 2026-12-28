@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 
-// Account CSS also styles the server-rendered forms while the Vue chunk is loading.
+// 账户 CSS 也会在 Vue 分包加载期间为服务端渲染的表单提供样式。
 const entries = {
   main: 'main.ts',
   'landing-runtime': 'ts/landing-runtime.ts',

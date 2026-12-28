@@ -75,7 +75,7 @@ final class CheckoutEmbedModule extends AbstractModule {
 		return $s;
 	}
 
-	/** A local datetime from FieldValidator becomes a single instant for both checkout and countdown. */
+	/** FieldValidator 提供的本地日期时间会转换为同一时刻，供收银台和倒计时共同使用。 */
 	public static function deadline( array $sku ): int {
 		if ( empty( $sku['deadline'] ) ) {
 			return 0;

@@ -1,6 +1,6 @@
 <?php
 /**
- * Inner-page top banner (Module style).
+ * 内页顶部横幅（模块风格）。
  *
  * @package Litheme
  */
@@ -62,7 +62,7 @@ if ( '' === $lt_title && '' === $lt_desc ) {
 					<h1 class="banner-title"><?php echo esc_html( $lt_title ); ?></h1>
 				<?php endif; ?>
 				<?php if ( '' !== $lt_desc ) : ?>
-					<div class="banner-desc"><?php echo $lt_desc; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- rendered from core/template parts. ?></div>
+					<div class="banner-desc"><?php echo $lt_desc; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由核心代码/模板片段渲染。 ?></div>
 				<?php endif; ?>
 			</div>
 		</div>

@@ -1,10 +1,10 @@
 /**
- * Litheme content paywall, paid content, downloads and copy protection.
- * Loaded on the front end by Litheme\Commerce\Content::enqueue_frontend_assets().
- * Colours follow the theme CSS variables so light/dark mode and custom palettes stay in sync.
+ * Litheme 内容付费墙、付费内容、下载与复制保护。
+ * 由 Litheme\Commerce\Content::enqueue_frontend_assets() 在前台加载。
+ * 颜色沿用主题 CSS 变量，使浅色/深色模式与自定义配色始终保持同步。
  */
 
-/* Keep article typography when the_content is wrapped by the copy-protection container. */
+/* 当 the_content 被复制保护容器包裹时，保持文章排版样式。 */
 .lt-copy-locked > * + *,
 #lt-article-content > * + * {
 	margin-top: 1.25em;
@@ -19,7 +19,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Copy protection
+ * 复制保护
  * ------------------------------------------------------------------ */
 .lt-copy-locked {
 	-webkit-user-select: none;
@@ -131,7 +131,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Badges & buttons
+ * 徽标与按钮
  * ------------------------------------------------------------------ */
 .lt-badge {
 	display: inline-flex;
@@ -180,7 +180,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Paid-read paywall
+ * 付费阅读付费墙
  * ------------------------------------------------------------------ */
 .lt-paywall {
 	position: relative;
@@ -281,7 +281,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Price rows + purchase form
+ * 价格行 + 购买表单
  * ------------------------------------------------------------------ */
 .lt-purchase {
 	display: flex;
@@ -349,7 +349,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Paid content block
+ * 付费内容区块
  * ------------------------------------------------------------------ */
 .lt-paid-content {
 	margin: 26px 0;
@@ -392,7 +392,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Download cards (paid + hidden)
+ * 下载卡片（付费 + 隐藏）
  * ------------------------------------------------------------------ */
 .lt-download-card {
 	display: flex;
@@ -502,7 +502,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Editor block wrappers (front-end safety; the editor uses inline styles)
+ * 编辑器区块外层容器（前台样式保障；编辑器使用内联样式）
  * ------------------------------------------------------------------ */
 .lt-paid-content-block > .lt-paid-content,
 .lt-paid-download-block > .lt-paid-download,
@@ -512,7 +512,7 @@
 }
 
 /* ---------------------------------------------------------------------
- * Responsive
+ * 响应式
  * ------------------------------------------------------------------ */
 @media (max-width: 640px) {
 	.lt-paywall,

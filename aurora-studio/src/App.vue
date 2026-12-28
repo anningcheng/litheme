@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Admin root: dynamically loads only BuilderApp or SettingsApp based on the
- * PHP-provided screen flag, keeping Settings free of builder/sortable code.
+ * 管理后台根组件：根据 PHP 提供的页面标识，仅动态加载 BuilderApp 或 SettingsApp，
+ * 避免设置页带入搭建器或拖拽排序相关代码。
  */
 import { computed, defineAsyncComponent } from 'vue'
 import { zhCN, dateZhCN, type GlobalThemeOverrides } from 'naive-ui'

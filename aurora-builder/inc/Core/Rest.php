@@ -1,10 +1,10 @@
 <?php
 /**
- * REST API for the builder and theme settings.
+ * 搭建器和主题设置的 REST API。
  *
- * Namespace: litheme/v1
- * Auth: standard WordPress cookie auth + X-WP-Nonce, with object-level
- * capability checks in each permission callback.
+ * 命名空间：litheme/v1
+ * 认证：标准 WordPress Cookie 认证 + X-WP-Nonce，
+ * 并在每个权限回调中执行对象级权限检查。
  *
  * @package Litheme
  */
@@ -24,7 +24,7 @@ final class Rest {
 	public const NS = 'litheme/v1';
 
 	/**
-	 * Register hooks.
+	 * 注册钩子。
 	 *
 	 * @return void
 	 */
@@ -33,7 +33,7 @@ final class Rest {
 	}
 
 	/**
-	 * Register all routes.
+	 * 注册所有路由。
 	 *
 	 * @return void
 	 */
@@ -164,7 +164,7 @@ final class Rest {
 	}
 
 	/**
-	 * Resolve optional SaaS workspace ID from request header or param.
+	 * 从请求头或参数中解析可选的 SaaS 工作空间 ID。
 	 */
 	private static function request_workspace_id( ?WP_REST_Request $request = null ): int {
 		if ( ! $request ) {
@@ -182,9 +182,9 @@ final class Rest {
 	}
 
 	/**
-	 * Permission callback for listing / creating "My Modules".
+	 * 列出 / 创建「我的模块」的权限回调。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return bool|WP_Error
 	 */
 	public static function can_edit_pages( ?WP_REST_Request $request = null ) {
@@ -201,9 +201,9 @@ final class Rest {
 	}
 
 	/**
-	 * Object-level permission callback for renaming a saved module.
+	 * 重命名已保存模块的对象级权限回调。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return true|WP_Error
 	 */
 	public static function can_rename_saved_module( WP_REST_Request $request ) {
@@ -211,9 +211,9 @@ final class Rest {
 	}
 
 	/**
-	 * Object-level permission callback for deleting a saved module.
+	 * 删除已保存模块的对象级权限回调。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return true|WP_Error
 	 */
 	public static function can_delete_saved_module( WP_REST_Request $request ) {
@@ -221,11 +221,11 @@ final class Rest {
 	}
 
 	/**
-	 * Enforce ownership / workspace RBAC / *_others_pages capability on a saved module record.
+	 * 对已保存模块记录强制执行所有权 / 工作空间 RBAC / *_others_pages 权限检查。
 	 *
-	 * @param int                  $post_id Saved module post ID.
-	 * @param string               $action  'edit' or 'delete'.
-	 * @param WP_REST_Request|null $request Request.
+	 * @param int                  $post_id 已保存模块的文章 ID。
+	 * @param string               $action  'edit' 或 'delete'。
+	 * @param WP_REST_Request|null $request 请求对象。
 	 * @return true|WP_Error
 	 */
 	private static function check_saved_module_permission( int $post_id, string $action, ?WP_REST_Request $request = null ) {
@@ -266,9 +266,9 @@ final class Rest {
 	}
 
 	/**
-	 * Permission callback: current user may edit this builder page OR SaaS landing variant.
+	 * 权限回调：当前用户可以编辑此搭建器页面或 SaaS 落地页变体。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return true|WP_Error
 	 */
 	public static function can_edit_page( WP_REST_Request $request ) {
@@ -279,7 +279,7 @@ final class Rest {
 			return new WP_Error( 'lt_page_not_found', '页面不存在。', array( 'status' => 404 ) );
 		}
 
-		// Multi-tenant SaaS landing variant path (lt_landing CPT)
+		// 多租户 SaaS 落地页变体路径（lt_landing 自定义文章类型）
 		if ( class_exists( \Litheme\Saas\Config::class ) && \Litheme\Saas\Config::CPT_LANDING === $post->post_type ) {
 			if ( ! is_user_logged_in() || ! \Litheme\Saas\Landings::can_edit_post( $post_id, get_current_user_id() ) ) {
 				return new WP_Error( 'lt_forbidden', '你没有权限编辑这个落地页。', array( 'status' => 403 ) );
@@ -303,7 +303,7 @@ final class Rest {
 	}
 
 	/**
-	 * Permission callback for theme settings.
+	 * 主题设置的权限回调。
 	 *
 	 * @return bool
 	 */
@@ -312,9 +312,9 @@ final class Rest {
 	}
 
 	/**
-	 * GET /pages/{id}/builder — initial editor payload.
+	 * GET /pages/{id}/builder — 编辑器初始数据载荷。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response
 	 */
 	public static function get_builder( WP_REST_Request $request ): WP_REST_Response {
@@ -369,9 +369,9 @@ final class Rest {
 	}
 
 	/**
-	 * POST /pages/{id}/preview — render full page or one node subtree.
+	 * POST /pages/{id}/preview — 渲染整页或单个节点子树。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function preview( WP_REST_Request $request ) {
@@ -385,8 +385,8 @@ final class Rest {
 
 		try {
 			if ( null !== $target && is_array( $modules ) ) {
-				// Fast path: locate and validate ONLY the edited subtree so
-				// typing in a 50-module page does not re-validate every sibling.
+				// 快速路径：只定位并校验被编辑的子树，这样在包含 50 个模块的页面中
+				// 输入时不会重新校验每个兄弟节点。
 				$found = Tree::find_raw_node( $modules, $target );
 				if ( ! $found ) {
 					throw new InvalidArgumentException( '目标模块不存在，请刷新页面后重试。' );
@@ -406,9 +406,9 @@ final class Rest {
 	}
 
 	/**
-	 * POST /pages/{id}/publish — validate and persist the tree and page settings.
+	 * POST /pages/{id}/publish — 校验并持久化页面树和页面设置。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function publish( WP_REST_Request $request ) {
@@ -481,7 +481,7 @@ final class Rest {
 		do_action( 'lt_page_published', $post_id, $tree );
 		$publication = array();
 		if ( $is_landing ) {
-			// The revision is persisted even if compilation/moderation fails. Return it so a retry uses the correct base.
+			// 即使编译/审核失败，修订版本也已持久化。将其返回，使重试时能使用正确的基准版本。
 			$release = \Litheme\Saas\Landings::publish_post( $post_id, $title );
 			if ( is_wp_error( $release ) ) {
 				$publication['releaseError'] = $release->get_error_message();
@@ -508,9 +508,9 @@ final class Rest {
 	}
 
 	/**
-	 * POST /pages/{id}/chrome — render header and footer with unsaved settings.
+	 * POST /pages/{id}/chrome — 使用未保存的设置渲染页头和页脚。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function preview_chrome( WP_REST_Request $request ) {
@@ -518,9 +518,9 @@ final class Rest {
 		if ( ! is_array( $params['values'] ?? null ) ) {
 			return new WP_Error( 'lt_invalid_settings', '设置数据格式不正确。', array( 'status' => 400 ) );
 		}
-		// Menus and friend links depend on which page is being viewed.
+		// 菜单和友情链接取决于当前查看的是哪个页面。
 		$id = (int) $request['id'];
-		query_posts( array( 'page_id' => $id, 'post_status' => 'any' ) ); // phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts -- a REST request has no main query.
+		query_posts( array( 'page_id' => $id, 'post_status' => 'any' ) ); // phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts -- REST 请求没有主查询。
 		$_SERVER['REQUEST_URI'] = (string) wp_parse_url( get_permalink( $id ), PHP_URL_PATH );
 
 		try {
@@ -545,7 +545,7 @@ final class Rest {
 	}
 
 	/**
-	 * GET /settings.
+	 * GET /settings — 读取设置。
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -561,9 +561,9 @@ final class Rest {
 	}
 
 	/**
-	 * POST /settings.
+	 * POST /settings — 保存设置。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function save_settings( WP_REST_Request $request ) {
@@ -584,7 +584,7 @@ final class Rest {
 	}
 
 	/**
-	 * POST /settings/reset.
+	 * POST /settings/reset — 重置设置。
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -600,7 +600,7 @@ final class Rest {
 	}
 
 	/**
-	 * GET /my-modules — list all database-saved reusable modules.
+	 * GET /my-modules — 列出数据库中所有已保存的可复用模块。
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -610,9 +610,9 @@ final class Rest {
 	}
 
 	/**
-	 * POST /my-modules — save a module snapshot to the database.
+	 * POST /my-modules — 将模块快照保存到数据库。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function create_saved_module( WP_REST_Request $request ) {
@@ -654,9 +654,9 @@ final class Rest {
 	}
 
 	/**
-	 * PATCH /my-modules/{id} — rename a saved module.
+	 * PATCH /my-modules/{id} — 重命名已保存模块。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function rename_saved_module( WP_REST_Request $request ) {
@@ -671,9 +671,9 @@ final class Rest {
 	}
 
 	/**
-	 * DELETE /my-modules/{id} — remove a saved module from the database.
+	 * DELETE /my-modules/{id} — 从数据库中移除已保存模块。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function delete_saved_module( WP_REST_Request $request ) {
@@ -685,9 +685,9 @@ final class Rest {
 	}
 
 	/**
-	 * GET /pages/{id}/history — list published snapshots (newest first).
+	 * GET /pages/{id}/history — 列出已发布快照（最新的在前）。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response
 	 */
 	public static function list_history( WP_REST_Request $request ): WP_REST_Response {
@@ -696,9 +696,9 @@ final class Rest {
 	}
 
 	/**
-	 * GET /pages/{id}/history/{sid} — fetch one snapshot tree for rollback.
+	 * GET /pages/{id}/history/{sid} — 获取单个快照树用于回滚。
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param WP_REST_Request $request 请求对象。
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function get_history_snapshot( WP_REST_Request $request ) {
@@ -712,9 +712,9 @@ final class Rest {
 	}
 
 	/**
-	 * Current optimistic-lock revision. Missing meta reads as revision 1.
+	 * 当前的乐观锁修订版本号。元数据缺失时按修订版本 1 读取。
 	 *
-	 * @param int $post_id Page ID.
+	 * @param int $post_id 页面 ID。
 	 * @return int
 	 */
 	private static function current_revision( int $post_id ): int {
@@ -723,9 +723,9 @@ final class Rest {
 	}
 
 	/**
-	 * Whether a page is currently the static front page.
+	 * 页面当前是否为静态首页。
 	 *
-	 * @param int $post_id Page ID.
+	 * @param int $post_id 页面 ID。
 	 * @return bool
 	 */
 	private static function is_front_page( int $post_id ): bool {

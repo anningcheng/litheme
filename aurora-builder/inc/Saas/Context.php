@@ -1,9 +1,9 @@
 <?php
 /**
- * Request-scoped multi-tenant execution context.
+ * 请求级多租户执行上下文。
  *
- * Keeps tenant isolation state explicit across REST, Preview, Tree validation,
- * Media sanitization and SavedBlocks resolution without polluting globals.
+ * 在 REST、预览、Tree 校验、
+ * 媒体清理与 SavedBlocks 解析过程中显式维护租户隔离状态，而不污染全局状态。
  *
  * @package Litheme\Saas
  */
@@ -39,12 +39,12 @@ final class Context {
 	}
 
 	/**
-	 * Run a callback within a scoped tenant context, restoring prior state.
+	 * 在限定作用域的租户上下文中运行回调，并在结束后恢复先前的状态。
 	 *
 	 * @template T
-	 * @param int         $workspace_id Active workspace ID.
-	 * @param bool        $landing_mode Whether strict landing-page rules apply.
-	 * @param callable():T $callback    Callback to run.
+	 * @param int         $workspace_id 当前活动的工作空间 ID。
+	 * @param bool        $landing_mode 是否应用严格的落地页规则。
+	 * @param callable():T $callback    要运行的回调函数。
 	 * @return T
 	 */
 	public static function run( int $workspace_id, bool $landing_mode, callable $callback ): mixed {

@@ -1,8 +1,8 @@
 /* ==========================================================================
-   WordPress Admin Shell & forms.css Hard Isolation Reset
-   Completely neutralizes WP admin chrome notices and forms.css input/select/
-   textarea rules (including :focus rings) across #lt-admin-app and all
-   Naive UI teleported overlays (.n-popover, .n-modal, .n-drawer, etc.).
+   WordPress 管理后台外壳与 forms.css 强隔离重置
+   在 #lt-admin-app 及所有由 Naive UI 传送到 body 的浮层
+   （.n-popover、.n-modal、.n-drawer 等）中，彻底中和 WP 管理后台的
+   界面框架样式与通知，以及 forms.css 对 input/select/textarea 的规则（包括 :focus 轮廓）。
    ========================================================================== */
 
 body.lt-admin-shell {
@@ -38,7 +38,7 @@ body.lt-admin-shell .notice.lt-build-notice {
 	padding: 0 !important;
 }
 
-/* Hard-reset WP forms.css rules on every native input/textarea inside Naive UI */
+/* 对 Naive UI 内每个原生 input/textarea 硬重置 WP forms.css 的规则 */
 :is(#lt-admin-app, .n-popover, .n-modal, .n-drawer, .n-popconfirm, .n-color-picker-panel, .n-select-menu)
 	:is(.n-input, .n-input-number, .n-base-selection, .n-color-picker-panel)
 	:is(input, textarea),
@@ -62,7 +62,7 @@ body.lt-admin-shell .notice.lt-build-notice {
 	appearance: none;
 }
 
-/* Keep single-line Naive UI input text & caret cleanly centered (never 34px full-height caret) */
+/* 让单行 Naive UI 输入框的文字与光标保持垂直居中（避免出现 34px 通高的光标） */
 :is(#lt-admin-app, .n-popover, .n-modal, .n-drawer) .n-input:not(.n-input--textarea) .n-input__input {
 	display: flex !important;
 	align-items: center !important;
@@ -77,14 +77,14 @@ body.lt-admin-shell .notice.lt-build-notice {
 	line-height: 22px !important;
 }
 
-/* Multi-line Naive UI textarea breathing room */
+/* 多行 Naive UI textarea 的内部留白 */
 :is(#lt-admin-app, .n-popover, .n-modal, .n-drawer) .n-input .n-input__textarea-el {
 	width: 100% !important;
 	padding: 8px 0 !important;
 	line-height: 1.6 !important;
 }
 
-/* Naive UI InputNumber stepper polish (prevent WP button/input bleed) */
+/* Naive UI InputNumber 步进器样式优化（防止 WP 按钮/输入框样式串扰） */
 :is(#lt-admin-app, .n-popover, .n-modal, .n-drawer) .n-input-number .n-input__input-el {
 	text-align: center;
 }
@@ -94,7 +94,7 @@ body.lt-admin-shell .notice.lt-build-notice {
 	padding: 0 4px !important;
 }
 
-/* Naive UI Select: preserve left/right padding and clean vertical centering */
+/* Naive UI Select：保留左右内边距并保持精确的垂直居中 */
 :is(#lt-admin-app, .n-popover, .n-modal, .n-drawer) .n-base-selection .n-base-selection-label {
 	display: inline-flex !important;
 	align-items: center !important;
@@ -131,13 +131,13 @@ body.lt-admin-shell .notice.lt-build-notice {
 	line-height: 22px !important;
 }
 
-/* Remove WP native search cancel / decoration artifacts */
+/* 移除 WP 原生搜索框的取消按钮 / 装饰性残留样式 */
 #lt-admin-app input[type="search"]::-webkit-search-decoration,
 #lt-admin-app input[type="search"]::-webkit-search-cancel-button {
 	-webkit-appearance: none;
 }
 
-/* Subtle Popconfirm polish across Builder & Theme Settings */
+/* 搭建器与主题设置中 Popconfirm 的细节样式优化 */
 .n-popconfirm__body {
 	font-size: 13px !important;
 	line-height: 1.55 !important;

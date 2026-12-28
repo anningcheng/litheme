@@ -1,9 +1,9 @@
 <?php
 /**
- * Scalar sanitizers shared by module fields and theme settings.
+ * 模块字段与主题设置共用的标量清理方法。
  *
- * Every value that can reach HTML, CSS or a URL goes through one of these
- * methods. Controllers never trust JSON from the editor directly.
+ * 所有可能进入 HTML、CSS 或 URL 的值都会经过这些
+ * 方法之一。控制器从不直接信任来自编辑器的 JSON。
  *
  * @package Litheme
  */
@@ -15,10 +15,10 @@ defined( 'ABSPATH' ) || exit;
 final class Sanitizer {
 
 	/**
-	 * Normalise a hex colour. Three-digit hex is expanded to six digits.
+	 * 规范化十六进制颜色。三位十六进制会展开为六位。
 	 *
-	 * @param mixed  $value   Raw value.
-	 * @param string $default Fallback colour.
+	 * @param mixed  $value   原始值。
+	 * @param string $default 回退颜色。
 	 * @return string
 	 */
 	public static function color( $value, string $default = '#000000' ): string {
@@ -37,10 +37,10 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Validate a CSS length token. Unitless values other than zero are rejected.
+	 * 校验 CSS 长度值。除零以外，不接受无单位的值。
 	 *
-	 * @param mixed  $value   Raw value.
-	 * @param string $default Fallback length.
+	 * @param mixed  $value   原始值。
+	 * @param string $default 回退长度。
 	 * @return string
 	 */
 	public static function length( $value, string $default = '0px' ): string {
@@ -63,9 +63,9 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Allow http(s)/mailto/tel URLs, root-relative paths and in-page anchors.
+	 * 允许 http(s)/mailto/tel URL、根相对路径和页内锚点。
 	 *
-	 * @param mixed $value Raw URL.
+	 * @param mixed $value 原始 URL。
 	 * @return string
 	 */
 	public static function url( $value ): string {
@@ -82,7 +82,7 @@ final class Sanitizer {
 			return preg_match( '/^#[A-Za-z0-9_\-:.]+$/', $value ) ? $value : '';
 		}
 
-		// Root-relative path; reject protocol-relative "//host".
+		// 根相对路径；拒绝协议相对地址 "//host"。
 		if ( '/' === $value[0] ) {
 			return preg_match( '~^/(?!/)[A-Za-z0-9_\-./?=&%#]*$~', $value ) ? $value : '';
 		}
@@ -93,9 +93,9 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Strip active content from admin-provided CSS. Used only for theme custom CSS.
+	 * 剥离后台提供的 CSS 中的可执行内容。仅用于主题自定义 CSS。
 	 *
-	 * @param mixed $value Raw CSS.
+	 * @param mixed $value 原始 CSS。
 	 * @return string
 	 */
 	public static function css( $value ): string {
@@ -109,9 +109,9 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Sanitize an anchor/ID slug for section element IDs.
+	 * 为区块元素 ID 清理锚点/ID 标识（slug）。
 	 *
-	 * @param mixed $value Raw anchor.
+	 * @param mixed $value 原始锚点。
 	 * @return string
 	 */
 	public static function anchor( $value ): string {
@@ -120,9 +120,9 @@ final class Sanitizer {
 	}
 
 	/**
-	 * Convert common truthy representations to a boolean.
+	 * 将常见的真值表示转换为布尔值。
 	 *
-	 * @param mixed $value Raw value.
+	 * @param mixed $value 原始值。
 	 * @return bool
 	 */
 	public static function bool( $value ): bool {

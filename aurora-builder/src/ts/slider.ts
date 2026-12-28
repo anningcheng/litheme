@@ -46,7 +46,7 @@ export function attach(el: HTMLElement) {
     },
   })
 
-  // Swiper activates its pagination buttons on Space but leaves page scrolling enabled.
+  // Swiper 会在按空格键时激活分页按钮，但不会阻止页面滚动。
   const events = new AbortController()
   const { signal } = events
   pages.addEventListener('keydown', (event) => {

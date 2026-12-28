@@ -5,9 +5,9 @@ import { settingsApi } from '@/services/api'
 import { cloneJson } from '@/lib/tree'
 
 /**
- * Theme settings store. `values` is bound directly to SchemaForm; `savedState`
- * is a serialized baseline for dirty tracking. The server is authoritative for
- * sanitization and returns the cleaned values, which become the new baseline.
+ * 主题设置 Store。`values` 直接绑定到 SchemaForm；`savedState` 是用于
+ * 跟踪未保存修改的序列化基准。清理以服务端结果为准，服务端返回清理后的值，
+ * 这些值将成为新的基准。
  */
 export const useSettingsStore = defineStore('settings', () => {
   const schema = ref<SettingsGroup[]>([])
@@ -47,8 +47,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /**
-   * Apply the server-sanitized response as the new saved baseline while
-   * preserving any keys modified locally while the request was in flight.
+   * 将服务端清理后的响应应用为新的已保存基准，同时保留
+   * 请求进行期间在本地修改过的任何键。
    */
   function applySavedMerged(
     result: SettingsSaveResult,

@@ -334,7 +334,7 @@ html[data-lt-theme='dark'] .lt-account-page {
     color: #8095ac;
   }
 }
-// Keep the action bar clear of form controls when the account page fills the viewport.
+// 当账户页面占满视口时，让操作栏避开表单控件。
 @media (max-width: 1120px) {
   .lt-account-active > .action {
     position: static;

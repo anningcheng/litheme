@@ -1,11 +1,11 @@
 <?php
 /**
- * Immutable Static Site Compiler (SSG), Release Publisher & ZIP Exporter.
+ * 不可变静态站点编译器（SSG）、发布版本发布器与 ZIP 导出器。
  *
- * Compiles every active locale/variant of a landing page into self-contained
- * static HTML + manifest.json, writes immutable release snapshots to local
- * storage (zero-dependency dev/self-hosted mode) and optionally syncs to
- * Cloudflare R2 + KV when credentials are configured.
+ * 将落地页的每个生效语言区域/变体编译为自包含的
+ * 静态 HTML + manifest.json，把不可变的发布快照写入本地
+ * 存储（零依赖的开发/自托管模式），并在配置凭证后可选同步到
+ * Cloudflare R2 + KV。
  *
  * @package Litheme\Saas
  */
@@ -36,7 +36,7 @@ final class StaticCompiler {
 		return $chrome;
 	}
 
-	/** All A/B variants of a language share one indexable URL. */
+	/** 同一语言的所有 A/B 变体共用一个可被索引的 URL。 */
 	public static function locale_urls( string $base, string $default, array $locales ): array {
 		if ( ! in_array( $default, $locales, true ) ) {
 			$default = $locales[0] ?? $default;
@@ -72,13 +72,13 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Render a standalone, self-contained HTML5 document for one landing variant.
+	 * 为单个落地页变体渲染独立、自包含的 HTML5 文档。
 	 *
-	 * @param array  $landing     Landing DTO.
-	 * @param int    $wp_post_id  Backing lt_landing post ID.
-	 * @param string $locale      Locale code.
-	 * @param string $variant_key Variant key (A/B/C).
-	 * @param array  $opts        Options: portable (bool), asset_base (string), preview_tree (validated template).
+	 * @param array  $landing     落地页 DTO。
+	 * @param int    $wp_post_id  底层 lt_landing 文章 ID。
+	 * @param string $locale      语言区域代码。
+	 * @param string $variant_key 变体键（A/B/C）。
+	 * @param array  $opts        选项：portable（bool）、asset_base（string）、preview_tree（已校验的模板）。
 	 * @return string
 	 */
 	public static function compile_variant_html(
@@ -195,7 +195,7 @@ final class StaticCompiler {
 			$html .= '<script>(()=>{const d=document.documentElement.dataset;d.ltMode=d.ltDefault||"light";d.ltTheme=d.ltMode==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):d.ltMode})();</script>' . "\n";
 		}
 		if ( $preview ) {
-			// The sandboxed srcdoc has an opaque origin. Give it the same CSS without an external request.
+			// 沙箱化的 srcdoc 具有不透明源。在不发起外部请求的情况下为其注入相同 CSS。
 			$html .= '<style>' . file_get_contents( LITHEME_DIR . '/assets/css/landing-runtime.css' ) . "</style>\n";
 		} else {
 			$html .= '<link rel="stylesheet" href="' . esc_url( $css_href ) . "\">\n";
@@ -275,7 +275,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Build an immutable static release for all active variants & persist snapshot.
+	 * 为所有生效变体构建不可变的静态发布版本并持久化快照。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -324,7 +324,7 @@ final class StaticCompiler {
 			}
 			$locale = (string) $v['locale'];
 			$vkey   = (string) $v['variantKey'];
-			// Payment and lead settings belong to this release, never to the public manifest or an unapproved draft.
+			// 支付与线索设置仅属于本次发布版本，绝不进入公开清单或未经审核的草稿。
 			$tree = Context::run( $workspace_id, true, static fn(): array => Tree::load( (int) $v['wpPostId'] ) );
 			$trees[ $locale ][ $vkey ] = $tree;
 			$html = self::compile_variant_html( $landing, (int) $v['wpPostId'], $locale, $vkey, array( 'release_tree' => $tree ) );
@@ -405,7 +405,7 @@ final class StaticCompiler {
 		);
 	}
 
-	/** No fallback to editable posts, even on legacy releases without a private snapshot. */
+	/** 即使是无私有快照的历史发布版本，也不回退到可编辑文章。 */
 	public static function published_tree( array $landing, string $locale, string $variant_key, ?int &$publisher_id = null ): ?array {
 		global $wpdb;
 		$publisher_id = null;
@@ -426,7 +426,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * List immutable releases for one landing page.
+	 * 列出一个落地页的不可变发布版本。
 	 *
 	 * @return array<int,array>
 	 */
@@ -455,7 +455,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Atomically roll back a landing page to an earlier static release.
+	 * 以原子操作将落地页回滚到较早的静态发布版本。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -492,7 +492,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Build a portable standalone static ZIP file and return its temp path.
+	 * 构建可移植的独立静态 ZIP 文件并返回其临时路径。
 	 *
 	 * @return string|WP_Error
 	 */
@@ -538,7 +538,7 @@ final class StaticCompiler {
 		);
 		$zip->addFromString( 'index.html', $html );
 
-		// Vite splits the form runtime into a shared chunk and loads sliders on demand.
+		// Vite 将表单运行时拆分为共享分包，并按需加载滑块组件。
 		$manifest = json_decode( (string) file_get_contents( LITHEME_DIR . '/assets/theme-manifest.json' ), true );
 		$pending  = array( 'ts/landing-runtime.ts' );
 		$added    = array();
@@ -571,7 +571,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Load the active published release metadata, parsed manifest and local directory.
+	 * 加载当前生效的已发布版本元数据、解析后的清单及本地目录。
 	 *
 	 * @return array{id:int,versionNo:int,dir:string,manifest:array}|null
 	 */
@@ -616,7 +616,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Safely resolve a compiled HTML artifact path inside a local release directory.
+	 * 安全解析本地发布目录内已编译 HTML 产物的路径。
 	 */
 	public static function release_file( array $release, string $rel_path ): ?string {
 		$dir = (string) ( $release['dir'] ?? '' );
@@ -633,7 +633,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Locate the precompiled local static HTML file for an active published release.
+	 * 定位当前生效的已发布版本对应的预编译本地静态 HTML 文件。
 	 */
 	public static function local_static_file( array $landing, string $locale = '', string $variant_key = '' ): ?string {
 		$release = self::release_manifest( $landing );
@@ -659,7 +659,7 @@ final class StaticCompiler {
 	}
 
 	/**
-	 * Output only structured whitelisted ad-tracking Pixels (zero arbitrary JS injection).
+	 * 仅输出结构化且经白名单校验的广告追踪像素（不注入任意 JS）。
 	 */
 	public static function render_whitelisted_pixels( array $pixels ): string {
 		$out = '';

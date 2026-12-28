@@ -1,7 +1,7 @@
 <?php
 /**
- * Closes the page: footer (templates/site-footer.php), floating action bar and
- * mobile bottom bar.
+ * 收尾页面结构：页脚（templates/site-footer.php）、悬浮操作栏以及
+ * 移动端底部栏。
  *
  * @package Litheme
  */

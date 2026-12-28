@@ -1,7 +1,7 @@
 <?php
 /**
- * Order result / detail: status, cards, delivery content, entitlements and
- * membership entry points.
+ * 订单结果 / 详情：状态、卡密、交付内容、权益以及
+ * 会员入口。
  *
  * @package Litheme
  */

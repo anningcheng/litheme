@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Page Structure Outline Navigator — shows the full hierarchical page tree
- * (root → containers/grids/tabs → child modules) with instant select/scroll,
- * reorder up/down, duplicate, and delete actions.
+ * 页面结构大纲导航器 — 展示完整的层级页面树
+ * （根 → 容器/网格/标签页 → 子模块），支持即时选中/滚动、
+ * 上移/下移排序、复制与删除操作。
  */
 import { computed } from 'vue'
 import LtIcon from '@/components/LtIcon.vue'

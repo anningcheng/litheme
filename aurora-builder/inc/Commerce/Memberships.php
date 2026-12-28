@@ -6,7 +6,7 @@ use Litheme\Core\Notifications;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Membership plans and subscription lifecycle. */
+/** 会员方案与订阅生命周期。 */
 final class Memberships {
 	private const REMINDER_HOOK = 'lt_membership_expiry_reminders';
 	public const SAAS_LIMITS = [
@@ -57,7 +57,7 @@ final class Memberships {
 		$subs  = Db::table( 'subs' );
 		$plans = Db::table( 'plans' );
 		$now   = time();
-		// Renewals create another active subscription. Only the last expiry matters.
+		// 续费会再创建一条生效中的订阅。只有最晚的到期时间有效。
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT s.id, s.user_id, s.expires_at, s.reminder_notice, s.reminder_email, p.title
@@ -87,7 +87,7 @@ final class Memberships {
 				if ( $previous > 0 && $previous <= $days ) {
 					continue;
 				}
-				// Claim each channel separately so overlapping cron jobs cannot send it twice.
+				// 分别为每个渠道抢占标记，使重叠执行的 cron 任务无法重复发送。
 				$where = [ 'id' => (int) $row->id, 'status' => 'active', 'expires_at' => $row->expires_at, $column => $previous ];
 				if ( 1 !== $wpdb->update( $subs, [ $column => $days ], $where ) ) {
 					continue;
@@ -143,7 +143,7 @@ final class Memberships {
 	}
 
 	/**
-	 * Create or update a plan. Money values are integer cents.
+	 * 创建或更新会员方案。金额值均以整数分为单位。
 	 *
 	 * @return int|\WP_Error
 	 */
@@ -265,7 +265,7 @@ final class Memberships {
 	}
 
 	/**
-	 * Delete a plan without subscriptions; plans with any subscription are disabled instead.
+	 * 删除没有任何订阅的会员方案；已有任意订阅的方案则改为停用。
 	 */
 	public static function delete_plan( int $id ): bool {
 		global $wpdb;
@@ -311,7 +311,7 @@ final class Memberships {
 	}
 
 	/**
-	 * The subscription with the furthest expiry among currently valid active plans.
+	 * 当前有效且处于启用状态的会员方案中，到期时间最晚的订阅。
 	 */
 	public static function active_for_user( int $user_id ): ?array {
 		global $wpdb;
@@ -355,7 +355,7 @@ final class Memberships {
 	}
 
 	/**
-	 * Best (lowest) discount percentage among valid active subscriptions.
+	 * 有效且生效中的订阅中最优（最低）的折扣比例。
 	 */
 	public static function discount_rate( int $user_id ): int {
 		global $wpdb;
@@ -381,9 +381,9 @@ final class Memberships {
 	}
 
 	/**
-	 * Activate a plan. Renewals extend from the latest valid expiry date.
+	 * 激活会员方案。续费从最晚的有效到期日期开始顺延。
 	 *
-	 * @return array|\WP_Error New subscription row.
+	 * @return array|\WP_Error 新订阅记录。
 	 */
 	public static function activate( int $user_id, int $plan_id, int $order_id = 0 ): array|\WP_Error {
 		global $wpdb;
@@ -403,7 +403,7 @@ final class Memberships {
 			return Db::tx(
 				function () use ( $wpdb, $subs, $user_id, $plan_id, $order_id, $duration ) {
 					$now = Db::now();
-					// Serialise concurrent activations for the same user.
+					// 串行化同一用户的并发激活操作。
 					$wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE ID = %d FOR UPDATE", $user_id ) );
 					$latest = $wpdb->get_var(
 						$wpdb->prepare(
@@ -448,7 +448,7 @@ final class Memberships {
 		}
 	}
 
-	/** Missing and blank fields inherit site defaults. Explicit zero and false must survive. */
+	/** 缺失和空白的字段继承站点默认值；显式传入的 0 和 false 必须保留。 */
 	private static function normalize_benefits( mixed $input ): array|\WP_Error {
 		if ( ! is_array( $input ) ) {
 			return new \WP_Error( 'invalid_saas_meta', '落地页会员权益格式不正确。' );

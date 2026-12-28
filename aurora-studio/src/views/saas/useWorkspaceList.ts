@@ -8,7 +8,7 @@ interface PageQuery {
   offset: number
 }
 
-// The workspace view is keyed by workspace ID. Invalidate requests on filter changes and on unmount.
+// 工作空间视图以工作空间 ID 作为键。筛选条件变化或组件卸载时使请求失效。
 export function useWorkspaceList<T>(
   fetchPage: (query: PageQuery) => Promise<{ items: T[]; total: number }>,
   initialLanding = 0,

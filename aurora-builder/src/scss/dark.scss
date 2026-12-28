@@ -103,7 +103,7 @@ html[data-lt-theme='dark'] {
   .lt-alert-success { background: #153c35; color: #96eed3; }
   .lt-alert-warning { background: #3e311d; color: #f9d393; }
   .lt-alert-error { background: #47252e; color: var(--lt-error); }
-  // Builder backgrounds come from ID-specific compiled CSS, including saved pages.
+  // 搭建器背景样式来自按各 ID 编译的 CSS，包括已保存的页面。
   .lt-node.lt-pale {
     background: var(--lt-surface) !important;
   }

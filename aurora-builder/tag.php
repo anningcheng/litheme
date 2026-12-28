@@ -1,6 +1,6 @@
 <?php
 /**
- * Tag archive template.
+ * 标签归档模板。
  *
  * @package Litheme
  */

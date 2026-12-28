@@ -1,6 +1,6 @@
 <?php
 /**
- * Image-news card loop item (used by image-posts module).
+ * 图文资讯卡片循环项（供图文文章模块使用）。
  *
  * @package Litheme
  */

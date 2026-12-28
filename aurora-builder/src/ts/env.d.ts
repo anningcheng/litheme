@@ -14,7 +14,7 @@ interface DocumentEventMap {
 }
 declare module '*.css'
 declare module '*.scss'
-// The 1.0.3 package's declaration imports its uncompiled Vue source.
+// 1.0.3 包的声明文件导入了尚未编译的 Vue 源码。
 declare module 'vue-cropper/dist/vue-cropper.es.js' {
   export const VueCropper: import('vue').Component
 }

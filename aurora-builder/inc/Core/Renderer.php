@@ -1,10 +1,10 @@
 <?php
 /**
- * Single server-side renderer for both the front end and the editor preview.
+ * 前台与编辑器预览共用的单一服务端渲染器。
  *
- * Outputs:
- *  - HTML for a node subtree (wrapper section + module view)
- *  - Per-node CSS overrides for the rules in assets/css/main.css
+ * 输出：
+ *  - 节点子树的 HTML（包装 section + 模块视图）
+ *  - 针对 assets/css/main.css 中规则的按节点 CSS 覆写
  *
  * @package Litheme
  */
@@ -18,13 +18,13 @@ defined( 'ABSPATH' ) || exit;
 
 final class Renderer {
 
-	/** @var array<int,bool> Tracks whether #lt-page-css was already printed in <head>. */
+	/** @var array<int,bool> 记录 #lt-page-css 是否已在 <head> 中输出。 */
 	private static array $preview_css_printed = array();
 
 	/**
-	 * Print initial preview page CSS inside <head>.
+	 * 在 <head> 内输出初始预览页面 CSS。
 	 *
-	 * @param int $post_id Page ID.
+	 * @param int $post_id 页面 ID。
 	 * @return void
 	 */
 	public static function print_preview_css( int $post_id ): void {
@@ -32,12 +32,12 @@ final class Renderer {
 			return;
 		}
 		$tree = Tree::load( $post_id );
-		echo '<style id="lt-page-css">' . self::compile( $tree )['css'] . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- compiled CSS from validated schema.
+		echo '<style id="lt-page-css">' . self::compile( $tree )['css'] . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由已校验字段结构编译生成的 CSS。
 		self::$preview_css_printed[ $post_id ] = true;
 	}
 
 	/**
-	 * Reset per-request printed state (used in tests).
+	 * 重置每次请求的已输出状态（用于测试）。
 	 *
 	 * @return void
 	 */
@@ -46,10 +46,10 @@ final class Renderer {
 	}
 
 	/**
-	 * Render a full builder page (used by page-builder.php and front-page.php).
+	 * 渲染完整的搭建器页面（供 page-builder.php 和 front-page.php 使用）。
 	 *
-	 * @param int  $post_id Page ID.
-	 * @param bool $preview Whether this is the iframe editor preview.
+	 * @param int  $post_id 页面 ID。
+	 * @param bool $preview 是否为 iframe 编辑器预览。
 	 * @return void
 	 */
 	public static function render_page( int $post_id, bool $preview = false ): void {
@@ -62,29 +62,29 @@ final class Renderer {
 
 		if ( ! $tree ) {
 			echo $preview
-				? self::empty_preview_html() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static HTML.
+				? self::empty_preview_html() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 静态 HTML。
 				: '<div class="lt-page-empty"><p>此页面尚未添加内容。</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		} else {
 			echo self::render_nodes( $tree, 0, 'root', $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		if ( $preview ) {
-			echo self::add_button_html( 'root', 'modules' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static markup.
+			echo self::add_button_html( 'root', 'modules' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 静态标记。
 		}
 
 		echo '</div>';
 	}
 
 	/**
-	 * Build the REST preview payload for a full page or one target node.
+	 * 为整页或单个目标节点构建 REST 预览响应数据。
 	 *
-	 * Full mode returns the inner HTML of `.lt-page` (plus a root add button in
-	 * preview mode). Node mode returns a single `<section data-lt-id>` subtree.
+	 * 完整模式返回 `.lt-page` 的内部 HTML（预览模式下还会附带根级添加按钮）。
+	 * 节点模式返回单个 `<section data-lt-id>` 子树。
 	 *
-	 * @param array       $tree      Validated tree.
-	 * @param string|null $target_id Target node ID; null/empty means full page.
+	 * @param array       $tree      已校验的页面树。
+	 * @param string|null $target_id 目标节点 ID；null 或空表示整页。
 	 * @return array{html:string,css:string,targetId:string|null,bodyClasses:array}
-	 * @throws InvalidArgumentException When target_id is not found.
+	 * @throws InvalidArgumentException 当找不到 target_id 时抛出。
 	 */
 	public static function preview( array $tree, ?string $target_id ): array {
 		$body_classes = Theme::first_module_body_classes( $tree );
@@ -121,13 +121,13 @@ final class Renderer {
 	}
 
 	/**
-	 * Fast single-node preview from an already-validated subtree, avoiding full
-	 * page validation on every keystroke in the inspector.
+	 * 基于已校验子树的快速单节点预览，避免在属性面板中每次按键
+	 * 都重新校验整页。
 	 *
-	 * @param array  $node        Validated target node.
-	 * @param int    $depth       Node depth.
-	 * @param string $parent_id   Parent node ID or "root".
-	 * @param array  $raw_modules Raw top-level modules (used only to compute first-module header body classes).
+	 * @param array  $node        已校验的目标节点。
+	 * @param int    $depth       节点深度。
+	 * @param string $parent_id   父节点 ID 或 "root"。
+	 * @param array  $raw_modules 原始顶层模块（仅用于计算首个模块的页头 body 类名）。
 	 * @return array{html:string,css:string,targetId:string,bodyClasses:array}
 	 */
 	public static function preview_subtree( array $node, int $depth, string $parent_id, array $raw_modules = array() ): array {
@@ -142,12 +142,12 @@ final class Renderer {
 	}
 
 	/**
-	 * Render a list of nodes.
+	 * 渲染节点列表。
 	 *
-	 * @param array  $nodes     Validated nodes.
-	 * @param int    $depth     Current depth.
-	 * @param string $parent_id Parent node ID or "root".
-	 * @param bool   $preview   Editor preview mode.
+	 * @param array  $nodes     已校验的节点。
+	 * @param int    $depth     当前深度。
+	 * @param string $parent_id 父节点 ID 或 "root"。
+	 * @param bool   $preview   编辑器预览模式。
 	 * @return string
 	 */
 	public static function render_nodes( array $nodes, int $depth, string $parent_id, bool $preview ): string {
@@ -161,12 +161,12 @@ final class Renderer {
 	}
 
 	/**
-	 * Render one node wrapper and its module view.
+	 * 渲染单个节点包装层及其模块视图。
 	 *
-	 * @param array  $node      Validated node.
-	 * @param int    $depth     Depth (0 for top-level nodes).
-	 * @param string $parent_id Parent node ID or "root".
-	 * @param bool   $preview   Editor preview mode.
+	 * @param array  $node      已校验的节点。
+	 * @param int    $depth     深度（顶层节点为 0）。
+	 * @param string $parent_id 父节点 ID 或 "root"。
+	 * @param bool   $preview   编辑器预览模式。
 	 * @return string
 	 */
 	public static function render_node( array $node, int $depth, string $parent_id, bool $preview ): string {
@@ -209,10 +209,10 @@ final class Renderer {
 	}
 
 	/**
-	 * Determine whether a rendered module produces visible elements inside the
-	 * visual editor canvas (excluding scripts, styles and hidden slot buttons).
+	 * 判断已渲染的模块是否在可视化编辑器画布内产生可见元素
+	 * （不包含脚本、样式和隐藏的插槽按钮）。
 	 *
-	 * @param string $html Rendered inner HTML of one module node.
+	 * @param string $html 单个模块节点渲染后的内部 HTML。
 	 * @return bool
 	 */
 	private static function has_visible_preview_content( string $html ): bool {
@@ -232,11 +232,11 @@ final class Renderer {
 	}
 
 	/**
-	 * Preview-only clickable placeholder shown when a newly dragged module has
-	 * empty default data (e.g. accordion, gallery, pricing table, slider).
+	 * 仅用于预览的可点击占位符，当新拖入的模块默认数据为空时显示
+	 * （例如折叠面板、图库、价格表、轮播）。
 	 *
-	 * @param string $label Module label.
-	 * @param string $type  Module type ID.
+	 * @param string $label 模块标签。
+	 * @param string $type  模块类型 ID。
 	 * @return string
 	 */
 	private static function empty_node_placeholder_html( string $label, string $type ): string {
@@ -247,16 +247,16 @@ final class Renderer {
 	}
 
 	/**
-	 * Render a container slot with stable data attributes used by drag and drop and
-	 * by the parent Vue app when rebuilding module order.
+	 * 渲染容器插槽，并附带稳定的 data 属性，供拖放和父级 Vue 应用
+	 * 重建模块顺序时使用。
 	 *
-	 * @param array  $nodes       Child nodes.
-	 * @param int    $depth       Depth for children.
-	 * @param string $parent_id   Parent node ID or "root".
-	 * @param string $slot        Slot key: modules, grid:0, tabs:0.
-	 * @param string $extra_class Extra CSS class.
-	 * @param string $tag         Wrapper tag.
-	 * @param bool   $preview     Editor preview mode.
+	 * @param array  $nodes       子节点。
+	 * @param int    $depth       子节点的深度。
+	 * @param string $parent_id   父节点 ID 或 "root"。
+	 * @param string $slot        插槽键：modules、grid:0、tabs:0。
+	 * @param string $extra_class 额外的 CSS 类名。
+	 * @param string $tag         包装标签。
+	 * @param bool   $preview     编辑器预览模式。
 	 * @return string
 	 */
 	public function render_slot( array $nodes, int $depth, string $parent_id, string $slot, string $extra_class = '', string $tag = 'div', bool $preview = false ): string {
@@ -277,22 +277,22 @@ final class Renderer {
 	}
 
 	/**
-	 * Preview-only "add module" button shown inside every slot.
+	 * 仅用于预览的「添加模块」按钮，显示在每个插槽内。
 	 *
-	 * @param string $parent_id Slot parent ID.
-	 * @param string $slot      Slot key.
+	 * @param string $parent_id 插槽的父节点 ID。
+	 * @param string $slot      插槽键。
 	 * @return string
 	 */
 	public static function add_button_html( string $parent_id, string $slot ): string {
-		// Intentionally no data-lt-slot attribute here: the button lives inside
-		// its slot, and preview.js resolves the slot with closest('[data-lt-slot]').
-		// Slot-only attributes also prevent collectSlots() from treating buttons
-		// as nested containers.
+		// 这里有意不添加 data-lt-slot 属性：该按钮位于插槽内部，
+		// 而 preview.js 通过 closest('[data-lt-slot]') 解析所属插槽。
+		// 仅给插槽添加该属性还能防止 collectSlots() 把按钮
+		// 误判为嵌套容器。
 		return '<button type="button" class="lt-slot-add" data-lt-slot-add><span aria-hidden="true">+</span> 添加模块</button>';
 	}
 
 	/**
-	 * Empty-state markup used only in preview.
+	 * 仅用于预览的空状态标记。
 	 *
 	 * @return string
 	 */
@@ -300,7 +300,7 @@ final class Renderer {
 		return '<div class="lt-empty-preview"><strong>页面还是空的</strong><p>从左侧选择一个模块，开始搭建你的页面。</p></div>';
 	}
 
-	/** Only compiled data is cached. Dynamic queries and post visibility stay live. */
+	/** 只缓存编译后的数据。动态查询和文章可见性仍实时生效。 */
 	public static function compile(array $nodes): array {
 		$css = '';
 		$walk = static function(array $nodes) use (&$walk,&$css): void {

@@ -1,5 +1,5 @@
-// Commerce and social additions for the account area. Imported from account.scss
-// (the Vite entry) so the generated account.css keeps styling all server pages.
+// 账户区域的商城与社交功能补充样式。由 account.scss（Vite 入口）导入，
+// 因此生成的 account.css 仍会为所有服务端页面提供样式。
 $line: var(--account-line, #e2e8f1);
 $muted: var(--account-muted, #586b82);
 $ink: var(--account-ink, #172c45);
@@ -55,7 +55,7 @@ $ink: var(--account-ink, #172c45);
   }
 }
 
-/* Sidebar groups (static fallback and Vue share these classes) */
+/* 侧边栏分组（静态回退页面与 Vue 共用这些类名） */
 .lt-member-side {
   .lt-member-nav {
     display: flex;
@@ -81,7 +81,7 @@ $ink: var(--account-ink, #172c45);
   }
 }
 
-/* Panels, grids and stats */
+/* 面板、网格与统计 */
 .lt-panel {
   min-width: 0;
   padding: clamp(16px, 2.2vw, 24px);
@@ -177,7 +177,7 @@ $ink: var(--account-ink, #172c45);
   }
 }
 
-/* Tables stay inside a horizontal scroller on small screens */
+/* 小屏幕上，表格保留在横向滚动容器内 */
 .lt-table-wrap {
   overflow-x: auto;
   border: 1px solid $line;
@@ -230,7 +230,7 @@ $ink: var(--account-ink, #172c45);
   color: #b42318;
 }
 
-/* Status pills and filter tabs */
+/* 状态胶囊标签与筛选标签页 */
 .lt-status {
   display: inline-flex;
   align-items: center;
@@ -317,7 +317,7 @@ $ink: var(--account-ink, #172c45);
   margin-top: 20px;
 }
 
-/* Plain inputs in server-rendered forms */
+/* 服务端渲染表单中的原生输入框 */
 .lt-inline-form {
   display: flex;
   flex-wrap: wrap;
@@ -447,7 +447,7 @@ $ink: var(--account-ink, #172c45);
   margin-top: 7px;
 }
 
-/* Auth alternatives */
+/* 其他认证方式 */
 .lt-auth-alt {
   display: flex;
   flex-wrap: wrap;
@@ -486,7 +486,7 @@ $ink: var(--account-ink, #172c45);
   padding-top: 8px;
 }
 
-/* Orders */
+/* 订单 */
 .lt-order-list {
   display: grid;
   gap: 14px;
@@ -563,7 +563,7 @@ $ink: var(--account-ink, #172c45);
   text-decoration: underline;
 }
 
-/* Cards / delivered content */
+/* 卡密 / 已交付内容 */
 .lt-card-order-list {
   display: grid;
   gap: 16px;
@@ -677,7 +677,7 @@ $ink: var(--account-ink, #172c45);
   overflow-wrap: anywhere;
 }
 
-/* Membership */
+/* 会员 */
 .lt-membership-current {
   display: flex;
   flex-wrap: wrap;
@@ -840,7 +840,7 @@ $ink: var(--account-ink, #172c45);
   font-size: 14px;
 }
 
-/* Referrals */
+/* 推广 */
 .lt-referral-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -918,7 +918,7 @@ $ink: var(--account-ink, #172c45);
   margin-top: 16px;
 }
 
-/* Messages */
+/* 消息 */
 .lt-messages {
   display: grid;
   grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
@@ -1121,7 +1121,7 @@ $ink: var(--account-ink, #172c45);
   max-width: 560px;
 }
 
-/* Following */
+/* 关注 */
 .lt-follow-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1186,7 +1186,7 @@ $ink: var(--account-ink, #172c45);
   }
 }
 
-/* Dark-mode refinements */
+/* 深色模式细节优化 */
 html[data-lt-theme='dark'] .lt-account-page {
   .lt-status-pending {
     background: #473614;

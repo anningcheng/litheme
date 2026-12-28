@@ -6,7 +6,7 @@ use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
-/** User follow graph (follower → following) stored in the lt_c_follows table. */
+/** 用户关注关系图（关注者 → 被关注者），存储在 lt_c_follows 表中。 */
 final class Follows {
 	private static bool $booted = false;
 
@@ -23,7 +23,7 @@ final class Follows {
 	}
 
 	/**
-	 * Follow a user. Idempotent: following an already followed user returns true.
+	 * 关注用户。幂等：关注已关注的用户会返回 true。
 	 *
 	 * @return bool|WP_Error
 	 */
@@ -37,14 +37,14 @@ final class Follows {
 		}
 		global $wpdb;
 		$table  = self::table();
-		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE follower_id = %d AND following_id = %d LIMIT 1", $follower, $following ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE follower_id = %d AND following_id = %d LIMIT 1", $follower, $following ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		if ( $exists ) {
 			return true;
 		}
 		$previous = $wpdb->suppress_errors( true );
 		$inserted = $wpdb->query(
 			$wpdb->prepare(
-				"INSERT IGNORE INTO {$table} (follower_id, following_id, created_at) VALUES (%d, %d, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"INSERT IGNORE INTO {$table} (follower_id, following_id, created_at) VALUES (%d, %d, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$follower,
 				$following,
 				Db::now()
@@ -79,13 +79,13 @@ final class Follows {
 		}
 		global $wpdb;
 		$table = self::table();
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE follower_id = %d AND following_id = %d LIMIT 1", $follower, $following ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE follower_id = %d AND following_id = %d LIMIT 1", $follower, $following ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 	}
 
 	/**
-	 * Toggle follow state.
+	 * 切换关注状态。
 	 *
-	 * @return bool|WP_Error New state (true = now following), or error.
+	 * @return bool|WP_Error 新状态（true = 当前已关注），或错误。
 	 */
 	public static function toggle( int $follower, int $following ): bool|WP_Error {
 		if ( ! self::enabled() ) {
@@ -103,7 +103,7 @@ final class Follows {
 	}
 
 	/**
-	 * Users that $user_id follows.
+	 * $user_id 关注的用户。
 	 *
 	 * @return array<int,array{id:int,name:string,avatar:string,bio:string,is_following:bool}>
 	 */
@@ -117,7 +117,7 @@ final class Follows {
 		$offset = max( 0, $offset );
 		$ids    = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT following_id FROM {$table} WHERE follower_id = %d ORDER BY created_at DESC, following_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"SELECT following_id FROM {$table} WHERE follower_id = %d ORDER BY created_at DESC, following_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id,
 				$limit,
 				$offset
@@ -127,7 +127,7 @@ final class Follows {
 	}
 
 	/**
-	 * Users that follow $user_id.
+	 * 关注 $user_id 的用户。
 	 *
 	 * @return array<int,array{id:int,name:string,avatar:string,bio:string,is_following:bool}>
 	 */
@@ -141,7 +141,7 @@ final class Follows {
 		$offset = max( 0, $offset );
 		$ids    = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT follower_id FROM {$table} WHERE following_id = %d ORDER BY created_at DESC, follower_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"SELECT follower_id FROM {$table} WHERE following_id = %d ORDER BY created_at DESC, follower_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id,
 				$limit,
 				$offset
@@ -156,7 +156,7 @@ final class Follows {
 		}
 		global $wpdb;
 		$table = self::table();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE follower_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE follower_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 	}
 
 	public static function count_followers( int $user_id ): int {
@@ -165,11 +165,11 @@ final class Follows {
 		}
 		global $wpdb;
 		$table = self::table();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE following_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE following_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 	}
 
 	/**
-	 * Suggested users to follow: excludes self and already followed users, non-admins first.
+	 * 推荐关注的用户：排除自己和已关注的用户，非管理员优先。
 	 *
 	 * @return array<int,array{id:int,name:string,avatar:string,bio:string,is_following:bool}>
 	 */
@@ -208,14 +208,14 @@ final class Follows {
 		return self::shape_users( $users );
 	}
 
-	/** Remove follow rows when a user is deleted. */
+	/** 删除用户时移除其关注记录行。 */
 	public static function cleanup_user( int $user_id ): void {
 		if ( $user_id <= 0 ) {
 			return;
 		}
 		global $wpdb;
 		$table = self::table();
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE follower_id = %d OR following_id = %d", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE follower_id = %d OR following_id = %d", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 	}
 
 	private static function table(): string {
@@ -240,14 +240,14 @@ final class Follows {
 	private static function following_ids( int $user_id ): array {
 		global $wpdb;
 		$table = self::table();
-		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT following_id FROM {$table} WHERE follower_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT following_id FROM {$table} WHERE follower_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		return array_map( 'intval', is_array( $ids ) ? $ids : [] );
 	}
 
 	/**
-	 * Which of $ids does $viewer follow?
+	 * $viewer 关注了 $ids 中的哪些用户？
 	 *
-	 * @param int[] $ids Candidate ids.
+	 * @param int[] $ids 候选用户 ID。
 	 * @return array<int,bool>
 	 */
 	private static function following_set( int $viewer, array $ids ): array {
@@ -260,7 +260,7 @@ final class Follows {
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		$rows         = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT following_id FROM {$table} WHERE follower_id = %d AND following_id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table + placeholder list generated internally.
+				"SELECT following_id FROM {$table} WHERE follower_id = %d AND following_id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名和占位符列表均由内部生成。
 				array_merge( [ $viewer ], $ids )
 			)
 		);
@@ -272,7 +272,7 @@ final class Follows {
 	}
 
 	/**
-	 * @param int[] $ids Ordered user ids.
+	 * @param int[] $ids 有序的用户 ID。
 	 * @return array<int,array{id:int,name:string,avatar:string,bio:string,is_following:bool}>
 	 */
 	private static function shape_list( array $ids ): array {

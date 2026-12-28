@@ -1,9 +1,11 @@
 <?php
 namespace Litheme\Commerce;
 
+use Litheme\Commerce\Wallet\WalletRepository;
+
 defined( 'ABSPATH' ) || exit;
 
-/** Internal error wrapper used to roll back a transaction while preserving WP_Error. */
+/** 内部错误包装器，用于在回滚事务的同时保留 WP_Error。 */
 final class WalletRollback extends \RuntimeException {
 	public \WP_Error $error;
 
@@ -13,7 +15,7 @@ final class WalletRollback extends \RuntimeException {
 	}
 }
 
-/** User wallet, vouchers and withdrawal requests. All amounts are integer cents. */
+/** 用户钱包、代金券与提现申请。所有金额均以整数分表示。 */
 final class Wallet {
 	private const LABELS = [
 		'commission'       => '推广佣金',
@@ -33,22 +35,17 @@ final class Wallet {
 	];
 
 	public static function boot(): void {
-		// No hooks required.
+		// 无需注册钩子。
 	}
 
 	public static function balance( int $user_id ): int {
-		global $wpdb;
-		if ( $user_id <= 0 ) {
-			return 0;
-		}
-		$wallets = Db::table( 'wallets' );
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT balance FROM {$wallets} WHERE user_id = %d", $user_id ) );
+		return WalletRepository::balance( $user_id );
 	}
 
 	/**
-	 * Add balance. Repeated calls with the same idempotency key do not double-credit.
+	 * 增加余额。使用相同幂等键重复调用不会重复入账。
 	 *
-	 * @return int|\WP_Error New balance.
+	 * @return int|\WP_Error 新余额。
 	 */
 	public static function credit( int $user_id, int $cents, string $type, string $ref_type = '', int $ref_id = 0, string $note = '', ?string $idempotency = null ): int|\WP_Error {
 		global $wpdb;
@@ -66,8 +63,8 @@ final class Wallet {
 		$ref_type = self::clean_key( $ref_type, 32, '' );
 		$ref_id   = max( 0, $ref_id );
 		$note     = self::clean_note( $note );
-		$wallets  = Db::table( 'wallets' );
-		$logs     = Db::table( 'wallet_log' );
+		$wallets  = WalletRepository::table( 'wallets' );
+		$logs     = WalletRepository::table( 'wallet_log' );
 
 		try {
 			return Db::tx(
@@ -144,9 +141,9 @@ final class Wallet {
 	}
 
 	/**
-	 * Deduct balance atomically, rejecting insufficient funds.
+	 * 原子性地扣减余额，余额不足时拒绝操作。
 	 *
-	 * @return int|\WP_Error New balance.
+	 * @return int|\WP_Error 新余额。
 	 */
 	public static function debit( int $user_id, int $cents, string $type, string $ref_type = '', int $ref_id = 0, string $note = '', ?string $idempotency = null ): int|\WP_Error {
 		global $wpdb;
@@ -164,8 +161,8 @@ final class Wallet {
 		$ref_type = self::clean_key( $ref_type, 32, '' );
 		$ref_id   = max( 0, $ref_id );
 		$note     = self::clean_note( $note );
-		$wallets  = Db::table( 'wallets' );
-		$logs     = Db::table( 'wallet_log' );
+		$wallets  = WalletRepository::table( 'wallets' );
+		$logs     = WalletRepository::table( 'wallet_log' );
 
 		try {
 			return Db::tx(
@@ -246,21 +243,7 @@ final class Wallet {
 	 * @return array<int,array>
 	 */
 	public static function transactions( int $user_id, int $limit = 20, int $offset = 0 ): array {
-		global $wpdb;
-		if ( $user_id <= 0 ) {
-			return [];
-		}
-		$limit  = max( 1, min( 200, $limit ) );
-		$offset = max( 0, $offset );
-		$logs   = Db::table( 'wallet_log' );
-		$rows   = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT * FROM {$logs} WHERE user_id = %d ORDER BY id DESC LIMIT %d OFFSET %d",
-				$user_id,
-				$limit,
-				$offset
-			)
-		);
+		$rows = WalletRepository::transaction_rows( $user_id, $limit, $offset );
 		$out = [];
 		foreach ( $rows ?: [] as $row ) {
 			$item = get_object_vars( $row );
@@ -274,12 +257,7 @@ final class Wallet {
 	}
 
 	public static function count_transactions( int $user_id ): int {
-		global $wpdb;
-		if ( $user_id <= 0 ) {
-			return 0;
-		}
-		$logs = Db::table( 'wallet_log' );
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$logs} WHERE user_id = %d", $user_id ) );
+		return WalletRepository::count_transactions( $user_id );
 	}
 
 	public static function label( string $type ): string {
@@ -287,7 +265,7 @@ final class Wallet {
 	}
 
 	/**
-	 * Redeem a voucher into the wallet, locking the voucher inside a transaction.
+	 * 将代金券兑换到钱包，并在事务内锁定该代金券。
 	 *
 	 * @return array{amount:int,balance:int,title:string}|\WP_Error
 	 */
@@ -300,7 +278,7 @@ final class Wallet {
 		if ( '' === $code ) {
 			return new \WP_Error( 'invalid_code', '请输入代金券码。' );
 		}
-		$vouchers = Db::table( 'vouchers' );
+		$vouchers = WalletRepository::table( 'vouchers' );
 		try {
 			return Db::tx(
 				function () use ( $wpdb, $vouchers, $user_id, $code ) {
@@ -357,7 +335,7 @@ final class Wallet {
 	}
 
 	/**
-	 * Request a withdrawal. The amount is frozen immediately via wallet debit.
+	 * 申请提现。金额会立即通过钱包扣款冻结。
 	 *
 	 * @return array{id:int,amount:int}|\WP_Error
 	 */
@@ -394,7 +372,7 @@ final class Wallet {
 		if ( '' === $account || mb_strlen( $account ) > 200 ) {
 			return new \WP_Error( 'invalid_account', '请填写正确的收款账号（不超过 200 字）。' );
 		}
-		$withdrawals = Db::table( 'withdrawals' );
+		$withdrawals = WalletRepository::table( 'withdrawals' );
 		try {
 			$created = Db::tx(
 				function () use ( $wpdb, $withdrawals, $user_id, $cents, $method, $account ) {
@@ -468,9 +446,9 @@ final class Wallet {
 	}
 
 	/**
-	 * Create a voucher. Amount is integer cents.
+	 * 创建代金券。金额为整数分。
 	 *
-	 * @return int|\WP_Error Voucher id.
+	 * @return int|\WP_Error 代金券 ID。
 	 */
 	public static function add_voucher( array $data ): int|\WP_Error {
 		global $wpdb;
@@ -498,7 +476,7 @@ final class Wallet {
 				$expires_at = gmdate( 'Y-m-d H:i:s', $ts );
 			}
 		}
-		$table = Db::table( 'vouchers' );
+		$table = WalletRepository::table( 'vouchers' );
 		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE code = %s", $code ) );
 		if ( $exists ) {
 			return new \WP_Error( 'duplicate_code', '代金券码已存在。' );

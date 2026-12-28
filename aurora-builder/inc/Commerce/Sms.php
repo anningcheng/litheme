@@ -7,10 +7,10 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * SMS delivery adapters: test (non-production only), Aliyun RPC and Tencent Cloud TC3.
+ * 短信发送适配器：test（仅限非生产环境）、阿里云 RPC 和腾讯云 TC3。
  *
- * Only PhoneAuth decides when a code should be sent; this class only talks to the
- * configured provider and never stores or verifies codes.
+ * 只有 PhoneAuth 决定何时发送验证码；本类只负责与配置的短信服务商通信，
+ * 从不存储或校验验证码。
  */
 final class Sms {
 	public const PROVIDERS = [ 'test', 'aliyun', 'tencent' ];
@@ -19,7 +19,7 @@ final class Sms {
 	private const TENCENT_HOST    = 'sms.tencentcloudapi.com';
 	private const HTTP_TIMEOUT    = 10;
 
-	/** Boot hook kept for a uniform service lifecycle; no hooks are needed. */
+	/** 保留启动钩子以统一服务生命周期；实际无需注册任何钩子。 */
 	public static function boot(): void {}
 
 	public static function provider(): string {
@@ -28,11 +28,11 @@ final class Sms {
 	}
 
 	/**
-	 * Deliver a verification code through the configured provider.
+	 * 通过配置的短信服务商发送验证码。
 	 *
-	 * @param string $phone Normalized 11-digit mainland China phone number.
-	 * @param string $code  6-digit verification code.
-	 * @param string $scene register|login|bind (for provider-side context only).
+	 * @param string $phone 规范化后的 11 位中国大陆手机号。
+	 * @param string $code  6 位验证码。
+	 * @param string $scene register|login|bind（仅用于服务商侧的上下文）。
 	 * @return array{ok:bool,debug_code?:string}|WP_Error
 	 */
 	public static function send( string $phone, string $code, string $scene = 'login' ): array|WP_Error {
@@ -58,16 +58,16 @@ final class Sms {
 	}
 
 	/**
-	 * Aliyun RPC style percent encoding (RFC 3986 with the RPC tweaks).
+	 * 阿里云 RPC 风格的百分号编码（在 RFC 3986 基础上加入 RPC 调整）。
 	 */
 	public static function percent_encode( string $value ): string {
 		return str_replace( [ '+', '*', '%7E' ], [ '%20', '%2A', '~' ], rawurlencode( $value ) );
 	}
 
 	/**
-	 * Build the Aliyun RPC HMAC-SHA1 signature for a flat parameter array.
+	 * 为一维参数数组构建阿里云 RPC 的 HMAC-SHA1 签名。
 	 *
-	 * @param array<string,string> $params Parameters excluding Signature.
+	 * @param array<string,string> $params 不含 Signature 的参数。
 	 */
 	public static function aliyun_signature( array $params, string $access_secret, string $method = 'GET' ): string {
 		unset( $params['Signature'] );
@@ -78,11 +78,11 @@ final class Sms {
 		}
 		$canonical = implode( '&', $pairs );
 		$string    = strtoupper( $method ) . '&' . self::percent_encode( '/' ) . '&' . self::percent_encode( $canonical );
-		return base64_encode( hash_hmac( 'sha1', $string, $access_secret . '&', true ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- API signature encoding.
+		return base64_encode( hash_hmac( 'sha1', $string, $access_secret . '&', true ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- API 签名编码。
 	}
 
 	/**
-	 * Build the Tencent Cloud TC3-HMAC-SHA256 Authorization header for SMS.
+	 * 构建短信的腾讯云 TC3-HMAC-SHA256 Authorization 请求头。
 	 */
 	public static function tencent_authorization(
 		string $secret_id,

@@ -1,10 +1,10 @@
 <?php
 /**
- * Front-end SaaS router:
- *  - `/app` or `?lt_app=1` → Independent white-label Vue 3 SaaS console (zero wp-admin chrome)
- *  - `?lt_lp_preview={post_id}&_lt_nonce=...` → Sandboxed landing preview iframe for aurora-studio
- *  - `/p/{slug}` or `?lt_lp={slug}` → Public standalone landing page renderer
- *  - Blocks wp-admin entry for locked-down `lt_saas_user` accounts
+ * 前台 SaaS 路由：
+ *  - `/app` 或 `?lt_app=1` → 独立白标 Vue 3 SaaS 控制台（不含任何 wp-admin 界面）
+ *  - `?lt_lp_preview={post_id}&_lt_nonce=...` → 供 aurora-studio 使用的沙箱化落地页预览 iframe
+ *  - `/p/{slug}` 或 `?lt_lp={slug}` → 公开的独立落地页渲染器
+ *  - 阻止受限的 `lt_saas_user` 账户进入 wp-admin
  *
  * @package Litheme\Saas
  */
@@ -52,7 +52,7 @@ final class Router {
 	}
 
 	/**
-	 * Redirect pure SaaS tenant users away from wp-admin to `/app`.
+	 * 将纯 SaaS 租户用户从 wp-admin 重定向到 `/app`。
 	 */
 	public static function guard_wp_admin(): void {
 		if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -89,20 +89,20 @@ final class Router {
 			exit;
 		}
 
-		// 1. Standalone SaaS Studio Console (/app or ?lt_app=1)
+		// 1. 独立 SaaS 工作台控制台（/app 或 ?lt_app=1）
 		if ( self::is_app_request() ) {
 			self::render_saas_app();
 			exit;
 		}
 
-		// 2. Signed Landing Page Editor Preview (?lt_lp_preview={post_id})
+		// 2. 带签名的落地页编辑器预览（?lt_lp_preview={post_id}）
 		$preview_id = isset( $_GET[ Config::QUERY_PREVIEW ] ) ? absint( $_GET[ Config::QUERY_PREVIEW ] ) : absint( get_query_var( Config::QUERY_PREVIEW ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( $preview_id > 0 ) {
 			self::render_landing_preview( $preview_id );
 			exit;
 		}
 
-		// 2b. Authenticated Static ZIP Export & Leads CSV Export
+		// 2b. 需鉴权的静态 ZIP 导出与线索 CSV 导出
 		$export_id = isset( $_GET['lt_lp_export'] ) ? absint( $_GET['lt_lp_export'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( $export_id > 0 ) {
 			self::download_static_export( $export_id );
@@ -113,7 +113,7 @@ final class Router {
 			exit;
 		}
 
-		// 2c. Same-origin visitor session/nonce probe for static landing pages (never cached)
+		// 2c. 供静态落地页使用的同源访客会话/nonce 探测（绝不缓存）
 		if ( ! empty( $_GET['lt_lp_session'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			nocache_headers();
 			header( 'Cache-Control: private, no-store, max-age=0' );
@@ -128,7 +128,7 @@ final class Router {
 			);
 		}
 
-		// 3. Public Standalone Landing Page (/p/{slug} or ?lt_lp={slug})
+		// 3. 公开的独立落地页（/p/{slug} 或 ?lt_lp={slug}）
 		$slug = self::detect_landing_slug();
 		if ( '' !== $slug ) {
 			self::render_public_landing( $slug );
@@ -395,7 +395,7 @@ final class Router {
 	}
 
 	private static function download_leads_csv(): void {
-		// Existing export links use GET. Keep search terms and the nonce out of new download URLs.
+		// 现有导出链接使用 GET。新的下载 URL 中不要包含搜索词和 nonce。
 		$input = 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ? $_POST : $_GET;
 		$wid   = absint( $input['wid'] ?? 0 );
 		$nonce = is_string( $input['_wpnonce'] ?? null ) ? sanitize_text_field( wp_unslash( $input['_wpnonce'] ) ) : '';
@@ -470,7 +470,7 @@ final class Router {
 
 		$req_lang = isset( $_GET['lang'] ) && is_string( $_GET['lang'] ) ? sanitize_text_field( wp_unslash( $_GET['lang'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		// Fast path: serve precompiled static release directly (including A/B split, promoted winners, and multi-locale).
+		// 快速路径：直接提供预编译的静态发布版本（包括 A/B 分流、已晋升的优胜变体及多语言区域）。
 		if ( 'published' === $landing['status'] ) {
 			$release = StaticCompiler::release_manifest( $landing );
 			$locales = is_array( $release['manifest']['locales'] ?? null ) ? $release['manifest']['locales'] : array();
@@ -502,13 +502,13 @@ final class Router {
 			}
 		}
 
-		// A missing release must not expose an editable, possibly rejected tree.
+		// 发布版本缺失时，绝不能暴露可编辑且可能已被拒绝的模块树。
 		if ( 'published' === $landing['status'] && $landing['activeReleaseId'] ) {
 			nocache_headers();
 			wp_die( '已发布的页面暂时不可用，请稍后重试。', '页面暂时不可用', array( 'response' => 503 ) );
 		}
 
-		// Dynamic fallback path (draft preview or uncompiled release): resolve locale & variant identically.
+		// 动态回退路径（草稿预览或未编译的发布版本）：以相同方式解析语言区域与变体。
 		$by_locale = array();
 		foreach ( $landing['variants'] as $v ) {
 			if ( 'active' !== ( $v['status'] ?? 'active' ) ) {
@@ -591,7 +591,7 @@ final class Router {
 	}
 
 	/**
-	 * Select an active variant with bot pinning, sticky cookie and weighted random split.
+	 * 选择生效的变体，支持机器人固定、粘性 Cookie 与按权重随机分流。
 	 *
 	 * @param array<int,array> $variants
 	 */
@@ -606,7 +606,7 @@ final class Router {
 
 		$cookie_name = '__lt_ab_' . substr( str_replace( '-', '', (string) ( $landing['uuid'] ?? '' ) ), 0, 12 );
 
-		// Optional explicit preview override (?lt_variant=B) without mutating visitor stickiness.
+		// 可选的显式预览覆盖（?lt_variant=B），不会改变访客的粘性选择。
 		$override = isset( $_GET['lt_variant'] ) && is_string( $_GET['lt_variant'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_GET['lt_variant'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( '' !== $override ) {
 			foreach ( $variants as $v ) {

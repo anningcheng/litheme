@@ -1,15 +1,17 @@
 <?php
 /**
- * Landing Page Content Moderation (AI Pre-Screen + Manual Admin Review Queue).
+ * 落地页内容审核（AI 预审 + 管理后台人工审核队列）。
  *
- * Ensures user-created landing pages pass compliance checks before going live
- * on the host site domain, while keeping previously approved static releases
- * online during subsequent re-reviews.
+ * 确保用户创建的落地页在宿主站点域名上线前通过合规检查，
+ * 同时在后续复审期间保持此前已批准的静态发布版本
+ * 继续在线。
  *
  * @package Litheme\Saas
  */
 
 namespace Litheme\Saas;
+
+use Litheme\Saas\Moderation\AdminView;
 
 use Litheme\Core\Notifications;
 use Litheme\Core\Tree;
@@ -60,7 +62,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Whether a publish action by $user_id requires review under current site policy.
+	 * 在当前站点策略下，$user_id 的发布操作是否需要审核。
 	 */
 	public static function needs_review( int $user_id ): bool {
 		if ( $user_id > 0 && user_can( $user_id, 'manage_options' ) ) {
@@ -71,10 +73,10 @@ final class Moderation {
 	}
 
 	/**
-	 * Unified entry point for publishing a landing page:
-	 *  - Direct static release if review is bypassed/disabled or AI auto-approves
-	 *  - Pending manual review queue if manual or AI flags for human review
-	 *  - Immediate rejection with reasons if hard rule or AI rejects
+	 * 发布落地页的统一入口：
+	 *  - 若审核被跳过/禁用或 AI 自动通过，则直接发布静态版本
+	 *  - 若需人工审核或 AI 标记为转人工审核，则进入待人工审核队列
+	 *  - 若硬性规则或 AI 拒绝，则立即拒绝并给出原因
 	 *
 	 * @return array|WP_Error
 	 */
@@ -121,7 +123,7 @@ final class Moderation {
 
 		$snapshot   = self::extract_content_snapshot( $landing );
 		$evaluation = self::evaluate_content( $snapshot, $mode, $user_id );
-		$decision   = (string) $evaluation['decision']; // approve | review | reject
+		$decision   = (string) $evaluation['decision']; // approve（通过）| review（人工审核）| reject（拒绝）
 		$risk_score = (int) $evaluation['riskScore'];
 		$reasons    = is_array( $evaluation['reasons'] ) ? $evaluation['reasons'] : array();
 		$note       = implode( '；', array_slice( $reasons, 0, 5 ) );
@@ -183,7 +185,7 @@ final class Moderation {
 			);
 		}
 
-		// Queue for manual admin review. Keep already-published release online until approved.
+		// 进入管理后台人工审核队列。在审核通过前，保持已发布版本继续在线。
 		$next_status = 'published' === $landing['status'] ? 'published' : 'pending_review';
 		$wpdb->update(
 			$tbl,
@@ -211,7 +213,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Admin manual approval: compile & publish latest content live.
+	 * 管理后台人工通过：编译并将最新内容发布上线。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -221,7 +223,7 @@ final class Moderation {
 		if ( ! $landing ) {
 			return new WP_Error( 'lt_landing_not_found', '落地页不存在。', array( 'status' => 404 ) );
 		}
-		// A batch must never restore a banned page or approve a replacement submission.
+		// 批量操作绝不能恢复已封禁的页面，也不得批准替代提交。
 		if ( null !== $pending_review_id ) {
 			$reviews = Config::table( 'reviews' );
 			$latest  = $wpdb->get_row( $wpdb->prepare( "SELECT id, decision FROM {$reviews} WHERE landing_id = %d ORDER BY id DESC LIMIT 1", $landing_id ) );
@@ -232,7 +234,7 @@ final class Moderation {
 		}
 		$now = Config::now();
 		$tbl = Config::table( 'landings' );
-		// Temporarily lift banned status if admin explicitly re-approves.
+		// 若管理员明确重新通过，则临时解除封禁状态。
 		if ( 'banned' === $landing['status'] ) {
 			$wpdb->update( $tbl, array( 'status' => 'pending_review', 'updated_at' => $now ), array( 'id' => $landing_id ), array( '%s', '%s' ), array( '%d' ) );
 		}
@@ -264,7 +266,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Admin manual rejection with reason.
+	 * 管理后台人工拒绝并附带原因。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -297,7 +299,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Take down a live landing page immediately due to violation.
+	 * 因违规立即下架在线的落地页。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -329,7 +331,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Query moderation queue for admin UI and REST API.
+	 * 为管理后台 UI 和 REST API 查询审核队列。
 	 *
 	 * @return array<int,array>
 	 */
@@ -404,7 +406,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Process the small, synchronous batch from the WordPress admin form.
+	 * 处理来自 WordPress 后台表单的小规模同步批次。
 	 */
 	private static function approve_selected( array $selection, int $reviewer_id ): array|WP_Error {
 		if ( ! $selection || count( $selection ) > 10 ) {
@@ -426,7 +428,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Handle approve/reject/ban actions from WP Admin moderation screen.
+	 * 处理 WP Admin 审核页面中的通过/拒绝/封禁操作。
 	 */
 	public static function handle_admin_post(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -463,154 +465,10 @@ final class Moderation {
 	}
 
 	/**
-	 * Render WP Admin moderation screen (`商城运营 → 落地页审核`).
+	 * 渲染 WordPress 管理后台的审核页面（`商城运营 → 落地页审核`）。
 	 */
 	public static function render_admin_page(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( '无权访问落地页审核。', '', array( 'response' => 403 ) );
-		}
-		$filter = isset( $_GET['filter'] ) ? sanitize_key( wp_unslash( $_GET['filter'] ) ) : 'pending'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! in_array( $filter, array( 'pending', 'published', 'rejected', 'banned', 'all' ), true ) ) {
-			$filter = 'pending';
-		}
-		$items  = self::list_queue( $filter, 80 );
-		$notice = isset( $_GET['notice'] ) ? sanitize_text_field( wp_unslash( $_GET['notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$tabs   = array(
-			'pending'   => '待审核 (' . self::pending_count() . ')',
-			'published' => '已发布',
-			'rejected'  => '已驳回',
-			'banned'    => '已下架',
-			'all'       => '全部',
-		);
-		$mode_labels = array(
-			'manual'         => '人工审核',
-			'ai_then_manual' => 'AI 初审 + 人工复核',
-			'ai_auto'        => 'AI 自动审核',
-			'off'            => '免审直接上线',
-		);
-		$decision_labels = array( 'review' => '转人工', 'approve' => '通过', 'reject' => '驳回', 'ban' => '违规下架' );
-		?>
-		<div class="wrap">
-			<h1 class="wp-heading-inline">落地页内容审核</h1>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=lt-settings' ) ); ?>" class="page-title-action">审核与 SaaS 设置</a>
-			<p class="description">
-				当前审核模式：<strong><?php echo esc_html( $mode_labels[ Config::review_mode() ] ?? Config::review_mode() ); ?></strong>
-				· AI 接口状态：<strong><?php echo AiService::configured() ? '已配置' : '未配置（AI 初审将安全转入人工队列）'; ?></strong>
-			</p>
-
-			<?php if ( '' !== $notice ) : ?>
-				<?php $is_err = str_starts_with( $notice, 'error:' ); ?>
-				<div class="notice notice-<?php echo $is_err ? 'error' : 'success'; ?> is-dismissible">
-					<p><?php echo esc_html( $is_err ? substr( $notice, 6 ) : '审核操作已生效。' ); ?></p>
-				</div>
-			<?php endif; ?>
-
-			<ul class="subsubsub">
-				<?php
-				$idx = 0;
-				foreach ( $tabs as $key => $label ) :
-					$idx++;
-					$url = add_query_arg( array( 'page' => 'lt-saas-reviews', 'filter' => $key ), admin_url( 'admin.php' ) );
-					?>
-					<li>
-						<a href="<?php echo esc_url( $url ); ?>" class="<?php echo $filter === $key ? 'current' : ''; ?>"><?php echo esc_html( $label ); ?></a><?php echo $idx < count( $tabs ) ? ' | ' : ''; ?>
-					</li>
-				<?php endforeach; ?>
-			</ul>
-			<br class="clear">
-			<?php if ( 'pending' === $filter && $items ) : ?>
-				<form id="lt-review-batch" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('确认通过并发布所选待审核页面？');">
-					<input type="hidden" name="action" value="lt_saas_review_action">
-					<?php wp_nonce_field( 'lt_saas_review_action', '_lt_review_nonce' ); ?>
-					<button type="submit" name="review_action" value="batch" class="button">批量通过并发布（最多 10 页）</button>
-				</form>
-			<?php endif; ?>
-			<datalist id="lt-review-reasons">
-				<?php foreach ( self::REJECTION_REASONS as $reason ) : ?>
-					<option value="<?php echo esc_attr( $reason ); ?>"></option>
-				<?php endforeach; ?>
-			</datalist>
-
-			<table class="wp-list-table widefat fixed striped">
-				<thead>
-					<tr>
-						<th style="width:22%">落地页 / 路径</th>
-						<th style="width:15%">创作者</th>
-						<th style="width:12%">当前状态</th>
-						<th style="width:23%">AI 初审 / 审核备注</th>
-						<th style="width:28%">操作</th>
-					</tr>
-				</thead>
-				<tbody>
-				<?php if ( empty( $items ) ) : ?>
-					<tr><td colspan="5">当前筛选下暂无落地页记录。</td></tr>
-				<?php else : ?>
-					<?php foreach ( $items as $item ) : ?>
-						<?php $pending_id = 'pending' === $item['reviewStatus'] && 'review' === $item['lastDecision'] ? $item['history'][0]['id'] : 0; ?>
-						<tr>
-							<td>
-								<?php if ( 'pending' === $filter && $pending_id ) : ?>
-									<input type="checkbox" form="lt-review-batch" name="selected[<?php echo (int) $item['id']; ?>]" value="<?php echo (int) $pending_id; ?>" aria-label="<?php echo esc_attr( '选择页面 ' . $item['name'] ); ?>">
-								<?php endif; ?>
-								<strong><?php echo esc_html( $item['name'] ); ?></strong><br>
-								<code>/p/<?php echo esc_html( $item['slug'] ); ?></code><br>
-								<a href="<?php echo esc_url( $item['previewUrl'] ); ?>" target="_blank" rel="noopener">沙盒预览 ↗</a>
-								<?php if ( 'published' === $item['status'] ) : ?>
-									· <a href="<?php echo esc_url( $item['publicUrl'] ); ?>" target="_blank" rel="noopener">线上页 ↗</a>
-								<?php endif; ?>
-							</td>
-							<td>
-								<?php echo esc_html( $item['creatorName'] ); ?><br>
-								<small><?php echo esc_html( $item['creatorEmail'] ); ?></small><br>
-								<small style="color:#64748b"><?php echo esc_html( $item['submittedAt'] ); ?></small>
-							</td>
-							<td>
-								<code><?php echo esc_html( $item['status'] ); ?></code><br>
-								<small>审核：<?php echo esc_html( $item['reviewStatus'] ); ?></small>
-							</td>
-							<td>
-								<?php if ( $item['riskScore'] > 0 ) : ?>
-									<strong>风险分：<?php echo (int) $item['riskScore']; ?></strong><br>
-								<?php endif; ?>
-								<?php echo esc_html( $item['reviewNote'] ?: ( ! empty( $item['lastReasons'] ) ? implode( '；', $item['lastReasons'] ) : '—' ) ); ?>
-								<?php if ( $item['history'] ) : ?>
-									<details>
-										<summary>审核历史（最近 20 条）</summary>
-										<?php foreach ( $item['history'] as $entry ) : ?>
-											<p>
-												<?php echo esc_html( $entry['createdAt'] . ' UTC · ' . ( $entry['reviewerId'] ? '审核员 #' . $entry['reviewerId'] : '系统' ) . ' · ' . ( $decision_labels[ $entry['decision'] ] ?? $entry['decision'] ) ); ?>
-												<br><?php echo esc_html( $entry['note'] ); ?>
-											</p>
-										<?php endforeach; ?>
-									</details>
-								<?php endif; ?>
-							</td>
-							<td>
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:flex;flex-direction:column;gap:6px">
-									<input type="hidden" name="action" value="lt_saas_review_action">
-									<input type="hidden" name="landing_id" value="<?php echo (int) $item['id']; ?>">
-									<input type="hidden" name="filter" value="<?php echo esc_attr( $filter ); ?>">
-									<?php if ( $pending_id ) : ?>
-										<input type="hidden" name="pending_review_id" value="<?php echo (int) $pending_id; ?>">
-									<?php endif; ?>
-									<?php wp_nonce_field( 'lt_saas_review_action', '_lt_review_nonce' ); ?>
-									<input type="text" list="lt-review-reasons" name="review_note" value="" maxlength="480" placeholder="选择或填写审核说明、驳回原因" class="regular-text" style="width:100%">
-									<div style="display:flex;gap:6px;flex-wrap:wrap">
-										<button type="submit" name="review_action" value="approve" class="button button-primary button-small">通过并发布</button>
-										<button type="submit" name="review_action" value="reject" class="button button-small">驳回</button>
-										<?php if ( 'banned' !== $item['status'] ) : ?>
-											<button type="submit" name="review_action" value="ban" class="button button-link-delete button-small" onclick="return confirm('确认强制下架该落地页？');">违规下架</button>
-										<?php endif; ?>
-									</div>
-								</form>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-				<?php endif; ?>
-				</tbody>
-			</table>
-		</div>
-		<?php
+		AdminView::render_admin_page();
 	}
 
 	private static function extract_content_snapshot( array $landing ): array {
@@ -704,7 +562,7 @@ final class Moderation {
 	}
 
 	/**
-	 * Deterministic rule check + optional LLM structured compliance audit.
+	 * 确定性规则检查 + 可选的 LLM 结构化合规审计。
 	 *
 	 * @return array{decision:string,riskScore:int,reasons:array<int,string>}
 	 */
@@ -739,7 +597,7 @@ final class Moderation {
 			);
 		}
 
-		// AI review modes: call configured OpenAI-compatible model, or safely route to human queue if unconfigured/unavailable.
+		// AI 审核模式：调用已配置的 OpenAI 兼容模型；若未配置或不可用，则安全地转入人工审核队列。
 		if ( ! AiService::configured() ) {
 			return array(
 				'decision'  => 'review',

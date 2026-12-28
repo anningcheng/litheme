@@ -47,7 +47,7 @@ final class PostCollectionModule extends AbstractModule {
 			}
 			$out .= '<article class="swiper-slide"><a href="'.esc_url(get_permalink($post)).'"'.litheme_link_target().'>'.$thumb.'<div>'.$body.'</div></a></article>';
 		}
-		// Limit the lead's height on long feeds. Additional stories flow into both columns.
+		// 在长信息流中限制头条的高度；其余文章会流入两列。
 		$span = $layout === 'magazine' ? ' style="--lt-lead-rows:'.max(1,min(4,count($posts)-1)).'"' : '';
 		$list = $layout==='carousel' ? Html::swiper($out,'lt-posts',$s) : '<div class="lt-posts lt-grid lt-posts-'.$layout.'"'.$span.'>'.$out.'</div>';
 		return $header.$list.$pages;

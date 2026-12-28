@@ -1,22 +1,22 @@
 import type { ActiveSlot, FieldSchema, ModuleDefinition, ModuleNode } from '../types'
 
 /**
- * JSON deep clone. Pinia state is reactive, so structuredClone() is not safe
- * on proxies; module trees are pure JSON, making JSON cloning predictable.
+ * JSON 深拷贝。Pinia 状态是响应式对象，因此 structuredClone() 无法安全处理
+ * Proxy；模块树是纯 JSON，采用 JSON 克隆的行为可预期。
  */
 export function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
 export function serializeState(modules: ModuleNode[], pageSettings: unknown): string {
-  // Editor-only keys (__uid on repeat rows) must not make a freshly loaded
-  // page look dirty or create fake undo steps.
+  // 仅编辑器使用的键（重复行上的 __uid）不得让刚加载的页面
+  // 被误判为有未保存修改，也不得产生虚假的撤销步骤。
   return JSON.stringify(cleanForApi({ modules, pageSettings }))
 }
 
 /**
- * Return the child slot arrays of a node. Each array is a live reference into
- * settings, so callers can mutate order or append nodes safely.
+ * 返回节点的各个子插槽数组。每个数组都是对 settings 的实时引用，
+ * 调用方可以安全地调整顺序或追加节点。
  */
 export function childSlotArrays(node: ModuleNode): ModuleNode[][] {
   const s = node.settings || {}
@@ -46,8 +46,8 @@ export function findNodeIn(nodes: ModuleNode[], id: string | null): ModuleNode |
 }
 
 /**
- * Create unique module IDs. crypto.randomUUID is available in modern browsers;
- * fall back to a time-based id in very old WebViews.
+ * 生成唯一的模块 ID。现代浏览器提供 crypto.randomUUID；
+ * 在很旧的 WebView 中则回退到基于时间的 ID。
  */
 export function newModuleId(existing: Set<string>): string {
   for (let i = 0; i < 20; i++) {
@@ -106,8 +106,8 @@ export function defaultsForFields(fields: Record<string, FieldSchema>): Record<s
 }
 
 /**
- * Create a fresh repeat row with a non-persisted __uid for React/Vue list keys.
- * API serialization strips keys that start with "__".
+ * 创建一条新的重复行，并附带不参与持久化的 __uid，用作 React/Vue 列表键。
+ * API 序列化会移除所有以 "__" 开头的键。
  */
 export function newRepeatRow(fields: Record<string, FieldSchema>): Record<string, unknown> {
   return { ...defaultsForFields(fields), __uid: makeRowUid() }
@@ -120,9 +120,9 @@ export function makeRowUid(): string {
 }
 
 /**
- * Match PHP's structural normalization: grids always has exactly `columns`
- * columns and tabs always has exactly `items.length` panels. Removed columns /
- * tabs are merged into the last remaining slot so no child modules are lost.
+ * 与 PHP 的结构归一化保持一致：grids 的列数始终等于 `columns` 的长度，
+ * tabs 的面板数始终等于 `items.length`。被删除的列 / 标签页
+ * 会合并到最后一个保留的插槽中，确保不丢失任何子模块。
  */
 export function normalizeStructure(node: ModuleNode): void {
   const s = node.settings
@@ -166,8 +166,8 @@ export interface SlotChoice extends ActiveSlot {
 }
 
 /**
- * Slots exposed by a selected container module for quick "add to this slot"
- * buttons in the inspector and for the active-slot label in the add panel.
+ * 已选容器模块暴露的插槽，用于属性面板中的快捷「添加到此插槽」按钮，
+ * 以及添加面板中的当前插槽标签。
  */
 export function slotChoices(node: ModuleNode | null): SlotChoice[] {
   if (!node) return []
@@ -200,7 +200,7 @@ export function slotLabel(active: ActiveSlot, modules: ModuleNode[], schema: Mod
 }
 
 /**
- * Deep-strip editor-only keys (repeat row __uid) before REST calls.
+ * 在发起 REST 调用前，深度移除仅编辑器使用的键（重复行的 __uid）。
  */
 export function cleanForApi<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => cleanForApi(item)) as unknown as T

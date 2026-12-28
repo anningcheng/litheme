@@ -1,7 +1,7 @@
 <?php
 /**
- * Document head; the visible header lives in templates/site-header.php so the
- * page builder can re-render it on its own.
+ * 文档头部；可见页头位于 templates/site-header.php，因此
+ * 页面搭建器可以单独重新渲染它。
  *
  * @package Litheme
  */
@@ -15,7 +15,7 @@ $lt_storage = Settings::get( 'color_switch' ) === '1' ? 'litheme:mode:' . get_cu
 <html <?php language_attributes(); ?> data-lt-default="<?php echo esc_attr( $lt_mode ); ?>" data-lt-storage="<?php echo esc_attr( $lt_storage ); ?>" data-lt-theme="<?php echo $lt_mode === 'dark' ? 'dark' : 'light'; ?>">
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
-	<?php // Resolve the saved preference before loading CSS, including on cached pages. ?>
+	<?php // 在加载 CSS 之前解析已保存的偏好设置，缓存页面也不例外。 ?>
 	<script>
 	(() => {
 		const data = document.documentElement.dataset

@@ -20,16 +20,16 @@ type MediaPickerHandler = (options: MediaPickOptions) => Promise<MediaItem[]>
 let customPickerHandler: MediaPickerHandler | null = null
 
 /**
- * Register a custom media picker (used by the standalone SaaS Tenant Media Vault
- * so all schema MediaField/UploadField controls bypass wp.media seamlessly).
+ * 注册自定义媒体选择器（供独立的 SaaS 租户媒体库使用，
+ * 使所有字段结构中的 MediaField/UploadField 控件都能无缝绕过 wp.media）。
  */
 export function registerMediaPickerHandler(handler: MediaPickerHandler | null): void {
   customPickerHandler = handler
 }
 
 /**
- * Open the active media library (SaaS Tenant Media Vault or WordPress media modal)
- * and resolve selected items.
+ * 打开当前使用的媒体库（SaaS 租户媒体库或 WordPress 媒体弹窗），
+ * 并返回选中的媒体项。
  */
 export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> {
   if (customPickerHandler) {
@@ -58,14 +58,14 @@ export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> 
         : null
       if (!button || button.disabled) return
 
-      // Read the active frame state's selection directly. This is resilient to
-      // WordPress re-rendering its toolbar button after switching to Library.
+      // 直接读取当前媒体框架状态中的选择结果，这样即使 WordPress 在切换到
+      // 「媒体库」后重新渲染其工具栏按钮，也能正常处理。
       const selection = frame.state?.()?.get?.('selection')?.toJSON?.()
       const items = Array.isArray(selection) ? (selection as MediaItem[]) : []
       if (!items.length) return
 
-      // This handler owns the confirmation click; stop WordPress's internal
-      // toolbar handler from running a second close/select cycle.
+      // 本次确认点击由当前处理器接管；阻止 WordPress 内部的工具栏处理器
+      // 再执行一次关闭/选择流程。
       event.preventDefault()
       event.stopPropagation()
       event.stopImmediatePropagation()
@@ -74,11 +74,11 @@ export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> 
       try {
         frame.close()
       } catch {
-        // Frame teardown is best-effort; the resolved promise already carries data.
+        // 媒体框架销毁属于尽力而为的操作；已完成的 Promise 已经携带所选数据。
       }
 
-      // Defensive cleanup for WordPress media modal versions that leave the
-      // backdrop visible after a programmatic close.
+      // 防御性清理：某些版本的 WordPress 媒体弹窗在以编程方式关闭后
+      // 仍会残留可见的遮罩层。
       window.setTimeout(() => {
         document.querySelectorAll<HTMLElement>('.media-modal, .media-modal-backdrop').forEach((el) => {
           el.style.display = 'none'
@@ -106,9 +106,9 @@ export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> 
     document.addEventListener('click', onDocumentClick, true)
     frame.open()
 
-    // WordPress may open a programmatic media frame on the Upload tab first.
-    // Switch to the library grid once the modal is in the DOM so authors land
-    // on their existing images immediately (the Upload tab remains available).
+    // WordPress 以编程方式打开媒体框架时，可能先将其打开在「上传」标签页。
+    // 弹窗进入 DOM 后立即切换到媒体库网格，让作者直接看到
+    // 已有图片（「上传」标签页仍可使用）。
     window.setTimeout(() => {
       const modal = document.querySelector('.media-modal')
       if (!modal) return
@@ -123,8 +123,8 @@ export function pickMedia(options: MediaPickOptions = {}): Promise<MediaItem[]> 
 }
 
 /**
- * Resolve an attachment ID to a preview URL through wp.media's cached models.
- * Safe when the media scripts are unavailable (returns an empty URL).
+ * 通过 wp.media 缓存的模型，将附件 ID 解析为预览 URL。
+ * 媒体脚本不可用时可安全调用（会返回空 URL）。
  */
 export function useAttachmentUrl(id: Ref<number | string | null | undefined>) {
   const url = ref('')

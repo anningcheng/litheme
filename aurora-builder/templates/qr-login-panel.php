@@ -1,6 +1,6 @@
 <?php
 /**
- * QR login panel partial (included by the account page when section=qr).
+ * 扫码登录面板局部模板（当 section=qr 时由账户页面引入）。
  *
  * @package Litheme
  */

@@ -15,7 +15,7 @@ $lt_base = match ( true ) {
 	is_tag() => get_tag_link( get_queried_object_id() ),
 	default => get_post_type_archive_link( 'post' ),
 };
-// GET forms replace the action's query string. Keep the tag or posts page on plain permalinks.
+// GET 表单会替换 action 的查询字符串；在朴素固定链接下，请保留标签页或文章页的查询参数。
 wp_parse_str( (string) wp_parse_url( $lt_base, PHP_URL_QUERY ), $lt_args );
 $lt_reset = match ( true ) {
 	$lt_search => get_search_link(),

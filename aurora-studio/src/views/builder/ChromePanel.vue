@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Edits the site-wide header and footer next to the page. Changes show in the
- * canvas right away but only reach visitors after saving (or publishing).
+ * 在页面旁编辑全站页眉与页脚。修改会立即显示在画布中，
+ * 但仅在保存（或发布）后才会对访客生效。
  */
 import { computed, ref, watch } from 'vue'
 import { NButton, NCollapse, NCollapseItem, NPopconfirm, NSpace, NSpin, NTab, NTabs, useMessage } from 'naive-ui'
@@ -48,7 +48,7 @@ watch(() => settings.values, () => {
   clearTimeout(timer)
   timer = setTimeout(() => {
     const current = JSON.stringify(settings.values)
-    // The first load matches what the canvas already shows.
+    // 首次加载到的数据与画布已经显示的内容一致。
     if (sent !== current && (sent || settings.dirty)) emit('preview', settings.values)
     sent = current
   }, 250)

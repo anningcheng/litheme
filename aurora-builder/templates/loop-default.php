@@ -1,6 +1,6 @@
 <?php
 /**
- * Default post loop card (Module style, used by archives & default-posts module).
+ * 默认文章循环卡片（模块风格，供归档页与默认文章模块使用）。
  *
  * @package Litheme
  */

@@ -54,9 +54,9 @@ function stripUiKeys(value: any): any {
 }
 
 /**
- * Deterministic canonical signature mirroring PHP SavedBlocks::fingerprint().
- * Ignores volatile node IDs and internal UI keys so identical configurations
- * are caught immediately before even hitting the network.
+ * 确定性的规范签名，与 PHP 的 SavedBlocks::fingerprint() 保持一致。
+ * 忽略易变的节点 ID 与内部 UI 键，因此即使尚未发起网络请求，
+ * 也能立即识别出完全相同的配置。
  */
 function canonicalValue(value: any): any {
   if (Array.isArray(value)) return value.map(canonicalValue)
@@ -76,21 +76,21 @@ function canonicalModuleSignature(type: string, settings: Record<string, any>): 
 }
 
 /**
- * Single source of truth for the builder.
+ * 搭建器的唯一数据来源。
  *
- * - `modules` is the only page content state; the iframe DOM is never stored.
- * - `savedModules` is persisted in WordPress DB (`lt_saved_module` CPT).
- * - Undo/Redo snapshots carry human-readable action labels (e.g. "添加 手风琴").
- * - Supports node reordering (up/down), style copy/paste, batch apply styles
- *   across all same-type modules on the page, preset insertion, JSON import/export,
- *   and published version snapshot rollback.
+ * - `modules` 是唯一的页面内容状态；从不在其中存储 iframe DOM。
+ * - `savedModules` 持久化在 WordPress 数据库（`lt_saved_module` 自定义文章类型，即 CPT）中。
+ * - 撤销/重做快照带有可读的操作标签（例如 "添加 手风琴"）。
+ * - 支持节点重排（上移/下移）、样式复制/粘贴、将样式批量应用到页面上
+ *   所有同类型模块、插入预设、JSON 导入/导出，
+ *   以及回滚到已发布版本的快照。
  */
 export const useBuilderStore = defineStore('builder', () => {
   const pageId = ref(0)
   const modules = ref<ModuleNode[]>([])
   const pageSettings = ref<PageSettings>({ title: '', setAsFront: false })
-  // Static 54-module schema is read-only; shallowRef + markRaw avoids wrapping
-  // thousands of nested field descriptors in reactive Proxies on startup.
+  // 静态的 54 个模块字段结构是只读的；使用 shallowRef + markRaw 可避免在启动时
+  // 将成千上万个嵌套字段描述符包装成响应式 Proxy。
   const device = ref<'pc'|'tablet'|'mobile'>('pc')
   const schema = shallowRef<ModuleDefinition[]>([])
   const revision = ref(0)
@@ -112,8 +112,8 @@ export const useBuilderStore = defineStore('builder', () => {
     return map
   })
 
-  // Shared serialized state computed once per mutation instead of separately
-  // inside both `dirty` and `hasLiveEditDelta`.
+  // 共享的序列化状态每次变更只计算一次，而不是在 `dirty` 和
+  // `hasLiveEditDelta` 中分别计算。
   const currentSerialized = computed(() => (hydrated.value ? serializeState(modules.value, pageSettings.value) : ''))
 
   const dirty = computed(() => hydrated.value && currentSerialized.value !== savedState.value)
@@ -313,7 +313,7 @@ export const useBuilderStore = defineStore('builder', () => {
     }
   }
 
-  /** Insert a curated section preset (one or more composite nodes). */
+  /** 插入精选区块预设（由一个或多个复合节点组成）。 */
   function insertPreset(presetNodes: ModuleNode[], presetName: string, target?: ActiveSlot, index?: number): string | null {
     if (!Array.isArray(presetNodes) || !presetNodes.length) return null
     finishEdit(true)
@@ -332,7 +332,7 @@ export const useBuilderStore = defineStore('builder', () => {
     return firstId
   }
 
-  /** Find parentId, slot, index and siblingCount for any node in the tree. */
+  /** 查找树中任意节点的 parentId、slot、index 和 siblingCount。 */
   function findNodeLocation(nodeId: string): NodeLocation | null {
     const walk = (list: ModuleNode[], parentId: string, slot: string): NodeLocation | null => {
       for (let i = 0; i < list.length; i++) {
@@ -505,7 +505,7 @@ export const useBuilderStore = defineStore('builder', () => {
     return false
   }
 
-  /** Move a node one position up or down within its current container slot. */
+  /** 在当前容器的插槽内将节点上移或下移一个位置。 */
   function moveNode(id: string, direction: 'up' | 'down'): boolean {
     finishEdit(true)
     const target = findNodeIn(modules.value, id)
@@ -518,7 +518,7 @@ export const useBuilderStore = defineStore('builder', () => {
     return true
   }
 
-  /** Extract only style-tab / appearance keys from a node so content & children are untouched. */
+  /** 仅提取节点中样式标签页 / 外观相关的键，确保内容与子节点保持不动。 */
   function extractStyleKeys(node: ModuleNode): Record<string, any> {
     const def = schema.value.find((item) => item.id === node.type)
     const styleKeySet = new Set<string>()
@@ -587,7 +587,7 @@ export const useBuilderStore = defineStore('builder', () => {
     return applicable.length
   }
 
-  /** Batch-apply style keys from one node to EVERY module of the same type on this page. */
+  /** 将某个节点的样式键批量应用到当前页面上的每一个同类型模块。 */
   function batchApplyStylesToSameType(sourceNodeId: string): number {
     const source = findNodeIn(modules.value, sourceNodeId)
     if (!source) return 0
@@ -634,7 +634,7 @@ export const useBuilderStore = defineStore('builder', () => {
     },mode==='append'?'追加模块':'替换页面模块')
   }
 
-  /** Restore a local session draft while preserving its optimistic-lock base revision. */
+  /** 恢复本地会话草稿，同时保留其乐观锁使用的基准修订版本。 */
   function restoreDraft(draftModules: ModuleNode[], draftSettings: PageSettings, draftRevision?: number): void {
     finishEdit(true)
     const before = snapshot('恢复草稿')
@@ -648,7 +648,7 @@ export const useBuilderStore = defineStore('builder', () => {
     sanitizeSelection()
   }
 
-  /** Roll back canvas to a historical published snapshot (undoable via Ctrl+Z). */
+  /** 将画布回滚到某个历史已发布快照（可通过 Ctrl+Z 撤销）。 */
   function restoreHistoryModules(snapshotModules: ModuleNode[], revisionNum: number): void {
     finishEdit(true)
     const before = snapshot(`回滚到历史版本 v${revisionNum}`)
@@ -759,7 +759,7 @@ export const useBuilderStore = defineStore('builder', () => {
       title: result.title,
       setAsFront: result.setAsFront,
     }
-    // Preserve any pageSettings edits made while publish was in flight.
+    // 保留发布请求进行期间对 pageSettings 所做的任何修改。
     const nextPageSettings: PageSettings = { ...pageSettings.value }
     if (nextPageSettings.title === sentSettings.title) {
       nextPageSettings.title = result.title
@@ -769,8 +769,8 @@ export const useBuilderStore = defineStore('builder', () => {
     }
     pageSettings.value = nextPageSettings
     savedState.value = serializeState(publishedModules ?? modules.value, persistedSettings)
-    // Do not wipe editBaseline: publish() flushed pre-publish edits beforehand,
-    // so any active baseline belongs to edits started while publish was in flight.
+    // 不要清除 editBaseline：publish() 已事先提交发布前的修改，
+    // 因此此时仍存在的基准只属于发布请求进行期间开始的新修改。
   }
 
   return {

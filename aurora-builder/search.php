@@ -1,6 +1,6 @@
 <?php
 /**
- * Search results template (Module style).
+ * 搜索结果模板（模块风格）。
  *
  * @package Litheme
  */

@@ -1,22 +1,22 @@
 <?php
 /**
- * Epay (易支付 / 彩虹易支付 v1 protocol) gateway.
+ * Epay（易支付 / 彩虹易支付 v1 协议）支付网关。
  *
- * - Create: signed GET redirect to {epay_url}/submit.php with pid, type
- *   (epay_channel: alipay|wxpay|qqpay), out_trade_no, notify_url, return_url,
- *   name, money (yuan, two decimals), sign_type=MD5, sign.
- * - Sign: drop sign / sign_type / empty values, ASCII-sort keys, join
- *   "k=v&..." then append the secret directly and MD5 (lower-case hex).
- * - Notify: verify sign, pid, trade_status=TRADE_SUCCESS, out_trade_no,
- *   money; reply `success`.
- * - verify_return(): verify the signed sync params when present and confirm
- *   with the authenticated order query API (api.php?act=order&pid=&key=&
- *   out_trade_no=). Unconfirmed results return WP_Error('pending').
+ * - 创建：构建带签名的 GET 跳转，指向 {epay_url}/submit.php，携带 pid、type
+ *   （epay_channel: alipay|wxpay|qqpay）、out_trade_no、notify_url、return_url、
+ *   name、money（元，两位小数）、sign_type=MD5、sign。
+ * - 签名：剔除 sign、sign_type 和空值，按 ASCII 排序键名，拼接
+ *   "k=v&..."，再直接追加密钥并计算 MD5（小写十六进制）。
+ * - 通知：校验 sign、pid、trade_status=TRADE_SUCCESS、out_trade_no、
+ *   money；回复 `success`。
+ * - verify_return()：存在带签名的同步参数时先验签，再通过带认证的订单查询 API
+ *   （api.php?act=order&pid=&key=&out_trade_no=）确认支付结果。未确认的结果返回
+ *   WP_Error('pending')。
  *
- * Note: classic Rainbow Epay servers often send notify_url via GET. The
- * PaymentRouter rejects GET notify by default per contract; the
- * `lt_payment_allow_get_notify` filter can opt a gateway id in, and
- * verify_notify() here accepts either POST fields or (via filter) GET fields.
+ * 注意：经典的彩虹易支付服务器经常通过 GET 发送 notify_url。按契约，
+ * PaymentRouter 默认拒绝 GET 通知；站点可通过 `lt_payment_allow_get_notify`
+ * 过滤器为某个网关 ID 选择开启，且此处的 verify_notify() 接受 POST 字段，
+ * 或（经该过滤器放行后）接受 GET 字段。
  *
  * @package Litheme\Commerce
  */
@@ -62,10 +62,10 @@ final class EpayGateway implements Gateway {
 	}
 
 	/**
-	 * Epay MD5 signature: md5(canonical + key).
+	 * Epay 的 MD5 签名：md5(canonical + key)。
 	 *
-	 * @param array  $params Parameters (unslashed raw values).
-	 * @param string $key    Merchant key.
+	 * @param array  $params 参数（未去除反斜杠转义的原始值）。
+	 * @param string $key    商户密钥。
 	 */
 	public static function sign_params( array $params, string $key ): string {
 		$filtered = [];
@@ -129,8 +129,8 @@ final class EpayGateway implements Gateway {
 	public function verify_notify(): array|WP_Error {
 		$params = function_exists( 'wp_unslash' ) ? wp_unslash( $_POST ) : $_POST;
 		if ( ! is_array( $params ) || ! isset( $params['sign'] ) ) {
-			// Classic Rainbow Epay delivers notifications as GET; only reached
-			// when the router filter lt_payment_allow_get_notify opts in.
+			// 经典彩虹易支付通过 GET 投递通知；只有路由器过滤器
+			// lt_payment_allow_get_notify 放行时才会进入此分支。
 			$get = function_exists( 'wp_unslash' ) ? wp_unslash( $_GET ) : $_GET;
 			if ( is_array( $get ) && isset( $get['sign'] ) ) {
 				foreach ( self::FRAMEWORK_KEYS as $key ) {
@@ -146,9 +146,9 @@ final class EpayGateway implements Gateway {
 	}
 
 	/**
-	 * Validate a notification parameter set (testable without HTTP).
+	 * 校验通知参数集（无需发起 HTTP 请求即可测试）。
 	 *
-	 * @param array $params Unslashed parameters (without framework keys).
+	 * @param array $params 未去除反斜杠转义的参数（不含框架键）。
 	 * @return array|WP_Error
 	 */
 	public function parse_notify_params( array $params ): array|WP_Error {
@@ -251,8 +251,8 @@ final class EpayGateway implements Gateway {
 				$order_no = $hint;
 			}
 		} else {
-			// No gateway signature present: only use the order number as a
-			// lookup hint for the authenticated query API.
+			// 没有支付网关签名：订单号仅作为带认证的查询 API
+			// 的查询提示。
 			$order_no = '' !== $order_no ? $order_no : $hint;
 		}
 		if ( '' === $order_no ) {
@@ -300,12 +300,12 @@ final class EpayGateway implements Gateway {
 	}
 
 	/**
-	 * Query one order via api.php?act=order (pid + key + out_trade_no).
+	 * 通过 api.php?act=order 查询单个订单（pid + key + out_trade_no）。
 	 *
-	 * @param string $order_no Order number.
-	 * @param string $pid      Merchant id.
-	 * @param string $key      Merchant key (never logged / never echoed).
-	 * @param string $base     Gateway base URL.
+	 * @param string $order_no 订单号。
+	 * @param string $pid      商户 ID。
+	 * @param string $key      商户密钥（绝不写入日志 / 绝不回显）。
+	 * @param string $base     支付网关基础 URL。
 	 * @return array{data:array}|WP_Error
 	 */
 	private function query_order( string $order_no, string $pid, string $key, string $base ): array|WP_Error {

@@ -1,6 +1,6 @@
 <?php
 /**
- * Theme supports, sidebars, image sizes, body classes and Module hooks.
+ * 主题支持、侧边栏、图片尺寸、body 类名与 Module 钩子。
  *
  * @package Litheme
  */
@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class Theme {
 
 	/**
-	 * Register theme hooks.
+	 * 注册主题钩子。
 	 *
 	 * @return void
 	 */
@@ -36,7 +36,7 @@ final class Theme {
 	}
 
 	/**
-	 * Standard WordPress theme supports, Module image sizes and perf tweaks.
+	 * 标准的 WordPress 主题支持、Module 图片尺寸及性能优化。
 	 *
 	 * @return void
 	 */
@@ -82,8 +82,8 @@ final class Theme {
 	}
 
 	/**
-	 * Register primary and footer sidebars used by inner pages, sidebar-layout
-	 * module and footer.php.
+	 * 注册内页、sidebar-layout 模块和 footer.php 使用的主侧边栏
+	 * 与页脚侧边栏。
 	 *
 	 * @return void
 	 */
@@ -119,8 +119,8 @@ final class Theme {
 	}
 
 	/**
-	 * Header-related body classes and whether each applies. The builder toggles
-	 * the same set when header settings change.
+	 * 与页头相关的 body 类名及其是否生效。页头设置变化时，搭建器会切换
+	 * 同一组类名。
 	 *
 	 * @return array<string,bool>
 	 */
@@ -136,7 +136,7 @@ final class Theme {
 	}
 
 	/**
-	 * Utility bar links that have both a label and a URL.
+	 * 同时具有标题和 URL 的顶部工具栏链接。
 	 *
 	 * @return array
 	 */
@@ -152,9 +152,9 @@ final class Theme {
 	}
 
 	/**
-	 * Body classes for header mode, locale, transparent overlay and preview mode.
+	 * 页头模式、语言区域、透明遮罩和预览模式对应的 body 类名。
 	 *
-	 * @param array $classes Existing classes.
+	 * @param array $classes 现有的类名。
 	 * @return array
 	 */
 	public static function body_class( array $classes ): array {
@@ -178,7 +178,7 @@ final class Theme {
 			$classes[] = 'lt-preview-mode';
 		}
 
-		// Builder page: derive abs / menu-white / menu-default from first module.
+		// 搭建器页面：根据首个模块推导 abs / menu-white / menu-default。
 		$queried_id = (int) get_queried_object_id();
 		if ( Account::active() ) {
 			$classes[] = 'lt-account-active';
@@ -186,7 +186,7 @@ final class Theme {
 			$tree    = Tree::load( $queried_id );
 			$classes = array_merge( $classes, self::first_module_body_classes( $tree ) );
 		} elseif ( ! is_singular( [ Docs::TYPE, Products::TYPE ] ) && ( ! is_post_type_archive( Docs::TYPE ) || Settings::get( 'visual_style' ) === 'showcase' ) ) {
-			// Only templates that render a banner can have a merged transparent header.
+			// 只有渲染横幅的模板才能使用合并式透明页头。
 			if (
 				'1' === (string) Settings::get( 'enable_banner', '1' )
 				&& '2' === (string) Settings::get( 'banner_style', '1' )
@@ -203,10 +203,10 @@ final class Theme {
 	}
 
 	/**
-	 * Render the mobile menu toggle button at either the left (style=1) or
-	 * right (style=0) slot in header.php.
+	 * 在 header.php 的左侧插槽（style=1）或右侧插槽（style=0）
+	 * 渲染移动端菜单切换按钮。
 	 *
-	 * @param int $slot Slot position (0 right, 1 left).
+	 * @param int $slot 插槽位置（0 为右侧，1 为左侧）。
 	 * @return string
 	 */
 	public static function mobile_menu_toggle( int $slot = 0 ): string {
@@ -218,9 +218,9 @@ final class Theme {
 	}
 
 	/**
-	 * Excerpt length aligned with Module defaults.
+	 * 与 Module 默认值对齐的摘要长度。
 	 *
-	 * @param int $length Default length.
+	 * @param int $length 默认长度。
 	 * @return int
 	 */
 	public static function excerpt_length( $length ): int {
@@ -229,9 +229,9 @@ final class Theme {
 	}
 
 	/**
-	 * Excerpt ellipsis.
+	 * 摘要省略号。
 	 *
-	 * @param string $more Default suffix.
+	 * @param string $more 默认后缀。
 	 * @return string
 	 */
 	public static function excerpt_more( $more ): string {
@@ -239,11 +239,11 @@ final class Theme {
 	}
 
 	/**
-	 * Builder pages use the classic editor as a fallback for page content;
-	 * all page structure lives in the builder.
+	 * 搭建器页面使用经典编辑器作为页面内容的回退方案；
+	 * 全部页面结构都保存在搭建器中。
 	 *
-	 * @param bool    $use  Whether to use the block editor.
-	 * @param \WP_Post $post Post object.
+	 * @param bool    $use  是否使用区块编辑器。
+	 * @param \WP_Post $post 文章对象。
 	 * @return bool
 	 */
 	public static function use_block_editor_for_post( $use, $post ) {
@@ -254,7 +254,7 @@ final class Theme {
 	}
 
 	/**
-	 * Output favicon, SEO meta tags, Open Graph and attachment noindex.
+	 * 输出 favicon、SEO 元标签、Open Graph 和附件的 noindex 标记。
 	 *
 	 * @return void
 	 */
@@ -337,9 +337,9 @@ final class Theme {
 	}
 
 	/**
-	 * Custom title separator when built-in SEO is active.
+	 * 启用内置 SEO 时的自定义标题分隔符。
 	 *
-	 * @param string $sep Default separator.
+	 * @param string $sep 默认分隔符。
 	 * @return string
 	 */
 	public static function title_separator( string $sep ): string {
@@ -351,9 +351,9 @@ final class Theme {
 	}
 
 	/**
-	 * Custom front-page document title when configured.
+	 * 配置后使用自定义的首页文档标题。
 	 *
-	 * @param string $title Existing title.
+	 * @param string $title 现有标题。
 	 * @return string
 	 */
 	public static function home_document_title( string $title ): string {
@@ -367,7 +367,7 @@ final class Theme {
 	}
 
 	/**
-	 * Print admin-configured head code on public front-end pages.
+	 * 在公开的前台页面输出后台配置的 head 代码。
 	 *
 	 * @return void
 	 */
@@ -377,12 +377,12 @@ final class Theme {
 		}
 		$code = (string) Settings::get( 'head_code', '' );
 		if ( '' !== trim( $code ) ) {
-			echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- admin-only custom head snippet.
+			echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 仅管理员可配置的自定义 head 代码片段。
 		}
 	}
 
 	/**
-	 * Print admin-configured footer code on public front-end pages.
+	 * 在公开的前台页面输出后台配置的页脚代码。
 	 *
 	 * @return void
 	 */
@@ -392,15 +392,15 @@ final class Theme {
 		}
 		$code = (string) Settings::get( 'footer_code', '' );
 		if ( '' !== trim( $code ) ) {
-			echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- admin-only custom footer snippet.
+			echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 仅管理员可配置的自定义页脚代码片段。
 		}
 	}
 
 	/**
-	 * Enforce global "启用文章评论区" toggle at WordPress core level.
+	 * 在 WordPress 核心层强制执行全局「启用文章评论区」开关。
 	 *
-	 * @param bool $open    Current open state.
-	 * @param int  $post_id Post ID.
+	 * @param bool $open    当前开启状态。
+	 * @param int  $post_id 文章 ID。
 	 * @return bool
 	 */
 	public static function filter_comments_open( bool $open, $post_id ): bool {
@@ -411,9 +411,9 @@ final class Theme {
 	}
 
 	/**
-	 * Block direct POST submissions to wp-comments-post.php when comments are disabled.
+	 * 评论功能关闭时，拦截直接向 wp-comments-post.php 发起的 POST 提交。
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int $post_id 文章 ID。
 	 * @return void
 	 */
 	public static function block_comment_submission( int $post_id ): void {
@@ -423,10 +423,10 @@ final class Theme {
 	}
 
 	/**
-	 * Block WP REST API comment submissions when comments are disabled.
+	 * 评论功能关闭时，拦截通过 WP REST API 提交的评论。
 	 *
-	 * @param array|\WP_Error  $prepared_comment Prepared comment array.
-	 * @param \WP_REST_Request $request          REST request.
+	 * @param array|\WP_Error  $prepared_comment 预处理后的评论数组。
+	 * @param \WP_REST_Request $request          REST 请求。
 	 * @return array|\WP_Error
 	 */
 	public static function block_rest_comment( $prepared_comment, $request ) {
@@ -437,9 +437,9 @@ final class Theme {
 	}
 
 	/**
-	 * Optionally rename uploaded filenames to safe timestamped hashes.
+	 * 可选地将上传文件名重命名为带时间戳的安全哈希值。
 	 *
-	 * @param array $file Upload array.
+	 * @param array $file 上传数组。
 	 * @return array
 	 */
 	public static function rename_upload_file( array $file ): array {

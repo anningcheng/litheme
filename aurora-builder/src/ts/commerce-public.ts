@@ -1,19 +1,19 @@
 import type { svg as QrSvg } from './qrcode'
 
 /**
- * Public storefront behaviour: lazy QR rendering, payment status polling,
- * copy buttons and the product quantity stepper.
+ * 商城前台公开行为：按需渲染二维码、轮询支付状态、
+ * 复制按钮以及商品数量步进器。
  *
- * DOM contract shared with templates/commerce/*.php:
- * - [data-lt-qr]            QR text in the attribute (or as its textContent); rendered in place.
- * - [data-lt-pay-poll]      Poll container with data-status-url, data-success-url, data-order-no.
- *   [data-lt-pay-status]    Optional live region receiving status text.
- *   [data-lt-pay-check]     Optional button triggering an immediate check.
- *   [data-lt-pay-poll-hint] Optional waiting text.
- * - [data-lt-copy]           Copy the attribute value.
- * - [data-lt-copy-target]    Copy the value/text of a CSS selector target.
- * - [data-ltc-qty]           +/- buttons inside [data-ltc-qty-group].
- * Events: lt:render-qr rescans QR containers.
+ * 与 templates/commerce/*.php 共享的 DOM 约定：
+ * - [data-lt-qr]            二维码文本位于该属性中（或其 textContent 中）；在原位置渲染。
+ * - [data-lt-pay-poll]      轮询容器，带有 data-status-url、data-success-url、data-order-no。
+ *   [data-lt-pay-status]    可选的实时播报区域，用于接收状态文本。
+ *   [data-lt-pay-check]     可选按钮，用于立即触发一次检查。
+ *   [data-lt-pay-poll-hint] 可选的等待提示文本。
+ * - [data-lt-copy]           复制该属性的值。
+ * - [data-lt-copy-target]    复制 CSS 选择器所指向目标的值/文本。
+ * - [data-ltc-qty]           [data-ltc-qty-group] 内的 +/- 按钮。
+ * 事件：lt:render-qr 会重新扫描二维码容器。
  */
 
 type QrModule = { svg: typeof QrSvg }
@@ -58,7 +58,7 @@ const loadQr: QrLoader = () => {
 const qrTexts = new WeakMap<HTMLElement, string>()
 const qrBusy = new WeakSet<HTMLElement>()
 
-/** Render an SVG QR code inside `el`. Repeated calls with the same text are ignored. */
+/** 在 `el` 内渲染 SVG 二维码。使用相同文本的重复调用会被忽略。 */
 async function renderQR(el: HTMLElement, text: string): Promise<void> {
   const value = (text || '').trim()
   if (!value) {
@@ -73,7 +73,7 @@ async function renderQR(el: HTMLElement, text: string): Promise<void> {
   el.setAttribute('data-lt-qr-state', QR_STATE_LOADING)
   try {
     const { svg } = await loadQr()
-    // A newer render may have replaced the text while the chunk was loading.
+    // 分包加载期间，更新的渲染可能已经替换了文本。
     if (qrTexts.get(el) !== value) return
     el.innerHTML = svg(value)
     el.setAttribute('data-lt-qr-state', QR_STATE_READY)
@@ -92,14 +92,14 @@ function scanQR(): void {
     const attribute = el.getAttribute('data-lt-qr')?.trim() || ''
     const text = attribute || qrTexts.get(el) || el.textContent?.trim() || ''
     if (!text) return
-    // Keep the original text available after the element content becomes an SVG.
+    // 元素内容变为 SVG 后，仍保留原始文本可供使用。
     if (!qrTexts.has(el)) qrTexts.set(el, text)
     if (el.getAttribute('data-lt-qr-state') === QR_STATE_READY && qrTexts.get(el) === text) return
     void renderQR(el, text)
   })
 }
 
-/* ------------------------------------------------------------------ Polling */
+/* ------------------------------------------------------------------ 轮询 */
 
 const pollers = new Set<ActivePoller>()
 const pollInitialized = new WeakSet<HTMLElement>()
@@ -240,7 +240,7 @@ function startPoller(el: HTMLElement): void {
       pollers.delete(poller)
       return
     }
-    // Background tabs do not need to poll as often.
+    // 后台标签页不需要那么频繁地轮询。
     if (document.hidden) return
     void check(false)
   }, POLL_INTERVAL)
@@ -253,7 +253,7 @@ function checkPayments(): void {
   pollers.forEach((poller) => poller.check())
 }
 
-/* ------------------------------------------------------------------ Copy */
+/* ------------------------------------------------------------------ 复制 */
 
 const copyOriginal = new WeakMap<HTMLElement, string>()
 const copyTimers = new WeakMap<HTMLElement, number>()
@@ -265,7 +265,7 @@ async function copyText(text: string): Promise<boolean> {
       return true
     }
   } catch {
-    // Insecure contexts or denied permission fall through to the selection method.
+    // 非安全上下文或权限被拒绝时，回退到选中文本的复制方法。
   }
   try {
     const holder = document.querySelector('dialog[open]') || document.body
@@ -325,7 +325,7 @@ function copyValue(button: HTMLElement): string {
   return target?.textContent || ''
 }
 
-/* ------------------------------------------------------------------ Events */
+/* ------------------------------------------------------------------ 事件 */
 
 function init(): void {
   scanQR()

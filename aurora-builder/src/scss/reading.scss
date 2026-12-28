@@ -1,4 +1,4 @@
-// Share the paper surface, but keep a whole list together unless the reader selected the grid.
+// 共享纸质表面，但除非读者选择了网格视图，否则保持整个列表为一个整体。
 @mixin paper {
   background: var(--lt-surface);
   border: var(--lt-panel-border);

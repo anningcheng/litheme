@@ -1,4 +1,4 @@
-/* Site header, navigation, search dialog and footer. */
+/* 站点页头、导航、搜索对话框与页脚。 */
 
 body {
   --lt-topbar: 0px;
@@ -9,7 +9,7 @@ body {
   --lt-header-offset: 16px;
 }
 
-/* ---------------------------------------------------------- Announcement */
+/* ---------------------------------------------------------- 公告 */
 .top-news {
   position: relative;
   padding: 0.55em 48px;
@@ -30,7 +30,7 @@ body {
   opacity: 1;
 }
 
-/* ---------------------------------------------------------------- Header */
+/* ---------------------------------------------------------------- 页头 */
 .header {
   --hd-ink: var(--lt-ink);
   --hd-line: #16335a14;
@@ -72,7 +72,7 @@ body {
   box-shadow: 0 8px 30px #0e274a1a;
 }
 
-/* Bar layout: the panel spans the page, its rows stay on the content grid. */
+/* 条状布局：面板横跨页面，其各行仍对齐内容网格。 */
 body:not(.lt-header-floating) .header-panel {
   width: 100%;
   padding-inline: var(--lt-edge);
@@ -81,7 +81,7 @@ body:not(.lt-header-floating) .header-panel.container {
   padding-inline: max(var(--lt-edge), (100% - var(--lt-container)) / 2);
 }
 
-/* Floating layout: a frosted card above the first section or page banner. */
+/* 浮动布局：悬浮在首个区块或页面横幅上方的毛玻璃卡片。 */
 .lt-header-floating .header {
   padding-top: var(--lt-header-offset);
 }
@@ -112,7 +112,7 @@ body:not(.lt-header-floating) .header-panel.container {
   padding-top: 52px;
 }
 
-/* Transparent header over a dark first section or merged banner. */
+/* 覆盖在深色首个区块或合并横幅上的透明页头。 */
 :is(.lt-overlay, .abs) .header {
   margin-bottom: calc(-1 * var(--lt-header-total));
 }
@@ -135,7 +135,7 @@ body:not(.lt-header-floating) .header-panel.container {
   background: #ffffff14;
 }
 
-/* ----------------------------------------------------------- Utility bar */
+/* ----------------------------------------------------------- 辅助栏 */
 .topbar {
   display: none;
 }
@@ -174,7 +174,7 @@ body:not(.lt-header-floating) .header-panel.container {
   pointer-events: none;
 }
 
-/* ----------------------------------------------------------------- Brand */
+/* ----------------------------------------------------------------- 品牌 */
 .logo {
   flex: 0 1 auto;
   min-width: 0;
@@ -213,7 +213,7 @@ body:not(.lt-header-floating) .header-panel.container {
   display: none;
 }
 
-/* --------------------------------------------------------------- Actions */
+/* --------------------------------------------------------------- 操作区 */
 .navbar-action {
   display: flex;
   flex: none;
@@ -282,7 +282,7 @@ body:not(.lt-header-floating) .header-panel.container {
     visibility: hidden;
   }
 }
-// Keep icons and the panel legible together while the appearance changes.
+// 在外观切换时，让图标与面板都保持清晰可辨。
 html[data-lt-theme] .header-panel {
   transition-property: box-shadow, border-color, margin;
 }
@@ -384,7 +384,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
   stroke-linecap: round;
 }
 
-/* ------------------------------------------------------------------ Menu */
+/* ------------------------------------------------------------------ 菜单 */
 .navbar-menu {
   flex: 1;
   min-width: 0;
@@ -488,7 +488,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
     padding-block: 0;
   }
 
-  /* 1 bottom line, 2 top line, 3 pill */
+  /* 1 底部线条，2 顶部线条，3 胶囊 */
   :is(.menu-hover-style-1, .menu-hover-style-2) > li:not(.adv-style-btn) > a::before {
     content: '';
     position: absolute;
@@ -561,7 +561,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
     visibility: visible;
     transform: none;
   }
-  /* Keeps the menu open while the pointer crosses the gap. */
+  /* 指针穿过间隙时保持菜单展开。 */
   .main-menu > li > .dropdown-menu::before {
     content: '';
     position: absolute;
@@ -623,7 +623,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
     border-radius: 6px;
   }
 
-  /* Mega menus 1-5 */
+  /* 大型菜单 1-5 */
   .main-menu
     > li:is(
       .menu-item-style-1,
@@ -699,7 +699,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
   }
 }
 
-/* ---------------------------------------------------------- Mobile drawer */
+/* ---------------------------------------------------------- 移动端抽屉 */
 @media (max-width: 1024px) {
   .lt-header-floating {
     --lt-header-offset: 10px;
@@ -845,7 +845,7 @@ html[data-lt-theme='dark'] .lt-appearance summary svg:first-child {
   }
 }
 
-/* ---------------------------------------------------------------- Search */
+/* ---------------------------------------------------------------- 搜索 */
 dialog.lt-search {
   width: min(620px, 100% - 32px);
   margin: 16vh auto auto;
@@ -924,7 +924,7 @@ dialog.lt-search .search-form button {
   color: var(--lt-primary);
 }
 
-/* ---------------------------------------------------------------- Footer */
+/* ---------------------------------------------------------------- 页脚 */
 .footer {
   --ft-title: #14253d;
   --ft-line: #e6ecf4;

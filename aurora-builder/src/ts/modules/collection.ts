@@ -1,6 +1,6 @@
 const loading = new WeakMap<HTMLElement, AbortController>()
 
-// Reuse the public page's rendering and access rules. Links also work on their own.
+// 复用公开页面的渲染和访问规则。这些链接单独使用时也能正常工作。
 document.addEventListener('click', async (event) => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   if (!(event.target instanceof Element)) return
@@ -25,7 +25,7 @@ document.addEventListener('click', async (event) => {
     const next = page.content.getElementById(node.id)
     if (!next?.querySelector(':scope > .lt-feed-head')) throw new Error('列表不可用')
 
-    // The footer sprite only contains icons used in the initial query.
+    // 页脚图标精灵只包含初始查询中用到的图标。
     next.querySelectorAll<SVGUseElement>('use[href^="#lt-svg-"]').forEach((use) => {
       const id = use.getAttribute('href')!.slice(1)
       if (document.getElementById(id)) return

@@ -1,6 +1,6 @@
-/* Slim scrollbars for the builder and settings screens, including drawers and
-   modals teleported to <body>. The canvas iframe has the same rules in the
-   theme's assets/css/preview.css. */
+/* 用于搭建器和设置页面的纤细滚动条，也包括传送到 <body> 的抽屉与
+   弹窗。画布 iframe 在主题的 assets/css/preview.css 中
+   使用相同的规则。 */
 ::-webkit-scrollbar {
 	width: 10px;
 	height: 10px;
@@ -32,7 +32,7 @@
 	background-color: #2563eb;
 }
 
-/* Firefox only: in Chromium these properties would switch the rules above off. */
+/* 仅限 Firefox：在 Chromium 中，这些属性会使上面的规则失效。 */
 @supports not selector(::-webkit-scrollbar) {
 	* {
 		scrollbar-width: thin;

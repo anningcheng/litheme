@@ -1,6 +1,6 @@
 <?php
 /**
- * Shop navigation shared by the shop index and product detail pages.
+ * 商城首页和商品详情页共用的商城导航。
  *
  * @package Litheme
  */

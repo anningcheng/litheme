@@ -1,6 +1,6 @@
 <?php
 /**
- * Shop index: products and membership plans.
+ * 商城首页：商品与会员方案。
  *
  * @package Litheme
  */

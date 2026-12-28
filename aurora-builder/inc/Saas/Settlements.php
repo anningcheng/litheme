@@ -1,11 +1,11 @@
 <?php
 /**
- * Landing Page In-Page Checkout Orders & Creator Wallet Settlements.
+ * 落地页页内收款订单与创作者钱包结算。
  *
- * Bridges Landing Page CheckoutEmbed modules directly onto the host site's
- * enabled Commerce payment gateways (WeChat, Alipay, Hupijiao, Epay, PayPal,
- * Stripe, Wallet), computes platform commission by membership tier, and
- * credits net creator income atomically into Commerce\Wallet for withdrawal.
+ * 将落地页 CheckoutEmbed 模块直接桥接到宿主站点
+ * 已启用的 Commerce 支付网关（WeChat、Alipay、Hupijiao、Epay、PayPal、
+ * Stripe、Wallet），按会员等级计算平台佣金，并
+ * 将创作者净收入以原子操作计入 Commerce\Wallet 供提现。
  *
  * @package Litheme\Saas
  */
@@ -22,6 +22,7 @@ use Litheme\Core\Notifications;
 use Litheme\Core\Settings;
 use Litheme\Core\Tree;
 use Litheme\Modules\Conversion\CheckoutEmbedModule;
+use Litheme\Saas\Settlements\SettlementRepository;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -29,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
 final class Settlements {
 
 	public static function boot(): void {
-		// Disabling new checkouts must not strand payments or refunds for existing orders.
+		// 停用新的收款不得使既有订单的支付或退款无法继续处理。
 		add_action( 'lt_order_paid', array( self::class, 'on_order_paid' ), 10, 2 );
 		add_action( 'lt_order_paid', array( self::class, 'send_receipt' ), 20, 2 );
 		add_action( 'lt_order_refunded', array( self::class, 'on_order_refunded' ), 10, 3 );
@@ -40,7 +41,7 @@ final class Settlements {
 	}
 
 	/**
-	 * Public list of currently enabled host-site payment gateways.
+	 * 宿主站点当前已启用支付网关的公开列表。
 	 */
 	public static function available_payment_methods(): array {
 		$enabled = Config::payments_enabled();
@@ -59,8 +60,8 @@ final class Settlements {
 	}
 
 	/**
-	 * Create a standard Commerce order for a CheckoutEmbed module on a published landing page.
-	 * Price and delivery details are ALWAYS loaded from the server-side module tree (never trusted from client).
+	 * 为已发布落地页上的 CheckoutEmbed 模块创建标准 Commerce 订单。
+	 * 价格和交付详情始终从服务端模块树加载（绝不信任客户端数据）。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -103,7 +104,7 @@ final class Settlements {
 			return new WP_Error( 'lt_invalid_checkout', '无效的页面版本。', array( 'status' => 400 ) );
 		}
 
-		// The editable tree can contain unreviewed changes or differ from a rolled-back release.
+		// 可编辑的模块树可能包含未经审核的改动，或与已回滚的发布版本不一致。
 		$publisher_id = 0;
 		$tree = StaticCompiler::published_tree( $landing, $locale, $variant_key, $publisher_id );
 		if ( null === $tree ) {
@@ -190,8 +191,8 @@ final class Settlements {
 			return new WP_Error( 'lt_landing_unavailable', '当前商品暂不可购买。', array( 'status' => 409 ) );
 		}
 		$card_id = (int) ( $s['cardProductId'] ?? 0 );
-		// Inventory belongs to the host site. Neither a tenant approved by an admin
-		// nor a non-admin editor in the site's workspace can grant access on their own.
+		// 库存属于宿主站点。无论是经管理员批准的租户，
+		// 还是站点工作空间内的非管理员编辑，都无权自行授予访问权限。
 		if ( $card_id && ( ! user_can( $creator_id, 'manage_options' ) || ! user_can( $publisher_id, 'manage_options' ) ) ) {
 			return new WP_Error( 'lt_invalid_card_pool', '该卡密商品尚未获授权，请联系站长。', array( 'status' => 403 ) );
 		}
@@ -234,7 +235,7 @@ final class Settlements {
 		);
 	}
 
-	/** The payment transition emits lt_order_paid once, after the order and its cards are committed. */
+	/** 支付状态流转会在订单及其卡密提交完成后仅触发一次 lt_order_paid。 */
 	public static function send_receipt( int $order_id, array $order ): void {
 		if ( 'landing' !== $order['item_type'] || 'paid' !== $order['status'] || ! is_email( $order['buyer_email'] ) ) {
 			return;
@@ -255,20 +256,20 @@ final class Settlements {
 				$body .= '<p><a href="' . $url . '">' . ( $en ? 'Download / Access purchase' : '获取已购内容' ) . '</a></p>';
 			}
 		}
-		// Keep card credentials on the authorized order page, out of mail bodies and mail logs.
+		// 将卡密凭证保留在授权的订单页面中，不要写入邮件正文和邮件日志。
 		$body .= '<p><a href="' . esc_url( Orders::success_url( $order ) ) . '">'
 			. ( $en ? 'View order and delivery' : '查看订单及交付信息' ) . '</a></p>';
 		try {
 			$sent = wp_mail( $order['buyer_email'], $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
 		} catch ( \Throwable $e ) {
-			// A mail plugin failure must not make a committed wallet payment appear to have failed.
+			// 邮件插件失败不得让已提交的钱包支付看起来像是失败了。
 			$sent = false;
 		}
 		Orders::refresh_meta( $order_id, array( 'delivery_email_status' => $sent ? 'sent' : 'failed' ) );
 	}
 
 	/**
-	 * Handle paid landing orders: create settlement record & credit creator wallet (immediately or after T+N hold).
+	 * 处理已支付的落地页订单：创建分账记录并将款项计入创作者钱包（立即入账，或在 T+N 冻结期后入账）。
 	 */
 	public static function on_order_paid( int $order_id, array $order ): void {
 		if ( 'landing' !== (string) ( $order['item_type'] ?? '' ) ) {
@@ -294,7 +295,7 @@ final class Settlements {
 		$now       = Config::now();
 		$settle_at = $hold_days > 0 ? gmdate( 'Y-m-d H:i:s', time() + $hold_days * DAY_IN_SECONDS ) : $now;
 
-		$tbl    = Config::table( 'settlements' );
+		$tbl    = SettlementRepository::table();
 		$orders = Db::table( 'orders' );
 		$insert = $wpdb->prepare(
 				"INSERT INTO {$tbl}
@@ -325,7 +326,7 @@ final class Settlements {
 			return;
 		}
 
-		// Attribute conversion to landing page analytics.
+		// 将转化归因到落地页分析数据。
 		if ( $landing_id > 0 ) {
 			Analytics::record_beacon(
 				array(
@@ -353,11 +354,11 @@ final class Settlements {
 	}
 
 	/**
-	 * Settle all matured pending creator settlements into Commerce\Wallet.
+	 * 把所有已到期的待结算创作者分账全部结算至 Commerce\Wallet。
 	 */
 	public static function settle_due(): int {
 		global $wpdb;
-		$tbl = Config::table( 'settlements' );
+		$tbl = SettlementRepository::table();
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
 			return 0;
 		}
@@ -378,10 +379,10 @@ final class Settlements {
 
 	public static function settle_one( int $settlement_id ): bool {
 		global $wpdb;
-		$tbl    = Config::table( 'settlements' );
+		$tbl    = SettlementRepository::table();
 		$orders = Db::table( 'orders' );
 		try {
-			// Lock the order first, as in on_order_paid. The wallet write and status must commit together.
+			// 先锁定订单，与 on_order_paid 中一致。钱包写入与状态更新必须一起提交。
 			$row = Db::tx( static function () use ( $wpdb, $tbl, $orders, $settlement_id ) {
 				$order_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT order_id FROM {$tbl} WHERE id = %d", $settlement_id ) );
 				$status   = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$orders} WHERE id = %d FOR UPDATE", $order_id ) );
@@ -427,10 +428,10 @@ final class Settlements {
 		self::reverse_settlement( $order_id, $reason );
 	}
 
-	/** Also used by the administrator when the creator has replenished a short balance. */
+	/** 当创作者已补足短缺余额时，管理员也会使用该功能。 */
 	public static function reverse_settlement( int $order_id, string $reason ): string|WP_Error {
 		global $wpdb;
-		$tbl    = Config::table( 'settlements' );
+		$tbl    = SettlementRepository::table();
 		$orders = Db::table( 'orders' );
 		try {
 			$result = Db::tx( static function () use ( $wpdb, $tbl, $orders, $order_id, $reason ) {
@@ -458,7 +459,7 @@ final class Settlements {
 					return new WP_Error( 'lt_clawback_pending', '扣回未成功，请核对钱包余额及流水。' );
 				}
 				$fields = array( 'status' => $next );
-				// A site may disable SaaS before updating the schema for historical orders.
+				// 站点可能在为历史订单更新数据库结构之前就停用了 SaaS。
 				if ( Installer::ready() && empty( $row->refunded_at ) ) {
 					$fields['refunded_at'] = $order->updated_at;
 				}
@@ -488,46 +489,26 @@ final class Settlements {
 	}
 
 	/**
-	 * Sum of unresolved refund clawbacks owed by a creator (blocks new withdrawals until cleared).
+	 * 创作者尚未清偿的退款追回款合计（清偿前会阻止新的提现）。
 	 */
 	public static function clawback_pending_for_user( int $user_id ): int {
-		global $wpdb;
-		if ( $user_id <= 0 ) {
-			return 0;
-		}
-		$tbl = Config::table( 'settlements' );
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
-			return 0;
-		}
-		return (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT COALESCE(SUM(net_amount), 0) FROM {$tbl} WHERE creator_user_id = %d AND status = 'clawback_pending'", $user_id )
-		);
+		return SettlementRepository::clawback_pending_for_user( $user_id );
 	}
 
 	public static function pending_for_user( int $user_id ): int {
-		global $wpdb;
-		if ( $user_id <= 0 ) {
-			return 0;
-		}
-		$tbl = Config::table( 'settlements' );
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
-			return 0;
-		}
-		return (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT COALESCE(SUM(net_amount), 0) FROM {$tbl} WHERE creator_user_id = %d AND status = 'pending'", $user_id )
-		);
+		return SettlementRepository::pending_for_user( $user_id );
 	}
 
-	/** Group by event month in the site's timezone. A later refund must not rewrite the original sale. */
+	/** 按站点时区以事件月份分组。后续退款不得改写原始销售记录。 */
 	public static function monthly_statement( int $workspace_id, string $month ): string|WP_Error {
 		global $wpdb;
 		$start = new \DateTimeImmutable( $month . '-01 00:00:00', wp_timezone() );
 		$from  = gmdate( 'Y-m-d H:i:s', $start->getTimestamp() );
 		$until = gmdate( 'Y-m-d H:i:s', $start->modify( '+1 month' )->getTimestamp() );
-		$tbl   = Config::table( 'settlements' );
+		$tbl   = SettlementRepository::table();
 		$logs  = Db::table( 'wallet_log' );
 		$orders = Db::table( 'orders' );
-		// Older settlement rows have no refund timestamp. The refund transition updated the order.
+		// 较早的分账记录没有退款时间戳。退款状态流转更新的是订单。
 		$rows = $wpdb->get_results( $wpdb->prepare(
 			"SELECT landing_id, SUM(sales) AS sales, SUM(gross) AS gross, SUM(fee) AS fee,
 			        SUM(refund) AS refund, SUM(fee_refund) AS fee_refund, SUM(debit) AS debit
@@ -571,12 +552,12 @@ final class Settlements {
 	}
 
 	/**
-	 * Creator earnings & settlement dashboard DTO for the Studio console.
+	 * 供 Studio 工作台使用的创作者收益与结算看板 DTO。
 	 */
 	public static function overview( int $workspace_id, int $user_id ): array {
 		global $wpdb;
 		self::settle_due();
-		$tbl = Config::table( 'settlements' );
+		$tbl = SettlementRepository::table();
 		$ws  = Workspaces::get( $workspace_id );
 		$owner_id = $ws ? (int) $ws['ownerUserId'] : $user_id;
 

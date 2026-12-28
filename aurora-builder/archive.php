@@ -1,6 +1,6 @@
 <?php
 /**
- * General archive template (Module style).
+ * 通用归档模板（模块风格）。
  *
  * @package Litheme
  */

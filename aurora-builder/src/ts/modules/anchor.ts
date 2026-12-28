@@ -15,8 +15,8 @@ function update() {
       if (!preview && link.hidden !== !rect) link.hidden = !rect
       if (!rect || !target) continue
       visible = true
-      // Builder anchors are one-pixel markers. Compare their actual landing positions
-      // so jumping over a marker or scrolling back up still selects the right section.
+      // 搭建器锚点是单像素标记。比较它们实际的滚动停靠位置，
+      // 这样跳过某个标记或向上回滚时仍能选中正确的区块。
       const margin = parseFloat(getComputedStyle(target).scrollMarginTop)
       if ((atEnd || rect.top <= margin + 1) && rect.top > nearest) {
         nearest = rect.top
@@ -34,7 +34,7 @@ function update() {
     previous?.removeAttribute('aria-current')
     if (!current) continue
     current.setAttribute('aria-current', 'location')
-    // Scroll only the navigation itself, never the page.
+    // 只滚动导航自身，绝不滚动页面。
     if (nav.scrollWidth > nav.clientWidth) {
       nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2
     }

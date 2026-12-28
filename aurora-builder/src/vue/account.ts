@@ -85,8 +85,8 @@ export function avatarFileError(file: File): string {
 
 export function mount(host: HTMLElement, data: HTMLElement, loadEditor: EditorLoader) {
   const initial: AuthView | MemberView = JSON.parse(data.textContent!)
-  // Hand off edits made while the page chunk was loading. Leave an active password
-  // form in place so the browser keeps control of autofilled credentials.
+  // 交接页面分包加载期间所做的编辑。保留当前激活的密码表单，
+  // 让浏览器继续掌控自动填充的凭据。
   const inputs = Array.from(
     host.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=hidden]), textarea'),
   )

@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 
-/** Loaded by the share dialog on the first WeChat share. */
+/** 由分享对话框在首次微信分享时加载。 */
 export function svg(text: string): string {
   const code = qrcode(0, 'M')
   code.addData(text)

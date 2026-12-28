@@ -1,6 +1,6 @@
 /**
- * Litheme Commerce Operations admin interactions.
- * Vanilla JS only: clipboard copy, confirmations, submit guard and delivery toggles.
+ * Litheme 商城运营管理后台交互。
+ * 仅使用原生 JS：剪贴板复制、确认提示、提交防护与交付开关。
  */
 ( function () {
 	'use strict';

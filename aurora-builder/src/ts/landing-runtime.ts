@@ -1,6 +1,6 @@
 /**
- * Ultra-lean runtime bundle dedicated to published SaaS landing pages.
- * Excludes WordPress blog, docs, products, account and admin scripts.
+ * 专用于已发布 SaaS 落地页的超精简运行时包。
+ * 不包含 WordPress 博客、文档、商品、账户及后台脚本。
  */
 import '../scss/landing.scss'
 import './appearance'
@@ -15,7 +15,7 @@ import './modules/typewriter'
 import './modules/video'
 import './modules/conversion'
 
-// Capture first-touch UTM attribution and send lightweight Beacon events when configured.
+// 记录首次触达的 UTM 归因，并在已配置时发送轻量级 Beacon 埋点事件。
 (() => {
   const root = document.documentElement
   const landingId = root.dataset.ltLandingId || ''

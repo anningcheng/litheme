@@ -21,8 +21,8 @@ import './ts/commerce-public'
 const account = document.getElementById('lt-account-root')
 const initial = document.getElementById('lt-account-view')
 if (account && initial?.textContent) {
-  // Keep both dynamic imports here. A chunk importing main.js without WordPress's
-  // ?ver= suffix would run the public entry and register page handlers twice.
+  // 将两个动态导入都保留在这里。若某个分包在导入 main.js 时缺少 WordPress 的
+  // ?ver= 后缀，就会执行公共入口，并重复注册页面处理器。
   const loadEditor = () => import('./vue/AvatarCropper.vue')
   import('./vue/account')
     .then(({ mount }) => mount(account, initial, loadEditor))

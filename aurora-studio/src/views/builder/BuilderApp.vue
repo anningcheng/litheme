@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * Litheme Studio — Visual Page Builder View
+ * Litheme Studio — 可视化页面搭建视图
  *
- * Minimalist Blue & White workbench:
- *  - Spacious 56px borderless-group topbar (no nested box-in-box clutter)
- *  - Litheme logo + clean page title + semantic primary actions
- *  - Slide-out Left Drawers (Module Library / Section Presets / Page Outline)
- *  - Slide-out Right Drawers (Module Inspector / Page Settings)
- *  - Zero-reload Clean Preview, 0ms Move/Delete, Incremental Subtree Insert
+ * 极简蓝白工作台：
+ *  - 宽裕的 56px 无边框分组顶栏（避免层层嵌套的盒中盒视觉杂乱）
+ *  - Litheme 标志 + 简洁页面标题 + 语义明确的主要操作
+ *  - 可滑出的左侧抽屉（模块库 / 区块预设 / 页面大纲）
+ *  - 可滑出的右侧抽屉（模块属性面板 / 页面设置）
+ *  - 零刷新的干净预览、0ms 移动/删除、增量插入子树
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NButton, NTabs, NTab, NTooltip, NDivider, useMessage } from 'naive-ui'
@@ -102,7 +102,7 @@ const insertAfterLabel = computed(() => {
     const def = store.schema.find((d) => d.id === node.type)
     return def?.label || node.type
   }
-  // Walk to find node type label
+  // 遍历树以查找节点类型的标签
   const findType = (list: ModuleNode[]): string => {
     for (const item of list) {
       if (item.id === insertAfterNodeId.value) {
@@ -503,7 +503,7 @@ function onPublish(): void {
 }
 
 async function publishPage(): Promise<void> {
-  // The canvas shows unsaved header/footer edits, so publishing includes them.
+  // 画布已显示尚未保存的页眉/页脚修改，因此发布时一并保存它们。
   if (!isLandingMode.value && settingsStore.dirty) {
     try {
       await settingsStore.save()

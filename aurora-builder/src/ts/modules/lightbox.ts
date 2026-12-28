@@ -7,10 +7,10 @@ document.addEventListener('click', (event) => {
   if (!link) {
     if (!postLightbox) return
     const image = event.target.closest<HTMLImageElement>('.entry-content img:not(.wp-smiley)')
-    // Core's "expand on click" images open their own overlay.
+    // 核心的“点击展开”图片会打开自己的遮罩层。
     if (!image || image.closest('.wp-lightbox-container')) return
     link = image.closest('a') || image
-    // Images linked to a page keep their link; links to an image file open here.
+    // 链接到页面的图片保留原有链接；指向图片文件的链接则在此打开。
     if (
       link instanceof HTMLAnchorElement &&
       !/\.(jpe?g|png|webp|gif|avif)$/i.test(new URL(link.href, location.href).pathname)
@@ -21,7 +21,7 @@ document.addEventListener('click', (event) => {
   const dialog = document.createElement('dialog')
   const img = new Image()
   const close = document.createElement('button')
-  // Without a link, take the widest candidate rather than the size in the text.
+  // 没有链接时，取最宽的候选资源，而不是文本中标注的尺寸。
   const source = link instanceof HTMLImageElement ? link : link.querySelector('img')
   const largest = (source?.srcset || '')
     .split(', ')

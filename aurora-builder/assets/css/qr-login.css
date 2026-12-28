@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Litheme · auth & social surfaces
-   Shared static stylesheet (handle: lt-qr-login) for:
-   1. the QR login panel (通用扫码 / 微信公众号)
-   2. the ?lt_qr= confirmation page
-   3. the author archive (author.php)
-   Uses the theme tokens so light/dark modes follow the site settings.
+   Litheme · 认证与社交界面
+   共享静态样式表（handle: lt-qr-login），用于：
+   1. 扫码登录面板（通用扫码 / 微信公众号）
+   2. ?lt_qr= 确认页面
+   3. 作者归档页（author.php）
+   使用主题变量，使浅色/深色模式跟随站点设置。
    ========================================================================== */
 
 .lt-qr-auth,
@@ -18,7 +18,7 @@
 	--lt-social-xl: var(--lt-border-radius-xl, 18px);
 }
 
-/* Shared button treatments (scoped, never overriding the global .lt-btn). */
+/* 共享按钮样式（限定作用域，绝不覆盖全局 .lt-btn）。 */
 .lt-qr .lt-btn,
 .lt-author .lt-btn,
 .lt-qr-confirm .lt-btn {
@@ -67,7 +67,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   1. QR login panel
+   1. 扫码登录面板
    -------------------------------------------------------------------------- */
 
 .lt-qr-auth {
@@ -83,7 +83,7 @@
 	color: var(--lt-ink, #172c45);
 }
 
-/* When the account page supplies its own auth card, avoid a nested card. */
+/* 当账户页面自带认证卡片时，避免出现嵌套卡片。 */
 .lt-account-auth .lt-qr-auth,
 .lt-account-page .lt-account-auth .lt-qr-auth {
 	margin: 0 auto;
@@ -184,7 +184,7 @@
 	overflow: hidden;
 }
 
-/* Keep the QR area light in dark mode so the code stays scannable. */
+/* 深色模式下保持二维码区域为浅色，确保二维码仍可正常扫描。 */
 .lt-qr-code svg,
 .lt-qr-code img {
 	display: block;
@@ -335,7 +335,7 @@ html[data-lt-theme='dark'] .lt-qr-status.is-error {
 	text-decoration: underline;
 }
 
-/* Stack when the panel's own width is narrow (e.g. nested in the auth card). */
+/* 面板自身宽度较窄时改为纵向堆叠（例如嵌套在认证卡片中）。 */
 @container (max-width: 600px) {
 	.lt-qr-stage {
 		grid-template-columns: minmax(0, 1fr);
@@ -399,7 +399,7 @@ html[data-lt-theme='dark'] .lt-qr-status.is-error {
 }
 
 /* --------------------------------------------------------------------------
-   2. ?lt_qr= confirmation page
+   2. ?lt_qr= 确认页面
    -------------------------------------------------------------------------- */
 
 .lt-qr-confirm-wrap {
@@ -545,7 +545,7 @@ html[data-lt-theme='dark'] .lt-qr-confirm-alert {
 }
 
 /* --------------------------------------------------------------------------
-   3. Author archive (author.php)
+   3. 作者归档页（author.php）
    -------------------------------------------------------------------------- */
 
 .lt-author-wrap {

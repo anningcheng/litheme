@@ -1,12 +1,12 @@
 /* global LithemeCommerce */
 /**
- * Litheme QR login panel behaviour (vanilla JS, no build step).
+ * Litheme 扫码登录面板行为（原生 JS，无构建步骤）。
  *
- * - POST {rest}            -> create a pending QR login token (generic / wechat)
- * - GET  {status-url}      -> poll; the server sets the auth cookie on confirmation
- * - Generic QR is rendered by window.LithemeCommerce.renderQR (storefront module).
- *   When that renderer is not available we never throw: the panel falls back to a
- *   clickable confirmation / password-login link.
+ * - POST {rest}            -> 创建一个待确认的扫码登录令牌（通用扫码 / 微信）
+ * - GET  {status-url}      -> 轮询；用户确认后由服务端设置认证 Cookie
+ * - 通用扫码由 window.LithemeCommerce.renderQR（商城前台模块）渲染。
+ *   当该渲染器不可用时，我们绝不抛出异常：面板会回退为
+ *   可点击的确认 / 密码登录链接。
  */
 (function () {
 	'use strict';
@@ -248,7 +248,7 @@
 				expire(generation);
 				return;
 			}
-			// Poll less often (and skip requests) while the tab is in the background.
+			// 标签页处于后台时降低轮询频率（并跳过请求）。
 			if (document.hidden) {
 				schedulePoll(generation, 4000);
 				return;
@@ -292,7 +292,7 @@
 						schedulePoll(generation, 2500);
 						return;
 					}
-					// pending (or any unknown non-error state): keep waiting.
+					// pending（或任何未知的非错误状态）：继续等待。
 					state.failures = 0;
 					schedulePoll(generation, 1800);
 				})
@@ -346,7 +346,7 @@
 				return;
 			}
 
-			// Generic QR: the storefront module renders the SVG asynchronously after load.
+			// 通用扫码：商城前台模块会在加载后异步渲染 SVG。
 			setStatus('正在加载二维码组件…');
 			waitForRenderer(1800).then(function (renderer) {
 				if (generation !== state.generation) return;
@@ -364,7 +364,7 @@
 					if (result && typeof result.then === 'function') {
 						result.then(function () {
 							if (generation !== state.generation) return;
-							// The storefront renderer resolves even when it fails internally (it reports via data attribute/text).
+							// 即使内部失败，商城前台渲染器也会正常 resolve（通过 data 属性/文本反馈结果）。
 							if (!codeEl.querySelector('svg, img, canvas')) {
 								clearPolling();
 								state.token = '';
@@ -499,7 +499,7 @@
 			}, 120);
 		});
 
-		// Reflect the initial mode copy for the active tab, then request a QR.
+		// 先为当前激活的标签页显示初始模式的文案，再请求二维码。
 		var initialCopy = MODE_COPY[state.mode];
 		if (descEl && initialCopy) descEl.textContent = initialCopy.desc;
 		if (stepsEl && initialCopy) {

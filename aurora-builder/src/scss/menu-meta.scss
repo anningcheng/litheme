@@ -1,4 +1,4 @@
-/* Litheme — Menu Admin MegaMenu controls */
+/* Litheme — 菜单后台 MegaMenu 控件 */
 .lt-menu-meta {
   clear: both;
   margin: 12px 0 6px;
@@ -107,7 +107,7 @@
   margin: 0 !important;
 }
 
-/* Toggle top-level vs sub-level fields dynamically via WordPress depth classes */
+/* 通过 WordPress 的深度类名动态切换顶级字段与子级字段的显示。 */
 .menu-item-depth-0 .lt-menu-meta__sub-only {
   display: none;
 }

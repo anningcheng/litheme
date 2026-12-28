@@ -3,7 +3,7 @@ namespace Litheme\Core;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Private product requests. Only the dedicated administrator screen displays contact details. */
+/** 私密的产品询价请求。仅专门的管理员页面会显示联系方式。 */
 final class Inquiries {
 	private const TYPE = 'lt_inquiry';
 	private const MENU = 'lt-inquiries';
@@ -57,7 +57,7 @@ final class Inquiries {
 			self::$error = '请确认同意本站使用你的联系方式回复本次询价。';
 			return;
 		}
-		// Keep a short-lived, site-salted rate limit key. Never store the network address in the request.
+		// 使用短期有效、带站点加盐的限流键。绝不在请求中存储网络地址。
 		$key = 'lt_inquiry_' . wp_hash( $_SERVER['REMOTE_ADDR'] ?? '' );
 		if ( get_transient( $key ) ) {
 			self::$error = '刚刚已收到询价，请在一分钟后再提交。';

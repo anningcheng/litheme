@@ -1,6 +1,6 @@
 <?php
 /**
- * Generic commerce notice (errors, missing pages, service unavailable).
+ * 通用商城提示（错误、页面缺失、服务不可用）。
  *
  * @package Litheme
  */

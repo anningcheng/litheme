@@ -1,15 +1,15 @@
 <?php
 /**
- * WeChat Pay v3 Native gateway.
+ * 微信支付 v3 Native 支付网关。
  *
- * - Create: POST /v3/pay/transactions/native, RSA-SHA256 (SHA256withRSA)
- *   request signature using the merchant private key (serial_no = merchant
- *   certificate serial), returns code_url for QR rendering.
- * - Notify: verify `Wechatpay-Signature` over "timestamp\nnonce\nbody\n" with
- *   the configured WeChat Pay platform certificate, then AES-256-GCM decrypt
- *   `resource` with the 32-byte APIv3 key.
- * - verify_return(): Native has no browser return; when called with an
- *   `out_trade_no` it queries GET /v3/pay/transactions/out-trade-no/{no}.
+ * - create()：向 POST /v3/pay/transactions/native 发起请求，使用商户私钥
+ *   进行 RSA-SHA256（SHA256withRSA）请求签名（serial_no = 商户证书序列号），
+ *   返回用于生成二维码的 code_url。
+ * - notify：使用配置的微信支付平台证书校验 `Wechatpay-Signature`
+ *   （签名串为 "timestamp\nnonce\nbody\n"），再用 32 字节的 APIv3 密钥
+ *   对 `resource` 进行 AES-256-GCM 解密。
+ * - verify_return()：Native 支付没有浏览器同步回跳；传入 `out_trade_no` 时，
+ *   会查询 GET /v3/pay/transactions/out-trade-no/{no}。
  *
  * @package Litheme\Commerce
  */
@@ -58,8 +58,8 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * @param array<string,string> $cfg Configuration.
-	 * @return string[] Labels of missing settings.
+	 * @param array<string,string> $cfg 配置。
+	 * @return string[] 缺失配置项的名称列表。
 	 */
 	private function missing_config( array $cfg ): array {
 		$labels  = [
@@ -81,11 +81,11 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * Build the Authorization header for a WeChat Pay v3 API request.
+	 * 构建微信支付 v3 API 请求的 Authorization 请求头。
 	 *
-	 * @param string               $method   HTTP method.
-	 * @param string               $url_path Path including query string, e.g. /v3/pay/transactions/native.
-	 * @param string               $body     Raw request body ('' for GET).
+	 * @param string               $method   HTTP 方法。
+	 * @param string               $url_path 含查询字符串的路径，例如 /v3/pay/transactions/native。
+	 * @param string               $body     原始请求体（GET 请求为空字符串 ''）。
 	 * @return string|WP_Error
 	 */
 	public function authorization( string $method, string $url_path, string $body ): string|WP_Error {
@@ -188,16 +188,16 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	public function verify_notify(): array|WP_Error {
-		$body = file_get_contents( 'php://input' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Raw JSON callback body.
+		$body = file_get_contents( 'php://input' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- 原始 JSON 回调正文。
 		return $this->verify_payload( is_string( $body ) ? $body : '', $this->request_headers() );
 	}
 
 	/**
-	 * Verify a raw callback payload + headers. Public so it can be unit-tested
-	 * without a real HTTP request.
+	 * 校验原始回调载荷与请求头。设为 public 以便在没有真实 HTTP 请求的情况下
+	 * 进行单元测试。
 	 *
-	 * @param string                $body    Raw JSON body.
-	 * @param array<string,string>  $headers Header map (case-insensitive keys accepted).
+	 * @param string                $body    原始 JSON 请求体。
+	 * @param array<string,string>  $headers 请求头映射（键不区分大小写）。
 	 * @return bool|WP_Error
 	 */
 	public function verify_signature( string $body, array $headers ): bool|WP_Error {
@@ -278,7 +278,7 @@ final class WechatPayGateway implements Gateway {
 		return $this->format_result( $txn, 'notify', (string) ( $data['event_type'] ?? '' ), (string) ( $data['id'] ?? '' ) );
 	}
 
-	/** Decrypt the resource only after verifying the raw notification signature. */
+	/** 仅在验证原始通知签名后才解密 `resource` 资源数据。 */
 	public function decrypt_resource( array $data ): array|WP_Error {
 		$cfg = $this->config();
 		$resource = isset( $data['resource'] ) && is_array( $data['resource'] ) ? $data['resource'] : null;
@@ -311,10 +311,10 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * Confirm a payment by querying WeChat (used when a browser return carries
-	 * out_trade_no; Native payments normally rely on notify + status polling).
+	 * 通过查询微信支付确认订单支付结果（用于浏览器回跳携带
+	 * out_trade_no 的场景；Native 支付通常依赖异步通知 + 状态轮询）。
 	 *
-	 * @param array $query Query parameters.
+	 * @param array $query 查询参数。
 	 * @return array|WP_Error
 	 */
 	public function verify_return( array $query ): array|WP_Error {
@@ -364,12 +364,12 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * Validate amount/currency and build the unified result array.
+	 * 校验金额与币种，并构建统一的结果数组。
 	 *
-	 * @param array  $txn        Decrypted transaction or order-query response.
-	 * @param string $source     notify|query.
-	 * @param string $event_type Callback event type.
-	 * @param string $event_id   Callback event id.
+	 * @param array  $txn        解密后的事务数据或订单查询响应。
+	 * @param string $source     notify|query。
+	 * @param string $event_type 回调事件类型。
+	 * @param string $event_id   回调事件 ID。
 	 * @return array|WP_Error
 	 */
 	private function extract_amount( array $txn ): bool|WP_Error {
@@ -388,10 +388,10 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * @param array  $txn        Transaction data.
-	 * @param string $source     notify|query.
-	 * @param string $event_type Event type.
-	 * @param string $event_id   Event id.
+	 * @param array  $txn        事务数据。
+	 * @param string $source     notify|query。
+	 * @param string $event_type 事件类型。
+	 * @param string $event_id   事件 ID。
 	 * @return array
 	 */
 	private function format_result( array $txn, string $source, string $event_type, string $event_id ): array {
@@ -414,7 +414,7 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * Collect callback headers from getallheaders() and/or $_SERVER.
+	 * 收集来自 getallheaders() 和/或 $_SERVER 的回调请求头。
 	 *
 	 * @return array<string,string>
 	 */
@@ -443,10 +443,10 @@ final class WechatPayGateway implements Gateway {
 	}
 
 	/**
-	 * Extract a safe, short message from a WeChat error payload.
+	 * 从微信错误响应载荷中提取安全且简短的消息。
 	 *
-	 * @param array  $json    Decoded response.
-	 * @param string $default Fallback text.
+	 * @param array  $json    解码后的响应。
+	 * @param string $default 回退文本。
 	 * @return string
 	 */
 	private static function remote_message( array $json, string $default ): string {

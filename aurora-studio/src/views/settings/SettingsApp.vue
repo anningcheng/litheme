@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * Litheme Studio — Theme Settings Workspace
+ * Litheme Studio — 主题设置工作空间
  *
- * Original architectural studio layout:
- *  - Sticky top header with brand emblem, live cross-group search, site preview
- *    and save/reset controls
- *  - Left icon-annotated navigation rail across all configuration groups
- *  - Right workspace organizing each group's fields into clean section cards
+ * 沿用原有的工作台架构布局：
+ *  - 吸顶顶部栏，包含品牌标识、实时跨分组搜索、站点预览
+ *    以及保存/重置控件
+ *  - 左侧导航栏带有图标，覆盖所有配置分组
+ *  - 右侧工作空间将各分组的字段整理到整洁的分区卡片中
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 
       <main class="lt-st-canvas">
         <div class="lt-st-canvas__inner">
-          <!-- Cross-group search mode -->
+          <!-- 跨分组搜索模式 -->
           <template v-if="trimmedQuery">
             <div class="lt-st-group-head">
               <div>
@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
             </section>
           </template>
 
-          <!-- Standard grouped section-cards mode -->
+          <!-- 标准的分组分区卡片模式 -->
           <template v-else-if="activeDefinition">
             <div class="lt-st-group-head">
               <div class="lt-st-group-head__lead">

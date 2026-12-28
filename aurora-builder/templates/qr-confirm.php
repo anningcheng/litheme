@@ -1,6 +1,6 @@
 <?php
 /**
- * Standalone `?lt_qr=TOKEN` login confirmation page (rendered for logged-in users).
+ * 独立的 `?lt_qr=TOKEN` 登录确认页面（面向已登录用户渲染）。
  *
  * @package Litheme
  */

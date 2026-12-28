@@ -1,9 +1,9 @@
 /**
- * Conversion & Landing interactive runtime:
- *  - PopupModal triggers (button / delay / scroll / exit-intent + 24h cap)
- *  - StickyShowcase scroll-linked step switcher
- *  - Sticky CTA Bar reveal on scroll
- *  - Viewport scroll-reveal for [data-lt-animate]
+ * 转化与落地页交互运行时：
+ *  - PopupModal 触发方式（按钮 / 延时 / 滚动 / 退出意图 + 24 小时上限）
+ *  - StickyShowcase 与滚动联动的步骤切换器
+ *  - 吸底 CTA 栏滚动时显示
+ *  - 针对 [data-lt-animate] 的视口滚动显现效果
  */
 
 const isPreview = () => document.body.classList.contains('lt-preview-mode')
@@ -385,7 +385,7 @@ function initCheckoutCards(root: ParentNode): void {
         if (deadline && deadline <= now) option.disabled = true
         if (!option.disabled && deadline > now) ticking = true
       }
-      // Do not silently switch a visitor to another price if their offer expires.
+      // 如果访客的优惠已过期，不要悄悄将其切换到其他价格。
       if (initial) sku.selectedIndex = Array.from(sku.options).findIndex(option => !option.disabled)
       const selected = sku.selectedOptions[0]
       const closed = !selected || selected.disabled

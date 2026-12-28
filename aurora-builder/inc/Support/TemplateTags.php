@@ -35,7 +35,7 @@ function litheme_current_view(): string {
 	if ($view === 'list') return 'list';
 	return $view === 'grid' && !is_post_type_archive('lt_product') && !is_tax('lt_product_cat') ? 'grid' : '';
 }
-/** Preserve the current search, category and page when changing only the layout. */
+/** 仅切换布局时，保留当前的搜索、分类和页码。 */
 function litheme_view_switch(array $options, string $active): void {
 	echo '<nav class="lt-view-switch" aria-label="切换列表布局">';
 	foreach ($options as $key => [$icon, $label]) {
@@ -45,14 +45,14 @@ function litheme_view_switch(array $options, string $active): void {
 	}
 	echo '</nav>';
 }
-/** Print the site header or footer; the builder gets a wrapper it can refresh. */
+/** 输出站点页头或页脚；并为搭建器包一层可供刷新的容器。 */
 function litheme_chrome(string $part): void {
 	$preview = \Litheme\Core\Preview::is_active();
 	if ($preview) echo '<div data-lt-chrome="'.$part.'" style="display:contents">';
 	get_template_part('templates/site-'.$part);
 	if ($preview) echo '</div>';
 }
-/** Linked logo, or the site name with a letter mark when no logo is set. */
+/** 带链接的 Logo；未设置 Logo 时显示站点名称与字母标识。 */
 function litheme_brand(bool $footer = false): string {
 	$name = get_bloginfo('name');
 	$logo = Settings::get('logo');
@@ -101,7 +101,7 @@ function litheme_related_posts(int $id, int $count): void {
 		'ignore_sticky_posts'=>true,'orderby'=>Settings::get('related_order') === '0' ? 'modified' : 'date',
 		'tax_query'=>[['taxonomy'=>$tax,'terms'=>$terms]]]);
 	if (!$query->posts) return;
-	// Cards only when there is a picture to show; otherwise a plain dated list.
+	// 仅在有图片可展示时使用卡片；否则使用带日期的纯文本列表。
 	$cards = (bool) array_filter($query->posts,'has_post_thumbnail');
 	echo '<section class="lt-related'.($cards ? '' : ' lt-related--text').'"><h2>相关文章</h2><ul>';
 	foreach ($query->posts as $post) {

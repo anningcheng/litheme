@@ -1,18 +1,18 @@
 <?php
 /**
- * PayPal Orders v2 gateway (CAPTURE intent).
+ * PayPal Orders v2 支付网关（CAPTURE 意图）。
  *
- * - create(): OAuth2 client_credentials token (cached in a transient), then
- *   POST /v2/checkout/orders with intent=CAPTURE, USD amount converted from
- *   the order's CNY payable amount using paypal_exchange_rate, custom_id &
- *   invoice_id = order_no, application_context return/cancel URLs and
- *   user_action=PAY_NOW; returns the approve link as a redirect.
- * - verify_return(): captures the PayPal order (idempotent via a deterministic
- *   PayPal-Request-Id, falls back to reading the order when already captured),
- *   requires status COMPLETED, custom_id === local order_no, USD currency and
- *   the expected USD amount, then reports the LOCAL CNY payable amount so the
- *   router compares like-for-like. Amount is never taken from foreign currency.
- * - Webhooks are not implemented; capture idempotency is the source of truth.
+ * - create()：获取 OAuth2 client_credentials 令牌（缓存在临时缓存中），然后
+ *   POST /v2/checkout/orders，intent=CAPTURE；使用 paypal_exchange_rate
+ *   将订单的人民币应付金额换算为 USD 金额，custom_id 与
+ *   invoice_id = order_no，设置 application_context 的 return/cancel URL，
+ *   并设置 user_action=PAY_NOW；返回 approve 链接作为重定向地址。
+ * - verify_return()：捕获 PayPal 订单款项（通过确定性的
+ *   PayPal-Request-Id 保证幂等；若已捕获则回退为读取订单），
+ *   要求状态为 COMPLETED、custom_id === 本地 order_no、币种为 USD 且
+ *   USD 金额符合预期，然后上报本地 CNY 应付金额，以便
+ *   路由器进行同币种比对。金额绝不取自外币数值。
+ * - 未实现 Webhook；捕获幂等性是判断结果的最终依据。
  *
  * @package Litheme\Commerce
  */
@@ -70,7 +70,7 @@ final class PaypalGateway implements Gateway {
 	}
 
 	/**
-	 * Fetch (or reuse) an OAuth2 access token.
+	 * 获取（或复用）OAuth2 访问令牌。
 	 *
 	 * @return string|WP_Error
 	 */
@@ -108,13 +108,13 @@ final class PaypalGateway implements Gateway {
 	}
 
 	/**
-	 * Authenticated PayPal REST call.
+	 * 带认证的 PayPal REST 调用。
 	 *
-	 * @param string     $method        GET|POST.
-	 * @param string     $path          Path beginning with /.
-	 * @param string     $token         Bearer token.
-	 * @param array|null $payload       JSON payload for POST.
-	 * @param array      $extra_headers Extra headers.
+	 * @param string     $method        GET|POST。
+	 * @param string     $path          以 / 开头的路径。
+	 * @param string     $token         Bearer 令牌。
+	 * @param array|null $payload       POST 请求的 JSON 载荷。
+	 * @param array      $extra_headers 额外请求头。
 	 * @return array|WP_Error
 	 */
 	private function api_request( string $method, string $path, string $token, ?array $payload = null, array $extra_headers = [] ): array|WP_Error {
@@ -136,8 +136,8 @@ final class PaypalGateway implements Gateway {
 	}
 
 	/**
-	 * @param array $json   Decoded PayPal response.
-	 * @return string|null Approve / payer-action link.
+	 * @param array $json   解码后的 PayPal 响应。
+	 * @return string|null approve / payer-action 链接。
 	 */
 	private static function approve_link( array $json ): ?string {
 		$links = isset( $json['links'] ) && is_array( $json['links'] ) ? $json['links'] : [];
@@ -154,14 +154,14 @@ final class PaypalGateway implements Gateway {
 		return null;
 	}
 
-	/** Cancel URL (checkout page, never throws). */
+	/** 取消 URL（收银台页面，绝不抛出异常）。 */
 	private function cancel_url( array $order ): string {
 		try {
 			if ( class_exists( '\Litheme\Commerce\Orders' ) && ! empty( $order['order_no'] ) ) {
 				return (string) \Litheme\Commerce\Orders::checkout_url( $order );
 			}
 		} catch ( \Throwable $e ) {
-			// Fall through.
+			// 忽略异常，继续回退。
 		}
 		return home_url( '/' );
 	}
@@ -179,7 +179,7 @@ final class PaypalGateway implements Gateway {
 		if ( $rate <= 0 ) {
 			return new WP_Error( 'paypal_config', 'PayPal 汇率配置无效，请检查配置。' );
 		}
-		// CNY cents / (CNY per USD) = USD cents; round to cents.
+		// 人民币分 /（每 1 美元对应的人民币数）= 美元分；四舍五入到分。
 		$usd_cents = (int) round( $amount / $rate );
 		if ( $usd_cents < 1 ) {
 			return new WP_Error( 'paypal_amount_too_small', '订单金额过小，无法使用 PayPal 支付，请选择其他支付方式。' );
@@ -191,7 +191,7 @@ final class PaypalGateway implements Gateway {
 		}
 		$meta       = isset( $order['meta'] ) && is_array( $order['meta'] ) ? $order['meta'] : [];
 		$attempt    = (int) ( $meta['paypal_attempts'] ?? 0 ) + 1;
-		// invoice_id must be unique per merchant; custom_id always stays order_no.
+		// invoice_id 对每个商户必须唯一；custom_id 始终为 order_no。
 		$invoice_id = 1 === $attempt ? $order_no : $order_no . '-' . $attempt;
 		$brand      = GatewaySupport::truncate( GatewaySupport::setting( 'paypal_brand_name', '' ) ?: (string) get_bloginfo( 'name' ), 60 );
 		if ( '' === $brand ) {
@@ -257,7 +257,7 @@ final class PaypalGateway implements Gateway {
 				);
 			}
 		} catch ( \Throwable $e ) {
-			// Meta persistence is best-effort; the capture flow re-derives amounts.
+			// 元数据持久化采用尽力而为的方式；捕获流程会重新推导金额。
 		}
 		return [
 			'type' => 'redirect',
@@ -266,8 +266,8 @@ final class PaypalGateway implements Gateway {
 	}
 
 	public function verify_notify(): array|WP_Error {
-		// PayPal webhooks are not implemented (capture idempotency is the source
-		// of truth per contract); never accept an unsigned webhook as payment.
+		// 未实现 PayPal Webhook（按契约，捕获幂等性是
+		// 判断结果的最终依据）；绝不把未验签的 Webhook 当作支付成功。
 		return new WP_Error( 'paypal_unsupported', 'PayPal 不支持未验签的异步通知。' );
 	}
 
@@ -295,7 +295,7 @@ final class PaypalGateway implements Gateway {
 			return $access_token;
 		}
 		$order_path = '/v2/checkout/orders/' . rawurlencode( $token );
-		// Deterministic idempotency key makes repeated returns safe.
+		// 确定性的幂等键使重复回跳保持安全。
 		$capture = $this->api_request(
 			'POST',
 			$order_path . '/capture',
@@ -309,8 +309,8 @@ final class PaypalGateway implements Gateway {
 		}
 		$order_state = '';
 		if ( null === $json || ! self::has_custom_id( $json ) ) {
-			// Already captured on an earlier return, or capture not completed:
-			// read the authoritative order state from PayPal.
+			// 已在之前的回跳中捕获，或捕获尚未完成：
+			// 从 PayPal 读取权威的订单状态。
 			$read = $this->api_request( 'GET', $order_path, $access_token );
 			if ( ! is_wp_error( $read ) && is_array( $read['json'] ) && $read['status'] >= 200 && $read['status'] < 300 ) {
 				$order_state = (string) ( $read['json']['status'] ?? '' );
@@ -389,7 +389,7 @@ final class PaypalGateway implements Gateway {
 		$txn_id     = '' !== $capture_id ? $capture_id : 'paypal:' . $token;
 		return [
 			'order_no' => $custom_id,
-			// Report the authoritative local CNY payable (never the USD value).
+			// 上报权威的本地 CNY 应付金额（绝不使用 USD 金额）。
 			'amount'   => (int) $order['payable_amount'],
 			'txn_id'   => $txn_id,
 			'meta'     => [
@@ -405,9 +405,9 @@ final class PaypalGateway implements Gateway {
 	}
 
 	/**
-	 * Whether the first purchase unit carries custom_id.
+	 * 判断第一个购买单元是否携带 custom_id。
 	 *
-	 * @param array $json PayPal order/capture response.
+	 * @param array $json PayPal 订单/捕获响应。
 	 */
 	private static function has_custom_id( array $json ): bool {
 		$units = isset( $json['purchase_units'] ) && is_array( $json['purchase_units'] ) ? $json['purchase_units'] : [];
@@ -416,10 +416,10 @@ final class PaypalGateway implements Gateway {
 	}
 
 	/**
-	 * Extract a safe error description from a PayPal response.
+	 * 从 PayPal 响应中提取安全的错误描述。
 	 *
-	 * @param array  $res      GatewaySupport::http() result.
-	 * @param string $fallback Fallback text.
+	 * @param array  $res      GatewaySupport::http() 的结果。
+	 * @param string $fallback 回退文本。
 	 */
 	private static function api_error( array $res, string $fallback ): string {
 		$json = isset( $res['json'] ) && is_array( $res['json'] ) ? $res['json'] : [];

@@ -8,13 +8,13 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One-to-one private messages. Every conversation is a thread whose root message
- * owns the thread id (root.thread_id = root.id); replies share the same subject.
+ * 一对一私信。每个对话都是一个会话，其根消息
+ * 持有该会话 ID（root.thread_id = root.id）；回复共享同一主题。
  */
 final class Messages {
 	private static bool $booted = false;
 
-	/** Boot hook kept for a uniform service lifecycle; no hooks are needed. */
+	/** 为统一服务生命周期而保留的启动钩子；此处无需注册任何钩子。 */
 	public static function boot(): void {
 		if ( self::$booted ) {
 			return;
@@ -27,9 +27,9 @@ final class Messages {
 	}
 
 	/**
-	 * Send a private message; returns the conversation (thread) id.
+	 * 发送私信；返回会话（thread）ID。
 	 *
-	 * @return int|WP_Error Thread id.
+	 * @return int|WP_Error 会话 ID。
 	 */
 	public static function send( int $sender_id, int $recipient_id, string $body, string $subject = '', int $thread_id = 0 ): int|WP_Error {
 		if ( ! self::enabled() ) {
@@ -62,7 +62,7 @@ final class Messages {
 		$now   = Db::now();
 
 		if ( $thread_id > 0 ) {
-			$root = $wpdb->get_row( $wpdb->prepare( "SELECT id, sender_id, recipient_id, subject FROM {$table} WHERE id = %d AND thread_id = id LIMIT 1", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+			$root = $wpdb->get_row( $wpdb->prepare( "SELECT id, sender_id, recipient_id, subject FROM {$table} WHERE id = %d AND thread_id = id LIMIT 1", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 			if ( ! $root ) {
 				return new WP_Error( 'invalid_thread', '会话不存在或已失效。' );
 			}
@@ -117,7 +117,7 @@ final class Messages {
 			try {
 				Notifications::send( $recipient_id, '新的私信', $sender_name . ' 给你发来私信：' . mb_substr( $body, 0, 80 ) );
 			} catch ( \Throwable $e ) {
-				// Notifications are best effort and must not break message delivery.
+				// 通知发送尽力而为，绝不能影响私信投递。
 				unset( $e );
 			}
 		}
@@ -125,7 +125,7 @@ final class Messages {
 	}
 
 	/**
-	 * Conversation list ordered by the latest message.
+	 * 按最新消息排序的会话列表。
 	 *
 	 * @return array<int,array{thread_id:int,subject:string,preview:string,unread:int,date:string,created_at:string,with:array{id:int,name:string,avatar:string}}>
 	 */
@@ -139,7 +139,7 @@ final class Messages {
 		$offset = max( 0, $offset );
 		$rows   = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT thread_id, MAX(id) AS last_id FROM {$table} WHERE sender_id = %d OR recipient_id = %d GROUP BY thread_id ORDER BY last_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"SELECT thread_id, MAX(id) AS last_id FROM {$table} WHERE sender_id = %d OR recipient_id = %d GROUP BY thread_id ORDER BY last_id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id,
 				$user_id,
 				$limit,
@@ -155,7 +155,7 @@ final class Messages {
 			$wpdb->prepare(
 				"SELECT m.id, m.thread_id, m.sender_id, m.recipient_id, m.subject, m.body, m.created_at,
 					(SELECT COUNT(*) FROM {$table} u WHERE u.thread_id = m.thread_id AND u.recipient_id = %d AND u.read_at IS NULL) AS unread
-				FROM {$table} m WHERE m.id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table + placeholder list generated internally.
+				FROM {$table} m WHERE m.id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名与占位符列表均由内部生成。
 				array_merge( [ $user_id ], $last_ids )
 			)
 		);
@@ -200,7 +200,7 @@ final class Messages {
 		$table = self::table();
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(DISTINCT thread_id) FROM {$table} WHERE sender_id = %d OR recipient_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"SELECT COUNT(DISTINCT thread_id) FROM {$table} WHERE sender_id = %d OR recipient_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id,
 				$user_id
 			)
@@ -208,7 +208,7 @@ final class Messages {
 	}
 
 	/**
-	 * Read a conversation (latest 200 messages, ascending) and mark incoming messages read.
+	 * 读取会话（最近 200 条消息，按升序排列），并将收到的消息标记为已读。
 	 *
 	 * @return array{id:int,subject:string,with:array{id:int,name:string,avatar:string},messages:array<int,array<string,mixed>>}|WP_Error
 	 */
@@ -221,7 +221,7 @@ final class Messages {
 		}
 		global $wpdb;
 		$table = self::table();
-		$root  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND thread_id = id LIMIT 1", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$root  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND thread_id = id LIMIT 1", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		if ( ! $root ) {
 			return new WP_Error( 'invalid_thread', '会话不存在或无权查看。' );
 		}
@@ -232,7 +232,7 @@ final class Messages {
 
 		self::mark_read( $thread_id, $user_id );
 
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE thread_id = %d ORDER BY id DESC LIMIT 200", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE thread_id = %d ORDER BY id DESC LIMIT 200", $thread_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 		$rows = array_reverse( is_array( $rows ) ? $rows : [] );
 		$people  = [];
 		$messages = [];
@@ -268,7 +268,7 @@ final class Messages {
 		$table   = self::table();
 		$updated = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET read_at = %s WHERE thread_id = %d AND recipient_id = %d AND read_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"UPDATE {$table} SET read_at = %s WHERE thread_id = %d AND recipient_id = %d AND read_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				Db::now(),
 				$thread_id,
 				$user_id
@@ -285,7 +285,7 @@ final class Messages {
 		$table = self::table();
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE recipient_id = %d AND read_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from Db::table().
+				"SELECT COUNT(*) FROM {$table} WHERE recipient_id = %d AND read_at IS NULL", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 表名来自 Db::table()。
 				$user_id
 			)
 		);

@@ -36,7 +36,7 @@
   padding-inline: 12px;
 }
 @media (min-width: 1025px) {
-  // Section and container modules isolate their children from following sections.
+  // 区块和容器模块会将其子元素与后续区块隔离开。
   .lt-page > .lt-node:has(.lt-anchors-dots.lt-floating) {
     z-index: 22;
   }

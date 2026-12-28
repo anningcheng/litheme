@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Published Version History & One-Click Rollback Modal.
- * Loads the last 10 published snapshots from the WordPress database.
+ * 已发布版本历史与一键回滚弹窗。
+ * 从 WordPress 数据库加载最近 10 个已发布快照。
  */
 import { ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'

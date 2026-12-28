@@ -1,6 +1,6 @@
 <?php
 /**
- * Checkout: order summary, payment methods, QR payment and manual check.
+ * 收银台：订单摘要、支付方式、扫码支付和手动查单。
  *
  * @package Litheme
  */

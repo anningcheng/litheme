@@ -1,15 +1,15 @@
 import '../scss/preview.scss'
 
 /**
- * Litheme — iframe preview controller.
+ * Litheme — iframe 预览控制器。
  *
- * High-FPS DOM layer inside the real front-end preview:
- *  - Applies drops from the parent's drag engine (aurora-studio useCanvasDrag.ts)
- *  - Docked floating toolbar (sits above outer top border, never covers titles)
- *  - Complete quick actions: drag, up/down (0ms DOM swap), settings, insert below,
- *    duplicate, copy/paste style, save to DB, and inline Popconfirm delete
- *  - Incremental single-node insert (avoids full-page wipe on add/duplicate)
- *  - Zero-reload Clean Preview mode toggle (lt-clean-preview)
+ * 真实前台预览中的高帧率 DOM 层：
+ *  - 应用来自父级拖拽引擎（aurora-studio useCanvasDrag.ts）的放置操作
+ *  - 停靠式浮动工具栏（位于外层顶部边框上方，绝不遮挡标题）
+ *  - 完整的快捷操作：拖拽、上移/下移（0ms DOM 交换）、设置、在下方插入、
+ *    复制、复制/粘贴样式、保存到数据库，以及行内 Popconfirm 删除确认
+ *  - 单节点增量插入（添加/复制时避免整页重绘）
+ *  - 零刷新的纯净预览模式切换（lt-clean-preview）
  */
 interface InsertTarget {
   parentId: string
@@ -139,7 +139,7 @@ interface Preview {
     if (!bar || !node) {
       return
     }
-    // Smart up/down boundary disable
+    // 智能禁用上移/下移的边界按钮
     var siblings = getSiblingNodes(node)
     var idx = siblings.indexOf(node)
     var upBtn = bar.querySelector<HTMLButtonElement>('[data-lt-action="move-up"]')
@@ -152,7 +152,7 @@ interface Preview {
       downBtn.disabled = idx < 0 || idx >= siblings.length - 1
       downBtn.setAttribute('aria-description', downBtn.disabled ? '已是最后一个模块，无法下移' : '下移一层')
     }
-    // Paste style state
+    // 粘贴样式状态
     var pasteBtn = bar.querySelector<HTMLButtonElement>('[data-lt-action="paste-style"]')
     if (pasteBtn) {
       pasteBtn.disabled = !clipboardState.hasStyle
@@ -164,7 +164,7 @@ interface Preview {
           : '粘贴样式（请先复制其他模块的样式）',
       )
     }
-    // Dock inside only when module sits too close to the top of the iframe viewport
+    // 仅当模块过于靠近 iframe 视口顶部时停靠到内侧
     var rect = node.getBoundingClientRect()
     bar.classList.toggle('lt-node-toolbar--inside', rect.top < 46)
   }
@@ -410,7 +410,7 @@ interface Preview {
     )
   }
 
-  /** Finish a drag: `index` counts the slot's modules including the moved one. */
+  /** 完成一次拖拽：`index` 计入插槽中的模块，包括被移动的模块。 */
   function relocateNode(message: InsertTarget & { nodeId: string }) {
     var node = findNode(message.nodeId)
     var slot = findSlotElement(message.parentId, message.slot)
@@ -432,7 +432,7 @@ interface Preview {
     emitOrder()
   }
 
-  /** Replace the header and footer rendered with unsaved theme settings. */
+  /** 按尚未保存的主题设置重新渲染并替换页头与页脚。 */
   function applyChrome(message: {
     header: string
     footer: string
@@ -522,8 +522,8 @@ interface Preview {
       style.setAttribute('data-lt-css-for', key)
     }
     style.textContent = css || ''
-    // Always append last in <head> so the latest single-node update wins over
-    // #lt-page-css and any earlier ancestor/sibling style blocks.
+    // 始终追加到 <head> 末尾，使最新的单节点更新优先于
+    // #lt-page-css 以及任何更早的祖先/兄弟样式块。
     document.head.appendChild(style)
   }
 
@@ -553,7 +553,7 @@ interface Preview {
     }
     closeDeletePopconfirm()
 
-    // Fast incremental insert path (add / duplicate) — avoids wiping sibling DOM!
+    // 快速增量插入路径（添加/复制）——避免清空同级 DOM！
     if (message.insertTarget && message.targetId) {
       var slotEl = findSlotElement(
         message.insertTarget.parentId || 'root',
@@ -562,7 +562,7 @@ interface Preview {
       if (!slotEl) {
         return false
       }
-      // Remove empty-page placeholder if present
+      // 如果存在空页面占位符则将其移除
       var emptyBox = slotEl.querySelector(':scope > .lt-empty-preview')
       if (emptyBox) {
         emptyBox.remove()
@@ -603,7 +603,7 @@ interface Preview {
       return true
     }
 
-    // Fast single-node update path (inspector edits & paste-style)
+    // 快速单节点更新路径（属性面板编辑和粘贴样式）
     if (message.targetId) {
       var oldNode = findNode(message.targetId)
       if (!oldNode) {
@@ -626,7 +626,7 @@ interface Preview {
       return true
     }
 
-    // Full page replacement (undo / redo / rollback / batch sync / preset)
+    // 整页替换（撤销/重做/回滚/批量同步/预设）
     var prevScrollY = window.scrollY
     dispatch('lt:unmount', page)
     page.innerHTML = message.html || ''
@@ -712,7 +712,7 @@ interface Preview {
       return
     }
 
-    // 0ms instant sibling DOM swap (zero network round-trip on move up/down!)
+    // 0ms 即时交换同级 DOM（上移/下移时无需任何网络往返！）
     if (message.type === 'lt:move-dom-node') {
       closeDeletePopconfirm()
       var mover = message.nodeId ? findNode(message.nodeId) : null
@@ -826,7 +826,7 @@ interface Preview {
         return
       }
 
-      // Handle inline delete Popconfirm clicks first
+      // 优先处理行内删除 Popconfirm 的点击
       var popBtn = target.closest('.lt-node-popconfirm [data-lt-pop]')
       if (popBtn) {
         var mode = popBtn.getAttribute('data-lt-pop')
@@ -840,7 +840,7 @@ interface Preview {
         return
       }
 
-      // Clicking outside an open Popconfirm closes it
+      // 点击已打开的 Popconfirm 外部会将其关闭
       if (openPopconfirmBar && !openPopconfirmBar.contains(target)) {
         closeDeletePopconfirm()
       }
@@ -894,7 +894,7 @@ interface Preview {
       var region = target.closest('.header-panel, .top-news, .footer')
       if (region) {
         event.preventDefault()
-        // The menu button still opens the drawer, so it can be checked on phones.
+        // 菜单按钮仍会打开抽屉，因此在手机上也可以检查该按钮。
         if (!target.closest('.navbar-toggle')) {
           post({ type: 'lt:edit-chrome', area: region.classList.contains('footer') ? 'footer' : 'header' })
         }

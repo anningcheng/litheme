@@ -51,7 +51,7 @@ async function approveSelected(): Promise<void> {
   if (!queue.length) return
   failures.value = []
   try {
-    // Each approval compiles a release. Keep requests sequential and report partial failures.
+    // 每次审核通过都会编译一个发布版本。请求需按顺序逐个执行，并报告部分失败。
     for (const [index, item] of queue.entries()) {
       if (!active) return
       progress.value = `正在发布 ${index + 1} / ${queue.length}`

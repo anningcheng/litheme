@@ -1,5 +1,5 @@
 <?php
-/** Run through wp eval-file scripts/seed-demo.php <id> with Litheme active. */
+/** 在启用 Litheme 主题的情况下，通过 wp eval-file scripts/seed-demo.php <id> 运行。 */
 use Litheme\Core\{DemoContent,Tree};
 if (!defined('WP_CLI') || !WP_CLI) exit;
 $id = absint($args[0] ?? 0);

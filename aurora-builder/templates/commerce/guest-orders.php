@@ -1,6 +1,6 @@
 <?php
 /**
- * Guest order lookup: order number + buyer email must both match.
+ * 访客订单查询：订单号与买家邮箱必须同时匹配。
  *
  * @package Litheme
  */

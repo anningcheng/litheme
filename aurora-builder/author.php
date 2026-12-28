@@ -1,6 +1,6 @@
 <?php
 /**
- * Author archive: profile card, follow / message actions and public posts.
+ * 作者归档页：个人资料卡片、关注 / 私信操作以及公开文章。
  *
  * @package Litheme
  */
@@ -39,7 +39,7 @@ if ( $lt_group && isset( $lt_group['badge_color'] ) && preg_match( '/^#[0-9a-fA-
 }
 $lt_initial = function_exists( 'mb_substr' ) ? mb_substr( $lt_name, 0, 1 ) : substr( $lt_name, 0, 1 );
 
-$lt_paged    = isset( $_GET['lt_apage'] ) && is_string( $_GET['lt_apage'] ) ? max( 1, absint( wp_unslash( $_GET['lt_apage'] ) ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only pagination.
+$lt_paged    = isset( $_GET['lt_apage'] ) && is_string( $_GET['lt_apage'] ) ? max( 1, absint( wp_unslash( $_GET['lt_apage'] ) ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- 仅读取分页参数。
 $lt_per_page = 10;
 $lt_query    = new WP_Query(
 	[
@@ -136,7 +136,7 @@ get_header();
 						<li class="lt-author-post">
 							<?php if ( has_post_thumbnail( $lt_post ) && ! post_password_required( $lt_post ) ) : ?>
 								<a class="lt-author-thumb" href="<?php echo esc_url( $lt_link ); ?>" tabindex="-1" aria-hidden="true">
-									<?php echo get_the_post_thumbnail( $lt_post, 'medium', [ 'loading' => 'lazy', 'decoding' => 'async', 'alt' => wp_strip_all_tags( $lt_title ) ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core generated img tag. ?>
+									<?php echo get_the_post_thumbnail( $lt_post, 'medium', [ 'loading' => 'lazy', 'decoding' => 'async', 'alt' => wp_strip_all_tags( $lt_title ) ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 由核心代码生成的 img 标签。 ?>
 								</a>
 							<?php endif; ?>
 							<div class="lt-author-post-body">

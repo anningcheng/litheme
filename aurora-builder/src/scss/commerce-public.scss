@@ -1,4 +1,4 @@
-/* Storefront, checkout and order result pages. Compiled into main.css via main.scss. */
+/* 商城前台、收银台与订单结果页。通过 main.scss 编译进 main.css。 */
 
 .lt-commerce {
   --ltc-surface: var(--lt-surface, #fff);
@@ -52,7 +52,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   max-width: 920px;
 }
 
-/* ------------------------------------------------------------------ Shared */
+/* ------------------------------------------------------------------ 共享 */
 
 .ltc-eyebrow {
   display: inline-flex;
@@ -351,7 +351,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* -------------------------------------------------------------- Shop hero */
+/* -------------------------------------------------------------- 商城主视觉 */
 
 .ltc-hero {
   position: relative;
@@ -480,7 +480,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   background: var(--ltc-line);
 }
 
-/* ------------------------------------------------------------------- Nav */
+/* ------------------------------------------------------------------- 导航 */
 
 .ltc-shop-nav-wrap {
   position: relative;
@@ -560,7 +560,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* ------------------------------------------------------------------ Shop */
+/* ------------------------------------------------------------------ 商城 */
 
 .ltc-shop-body {
   padding-top: clamp(28px, 4vw, 52px);
@@ -758,7 +758,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   font-size: 12.5px;
 }
 
-/* ----------------------------------------------------------- Membership */
+/* ----------------------------------------------------------- 会员 */
 
 .ltc-plans {
   display: grid;
@@ -950,7 +950,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* --------------------------------------------------------------- Product */
+/* --------------------------------------------------------------- 商品 */
 
 .ltc-product {
   display: grid;
@@ -1214,7 +1214,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* ------------------------------------------------------- Guest / lookup */
+/* ------------------------------------------------------- 访客 / 查询 */
 
 .ltc-guest-grid,
 .ltc-lookup-grid {
@@ -1395,7 +1395,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* -------------------------------------------------------------- Checkout */
+/* -------------------------------------------------------------- 收银台 */
 
 .ltc-page-head {
   display: flex;
@@ -1651,7 +1651,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* QR payment */
+/* 二维码支付 */
 
 .ltc-qr-panel {
   overflow: hidden;
@@ -1796,7 +1796,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* --------------------------------------------------------------- Summary */
+/* --------------------------------------------------------------- 汇总 */
 
 .ltc-summary {
   position: sticky;
@@ -1927,7 +1927,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* ---------------------------------------------------------------- Result */
+/* ---------------------------------------------------------------- 结果 */
 
 .ltc-result {
   position: relative;
@@ -2039,7 +2039,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   gap: 10px;
 }
 
-/* -------------------------------------------------------------- Delivery */
+/* -------------------------------------------------------------- 交付 */
 
 .ltc-delivery {
   padding: clamp(20px, 3vw, 30px);
@@ -2343,7 +2343,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   }
 }
 
-/* ---------------------------------------------------------------- Notice */
+/* ---------------------------------------------------------------- 提示 */
 
 .lt-commerce--notice > .container {
   padding-top: clamp(28px, 5vw, 60px);
@@ -2403,7 +2403,7 @@ html[data-lt-theme='dark'] .lt-commerce {
   color: var(--ltc-success);
 }
 
-/* ------------------------------------------------------------ Responsive */
+/* ------------------------------------------------------------ 响应式 */
 
 @media (max-width: 960px) {
   .ltc-checkout-grid,

@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- Full-screen embedded visual editor when editing a landing page -->
+  <!-- 编辑落地页时使用的全屏嵌入式可视化编辑器 -->
   <template v-if="editingLanding && activeWorkspace">
     <BuilderApp
       :key="editingPostId || editingLanding.primaryPostId"
@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
     />
   </template>
 
-  <!-- Streamlined Host-Integrated Landing Creator Console -->
+  <!-- 精简的宿主集成式落地页创建控制台 -->
   <div v-else class="lt-saas">
     <aside class="lt-saas__sidebar">
       <a class="lt-saas__brand" :href="config.siteUrl" title="返回主站首页">

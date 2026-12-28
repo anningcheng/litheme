@@ -3,7 +3,7 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Affiliate attribution, invite codes, commission queries and withdrawal records. */
+/** 推广归因、邀请码、佣金查询与提现记录。 */
 final class Referrals {
 	private const COOKIE = 'lt_invite_code';
 	private static bool $booted = false;
@@ -33,7 +33,7 @@ final class Referrals {
 	}
 
 	/**
-	 * Capture ?invite=CODE into the attribution cookie.
+	 * 将 ?invite=CODE 捕获并写入归因 cookie。
 	 */
 	public static function capture_invite(): void {
 		if ( ! isset( $_GET['invite'] ) || ! is_string( $_GET['invite'] ) ) {
@@ -48,11 +48,11 @@ final class Referrals {
 	}
 
 	/**
-	 * Intercept registration when an invite code is required.
+	 * 当必须填写邀请码时拦截注册。
 	 *
-	 * @param \WP_Error $errors       Registration errors.
-	 * @param string    $sanitize_user Sanitised username.
-	 * @param string    $user_login   User login.
+	 * @param \WP_Error $errors       注册错误。
+	 * @param string    $sanitize_user 经清理的用户名。
+	 * @param string    $user_login   用户登录名。
 	 * @return \WP_Error
 	 */
 	public static function registration_errors( $errors, $sanitize_user = '', $user_login = '' ) {
@@ -74,7 +74,7 @@ final class Referrals {
 	}
 
 	/**
-	 * Attribute a newly registered user and grant the invite bonus to the inviter.
+	 * 将新注册用户归因给邀请人，并向邀请人发放邀请奖励。
 	 */
 	public static function on_register( int $user_id ): void {
 		if ( $user_id <= 0 ) {
@@ -87,7 +87,7 @@ final class Referrals {
 		$attributed = self::attribute( $user_id, $code );
 		$inviter    = self::referred_by( $user_id );
 		if ( ! $attributed ) {
-			// Only continue for an existing relation that matches the submitted code.
+			// 仅当已存在的关系与提交的邀请码相匹配时才继续。
 			$code_owner = self::find_user_by_code( $code );
 			if ( $inviter <= 0 || $code_owner <= 0 || $inviter !== $code_owner ) {
 				return;
@@ -110,7 +110,7 @@ final class Referrals {
 					'invite_bonus_' . $user_id
 				);
 			} catch ( \Throwable $e ) {
-				// A points failure must never break registration.
+				// 积分处理失败绝不能导致注册中断。
 			}
 		}
 
@@ -121,13 +121,13 @@ final class Referrals {
 			try {
 				\Litheme\Core\Notifications::send( $inviter, '邀请注册成功', $message );
 			} catch ( \Throwable $e ) {
-				// Notifications are best-effort.
+				// 通知发送是尽力而为的操作。
 			}
 		}
 	}
 
 	/**
-	 * Get (or lazily generate) a user's unique invite code.
+	 * 获取（或延迟生成）用户的唯一邀请码。
 	 */
 	public static function invite_code( int $user_id ): string {
 		global $wpdb;
@@ -159,7 +159,7 @@ final class Referrals {
 			$saved = (string) get_user_meta( $user_id, '_lt_invite_code', true );
 			return '' !== $saved ? $saved : $code;
 		}
-		// Extremely unlikely fallback: keep the code unique with extra entropy.
+		// 极不可能触发的回退方案：使用额外熵值保持邀请码唯一。
 		$code = strtoupper( substr( Db::random( 8 ), 0, 12 ) );
 		update_user_meta( $user_id, '_lt_invite_code', $code );
 		return $code;
@@ -170,7 +170,7 @@ final class Referrals {
 	}
 
 	/**
-	 * Resolve an invite code to its owner. Only the _lt_invite_code meta is consulted.
+	 * 将邀请码解析为其所有者。仅查询 _lt_invite_code 元数据。
 	 */
 	public static function find_user_by_code( string $code ): int {
 		global $wpdb;
@@ -196,7 +196,7 @@ final class Referrals {
 	}
 
 	/**
-	 * Attribute an invitee to an inviter. Only the first attribution takes effect.
+	 * 将受邀用户归因给邀请人。仅首次归因生效。
 	 */
 	public static function attribute( int $invitee_id, string $code ): bool {
 		if ( ! self::enabled() || $invitee_id <= 0 || ! get_userdata( $invitee_id ) ) {
@@ -441,7 +441,7 @@ final class Referrals {
 	}
 
 	/**
-	 * Invite code submitted via registration form, falling back to the cookie.
+	 * 通过注册表单提交的邀请码，缺失时回退到 cookie。
 	 */
 	private static function incoming_code(): string {
 		$raw = '';

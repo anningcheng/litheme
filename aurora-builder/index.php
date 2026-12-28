@@ -1,6 +1,6 @@
 <?php
 /**
- * Blog/archive fallback template (Module style).
+ * 博客 / 归档页面的后备模板（模块风格）。
  *
  * @package Litheme
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Search form, Module style (used by the header search reveal and the footer).
+ * 搜索表单，模块风格（供页头展开式搜索和页脚使用）。
  *
  * @package Litheme
  */

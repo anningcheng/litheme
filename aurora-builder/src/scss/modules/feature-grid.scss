@@ -74,7 +74,7 @@
   margin-inline: 20px;
 }
 
-// Link the whole tile when it has a destination. Keep the heading as the link's accessible name.
+// 当整张卡片有跳转目标时，将整张卡片设为链接。保留标题作为链接的无障碍名称。
 :is(.lt-features-inline, .lt-features-media),
 .lt-showcase :is(.lt-features-round, .lt-features-cards) {
   article {

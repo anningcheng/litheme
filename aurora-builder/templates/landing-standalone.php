@@ -1,14 +1,14 @@
 <?php
 /**
- * Standalone Landing Page HTML skeleton (used both for sandboxed editor
- * preview iframe and public `/p/{slug}` rendering).
+ * 独立落地页 HTML 骨架（同时用于沙箱化编辑器的
+ * 预览 iframe 和公开的 `/p/{slug}` 路径渲染）。
  *
- * Completely decoupled from host WordPress header/footer/Settings.
+ * 与宿主 WordPress 的页头/页脚/设置完全解耦。
  *
- * Expected locals from Litheme\Saas\Router:
- *  - $lt_landing    (array) Landing DTO (seo, tokens, chrome, slug, name)
- *  - $lt_post_id    (int)   Backing lt_landing post ID
- *  - $lt_is_preview (bool)  Whether rendered inside aurora-studio iframe
+ * 预期由 Litheme\Saas\Router 提供的局部变量：
+ *  - $lt_landing    (array) 落地页 DTO（seo、tokens、chrome、slug、name）
+ *  - $lt_post_id    (int)   对应的 lt_landing 文章 ID
+ *  - $lt_is_preview (bool)  是否在 aurora-studio iframe 内渲染
  *
  * @package Litheme\Saas
  */
@@ -148,7 +148,7 @@ Icons::reset();
 
 	<main id="wrap" class="site-main" role="main">
 		<?php
-		// Preview CSS was already emitted in <head> above, so render_page prints .lt-page cleanly.
+		// 预览 CSS 已在上方 <head> 中输出，因此 render_page 可以干净地输出 .lt-page。
 		Renderer::render_page( $lt_post_id, $lt_is_preview );
 		?>
 	</main>

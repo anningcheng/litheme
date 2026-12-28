@@ -1,6 +1,6 @@
 <?php
 /**
- * Product detail with the unified purchase form.
+ * 带统一购买表单的商品详情页。
  *
  * @package Litheme
  */
@@ -92,7 +92,7 @@ get_header();
 					<span class="ltc-eyebrow">Details</span>
 					<h2 id="ltc-desc-title">商品详情</h2>
 				</div>
-				<div class="ltc-rich"><?php echo $product['description_html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized with wp_kses_post(). ?></div>
+				<div class="ltc-rich"><?php echo $product['description_html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已使用 wp_kses_post() 清理。 ?></div>
 			</section>
 		<?php endif; ?>
 	</div>

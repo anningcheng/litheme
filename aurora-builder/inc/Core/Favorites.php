@@ -19,7 +19,7 @@ final class Favorites {
 	}
 
 	private static function key(): string {
-		// User metadata is shared across sites, post IDs are not.
+		// 用户元数据在站点间共享，但文章 ID 并不共享。
 		return '_lt_favorite_' . get_current_blog_id();
 	}
 
@@ -36,7 +36,7 @@ final class Favorites {
 		return ! self::contains( (int) $id ) || delete_user_meta( get_current_user_id(), self::key(), (int) $id );
 	}
 
-	/** An explicit desired state keeps retried submissions from toggling the item twice. */
+	/** 显式传入目标状态，可避免重试的提交把收藏项切换两次。 */
 	public static function submit(): void {
 		if ( ! isset( $_POST['lt_favorite'] ) || ! is_singular( 'post' ) || is_feed() || Preview::is_active() ) return;
 		$post = get_queried_object();
@@ -62,7 +62,7 @@ final class Favorites {
 		wp_die( $message, '', [ 'response' => $status, 'back_link' => true ] );
 	}
 
-	/** Clamp the requested page after removing its last item, including for the form redirect. */
+	/** 在移除最后一项后钳制请求的页码，表单重定向场景也包括在内。 */
 	public static function page(): array {
 		$ids = array_unique( array_reverse( self::ids() ) );
 		$pages = max( 1, (int) ceil( count( $ids ) / self::PER_PAGE ) );
@@ -73,7 +73,7 @@ final class Favorites {
 		];
 	}
 
-	/** A removed or protected post can still be unfavorited without revealing its title. */
+	/** 已删除或受保护的文章仍可取消收藏，且不会泄露其标题。 */
 	public static function items( array $slice ): array {
 		$posts = $slice ? get_posts( [
 			'post__in' => $slice, 'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false,

@@ -1,6 +1,6 @@
 <?php
 /**
- * Single post footer: tags, share links and previous/next posts.
+ * 单篇文章页脚：标签、分享链接以及上一篇/下一篇文章。
  *
  * @package Litheme
  */
@@ -27,7 +27,7 @@ $lt_favorite = Favorites::enabled() && Favorites::available( get_post() );
 ?>
 <?php if ( $lt_tags || $lt_shares || $lt_favorite ) : ?>
 	<footer class="entry-footer">
-		<?php echo $lt_tags; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>
+		<?php echo $lt_tags; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 已由核心代码转义。 ?>
 		<?php if ( $lt_favorite ) : ?>
 			<?php if ( is_user_logged_in() ) : ?>
 				<?php $lt_saved = Favorites::contains( get_the_ID() ); ?>

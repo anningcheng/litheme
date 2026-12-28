@@ -1,9 +1,9 @@
 <?php
 /**
- * Stripe Checkout & Subscriptions Gateway (Slice 6 — Global Market Billing).
+ * Stripe Checkout 与订阅支付网关（第 6 阶段——全球市场计费）。
  *
- * Implements Litheme\Commerce\Gateways\Gateway with HMAC-SHA256 webhook
- * signature verification (`Stripe-Signature`) and multi-currency USD/CNY support.
+ * 实现 Litheme\Commerce\Gateways\Gateway，支持 HMAC-SHA256 Webhook
+ * 签名校验（`Stripe-Signature`）以及多币种 USD/CNY 支持。
  *
  * @package Litheme\Commerce\Gateways
  */
@@ -37,7 +37,7 @@ final class StripeGateway implements Gateway {
 		if ( '1' === $flag ) {
 			return '' !== $this->secret_key();
 		}
-		// Legacy env-only fallback when theme setting has never been toggled explicitly.
+		// 当主题设置从未被显式切换时的旧版仅环境变量回退逻辑。
 		return '' !== (string) ( getenv( 'LITHEME_STRIPE_SECRET_KEY' ) ?: '' );
 	}
 
@@ -186,7 +186,7 @@ final class StripeGateway implements Gateway {
 	}
 
 	/**
-	 * Verify Stripe's `t=timestamp,v1=hmac` signature header with 5-min replay window.
+	 * 校验 Stripe 的 `t=timestamp,v1=hmac` 签名头，重放窗口为 5 分钟。
 	 */
 	public static function verify_signature( string $payload, string $header, string $secret, int $tolerance = 300 ): bool {
 		if ( '' === $header || '' === $secret ) {

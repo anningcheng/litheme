@@ -3,22 +3,22 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Content access grants for members and guests. */
+/** 面向会员和访客的内容访问授权。 */
 final class Entitlements {
 	private const TYPES              = [ 'read', 'copy', 'download', 'block' ];
 	private const COOKIE             = 'lt_guest_orders';
 	private const MAX_COOKIE_ORDERS  = 20;
-	private const COOKIE_LIFETIME    = 2592000; // 30 days.
+	private const COOKIE_LIFETIME    = 2592000; // 30 天。
 
 	/**
-	 * Grant an entitlement. Later expiry wins; a permanent grant is never shortened.
+	 * 授予一项权益。较晚的到期时间生效；永久授权绝不会被缩短。
 	 *
-	 * @param int         $user_id    User id, 0 for guests.
-	 * @param string      $guest_key  Order access key for guests.
-	 * @param string      $type       read|copy|download|block.
-	 * @param string      $key        Item key.
-	 * @param int         $order_id   Order id.
-	 * @param string|null $expires_at UTC mysql datetime, null for permanent.
+	 * @param int         $user_id    用户 ID，访客为 0。
+	 * @param string      $guest_key  访客的订单访问密钥。
+	 * @param string      $type       read|copy|download|block。
+	 * @param string      $key        项目键。
+	 * @param int         $order_id   订单 ID。
+	 * @param string|null $expires_at UTC 的 MySQL 日期时间，null 表示永久。
 	 */
 	public static function grant( int $user_id, string $guest_key, string $type, string $key, int $order_id = 0, ?string $expires_at = null ): bool {
 		global $wpdb;
@@ -85,7 +85,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Whether the user (or the current guest via cookie) owns an unexpired grant.
+	 * 用户（或通过 cookie 识别的当前访客）是否拥有未过期的授权。
 	 */
 	public static function has( string $type, string $key, ?int $user_id = null ): bool {
 		global $wpdb;
@@ -134,10 +134,10 @@ final class Entitlements {
 	}
 
 	/**
-	 * Remember an order's access key in the guest cookie.
+	 * 在访客 cookie 中记住订单的访问密钥。
 	 *
-	 * Keeps at most the latest 20 orders. Also updated in-memory so that the
-	 * current request (and CLI tests) can read the key back via guest_keys().
+	 * 最多保留最近的 20 个订单。同时同步更新内存，使当前请求
+	 * （以及 CLI 测试）可以通过 guest_keys() 读回该密钥。
 	 */
 	public static function remember_order( array $order ): void {
 		$order_no   = isset( $order['order_no'] ) && is_scalar( $order['order_no'] ) ? trim( (string) $order['order_no'] ) : '';
@@ -177,7 +177,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Access keys currently remembered by the visitor.
+	 * 访客当前已记住的访问密钥。
 	 *
 	 * @return string[]
 	 */
@@ -186,7 +186,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Entitlements owned by a registered user.
+	 * 已注册用户拥有的权益。
 	 */
 	public static function for_user( int $user_id, int $limit = 50 ): array {
 		global $wpdb;
@@ -206,7 +206,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Entitlements created by an order.
+	 * 由某个订单创建的权益。
 	 */
 	public static function for_order( int $order_id ): array {
 		global $wpdb;
@@ -224,7 +224,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Parsed lt_guest_orders cookie map (order_no => access_key).
+	 * 解析后的 lt_guest_orders cookie 映射（order_no => access_key）。
 	 *
 	 * @return array<string,string>
 	 */
@@ -256,7 +256,7 @@ final class Entitlements {
 	}
 
 	/**
-	 * Normalise a database row.
+	 * 规范化数据库行。
 	 */
 	private static function format( $row ): array {
 		$data = is_object( $row ) ? get_object_vars( $row ) : (array) $row;

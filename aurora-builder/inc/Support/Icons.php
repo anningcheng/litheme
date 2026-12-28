@@ -10,12 +10,12 @@ final class Icons {
 		return $paths ??= json_decode(file_get_contents(__DIR__.'/icons.json'), true, 512, JSON_THROW_ON_ERROR);
 	}
 
-	/** Reset collected symbol usages (used by StaticCompiler across variants). */
+	/** 重置已收集的符号使用记录（供 StaticCompiler 在各变体间使用）。 */
 	public static function reset(): void {
 		self::$used = [];
 	}
 
-	/** Force <use> sprite references even inside REST_REQUEST publishing runs. */
+	/** 即使在 REST_REQUEST 发布流程中，也强制使用 <use> sprite 引用。 */
 	public static function force_sprite(bool $force): void {
 		self::$force_sprite = $force;
 	}
@@ -29,7 +29,7 @@ final class Icons {
 		return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lt-icon '.esc_attr($class).'">'.$body.'</svg>';
 	}
 
-	/** Return the SVG symbol sprite for all icons rendered since last reset. */
+	/** 返回自上次重置以来所有已渲染图标的 SVG symbol sprite。 */
 	public static function sprite_html(): string {
 		if (!self::$used) return '';
 		$out = '<svg aria-hidden="true" width="0" height="0" style="position:absolute">';
@@ -39,6 +39,6 @@ final class Icons {
 
 	public static function sprite(): void {
 		if (!self::$used || \Litheme\Core\Preview::is_active()) return;
-		echo self::sprite_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG paths from bundled icons.json.
+		echo self::sprite_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 来自内置 icons.json 的静态 SVG 路径。
 	}
 }

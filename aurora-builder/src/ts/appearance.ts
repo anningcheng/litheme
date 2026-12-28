@@ -40,7 +40,7 @@ if (ltStorage) {
     try {
       localStorage.setItem(ltStorage, choice)
     } catch {
-      // Private browsing may disallow storage. Keep the choice for this page.
+      // 隐私浏览模式可能禁止存储。在当前页面保留这项选择。
     }
     refresh()
     closePicker(true)

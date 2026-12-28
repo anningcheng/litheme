@@ -1,12 +1,12 @@
 <?php
 /**
- * Independent full-screen white-label SaaS Workspace shell (`/app`).
- * Zero wp-admin chrome, zero theme header/footer leakage.
+ * 独立的全屏白标 SaaS 工作空间外壳（`/app`）。
+ * 完全不带 wp-admin 界面元素，也不会泄漏主题页头/页脚。
  *
- * Expected locals from Litheme\Saas\Router:
- *  - $lt_saas_entry  (string) Vite ES module entry URL
- *  - $lt_saas_styles (array<string>) Stylesheet URLs
- *  - $lt_saas_config (array) Runtime config injected into window.LithemeStudio
+ * 预期由 Litheme\Saas\Router 提供的局部变量：
+ *  - $lt_saas_entry  (string) Vite ES 模块入口 URL
+ *  - $lt_saas_styles (array<string>) 样式表 URL 列表
+ *  - $lt_saas_config (array) 注入到 window.LithemeStudio 的运行时配置
  *
  * @package Litheme\Saas
  */

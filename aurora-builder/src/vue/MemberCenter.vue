@@ -95,7 +95,7 @@ function follow(event: MouseEvent) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const anchor = event.currentTarget as HTMLAnchorElement
   if (anchor.origin !== location.origin) return
-  // Commerce/social account pages are server-rendered; let the browser navigate.
+  // 商城/社交账户页面由服务端渲染；交由浏览器正常跳转。
   if (anchor.dataset.full === '1') return
   event.preventDefault()
   if (!saving.value) void go(anchor.href, true)
@@ -126,7 +126,7 @@ async function submit(body: FormData) {
       if (location.href !== next.action) history.replaceState(null, '', next.action)
       feedback.value = { text: '已取消收藏。', error: false }
     } else if (section === 'profile' || section === 'security') {
-      // Start from the normalized server values and discard any password inputs.
+      // 从服务端规范化后的值开始，并丢弃任何密码输入。
       formRevision.value++
       feedback.value = {
         text:

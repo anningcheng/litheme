@@ -9,7 +9,7 @@ import '../scss/avatar.scss'
 const props = defineProps<{ file: File; endpoint: string; nonce: string }>()
 const emit = defineEmits<{ close: []; saved: [url: string, unread: number] }>()
 
-// vue-cropper 1.0.3 reports the unscaled image's top-left and rotates about its centre.
+// vue-cropper 1.0.3 上报的是未缩放图片左上角的位置，并围绕图片中心旋转。
 interface Cropper {
   imgs: string
   w: number
@@ -43,7 +43,7 @@ const zoom = computed(() => {
   const c = editor.value
   return c?.cropW ? Math.round((100 * c.scale * Math.min(c.trueWidth, c.trueHeight)) / c.cropW) : 100
 })
-// Reading the same transform as the crop surface avoids stale previews on the last drag frame.
+// 读取与裁剪区域相同的变换，可避免拖拽最后一帧出现陈旧预览。
 const preview = computed(() => {
   const c = editor.value
   if (!ready.value || !c?.cropW) return
@@ -101,8 +101,8 @@ function nudge(event: KeyboardEvent) {
   position(c, c.x + (c.trueWidth - c.w) / 2 + dx, c.y + (c.trueHeight - c.h) / 2 + dy)
 }
 
-// vue-cropper scales by pixels divided by the source image width. Use the
-// distance ratio instead and keep the point under the fingers in place.
+// vue-cropper 按“像素值除以源图宽度”来缩放。这里改用
+// 两指距离之比，使手指下的点保持在原位。
 function fingers(touches: TouchList) {
   const a = touches[0]
   const b = touches[1] || a
@@ -148,7 +148,7 @@ const resize = new ResizeObserver(() => {
   const recenter = diameter === size.value
   size.value = diameter
   transform(zoom.value)
-  // The cropper watches the box dimensions but ignores changes to the surrounding canvas.
+  // 裁剪器会监听裁剪框尺寸，但忽略周围画布的变化。
   if (recenter && ready.value) editor.value?.goAutoCrop()
 })
 
@@ -179,7 +179,7 @@ async function save() {
   busy.value = true
   error.value = ''
   progress.value = 0
-  // The cropper only calls back after a successful image decode.
+  // 裁剪器仅在图片成功解码后才会回调。
   const blob = await new Promise<Blob | null>((resolve) => {
     const timeout = window.setTimeout(() => resolve(null), 10000)
     c.getCropBlob((result) => {

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Shared Schema Form Field Controls
-   Labels, segmented toggles, wrapping radio chips, color/gradient, icon,
-   date, animation, TRBL spacing, range slider & switches.
+   共享字段结构表单控件
+   标签、分段切换、自动换行的单选标签、颜色/渐变、图标、
+   日期、动画、TRBL 间距、范围滑块与开关。
    ========================================================================== */
 
 .lt-schema-form {
@@ -62,7 +62,7 @@
 	border-left: 2px solid #dce3ea;
 }
 
-/* Native Segmented Pill Toggle (PC / 手机, 纯色 / 渐变, Material / FA) */
+/* 原生分段胶囊切换（PC / 手机、纯色 / 渐变、Material / FA） */
 .lt-seg-toggle {
 	display: inline-flex;
 	align-items: center;
@@ -110,7 +110,7 @@
 	outline-offset: 1px;
 }
 
-/* Accessible Wrapping Radio Chips */
+/* 无障碍的自动换行单选标签 */
 .lt-radio-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -252,7 +252,7 @@
 	font-size: 12px;
 }
 
-/* Visual 24-Column Grid Editor */
+/* 可视化 24 栏网格编辑器 */
 .lt-columns-field {
 	display: flex;
 	flex-direction: column;

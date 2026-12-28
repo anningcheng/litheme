@@ -1,9 +1,9 @@
 <?php
 /**
- * SaaS Landing Page Platform configuration and URL helpers.
+ * SaaS 落地页平台配置与 URL 辅助方法。
  *
- * Dual-mode architecture: the same theme works both as a classic WordPress
- * theme and as a multi-tenant Landing Page SaaS control plane.
+ * 双模式架构：同一主题既可作为经典 WordPress
+ * 主题，也可作为多租户落地页 SaaS 控制平面。
  *
  * @package Litheme\Saas
  */
@@ -21,12 +21,12 @@ final class Config {
 	public const QUERY_PREVIEW = 'lt_lp_preview';
 
 	/**
-	 * Whether SaaS Landing Page mode is active.
+	 * SaaS 落地页模式是否启用。
 	 *
-	 * Controlled by LITHEME_SAAS_MODE constant when defined. Otherwise reads the
-	 * Theme Settings toggle `saas_enabled` (fresh installs default to OFF so the
-	 * host theme stays pure until explicitly enabled; existing upgraded sites
-	 * with `lt_saas_db_version` stay active seamlessly).
+	 * 定义 LITHEME_SAAS_MODE 常量时由其控制。否则读取
+	 * 主题设置开关 `saas_enabled`（全新安装默认为关闭，使
+	 * 宿主主题保持纯净直至显式启用；已有
+	 * `lt_saas_db_version` 的升级站点则无缝保持启用）。
 	 */
 	public static function enabled(): bool {
 		if ( defined( 'LITHEME_SAAS_MODE' ) ) {
@@ -57,7 +57,7 @@ final class Config {
 		return in_array( $mode, array( 'manual', 'ai_then_manual', 'ai_auto', 'off' ), true ) ? $mode : 'ai_then_manual';
 	}
 
-	/** Use the same configured gateways as checkout, even before SaaS is enabled. */
+	/** 即使在启用 SaaS 之前，也使用与收银台相同的已配置支付网关。 */
 	public static function readiness(): array {
 		$gateways = \Litheme\Commerce\Gateways\Manager::available();
 		return array(
@@ -84,7 +84,7 @@ final class Config {
 	}
 
 	/**
-	 * Allowed user group IDs when access_mode is `membership`.
+	 * 当 access_mode 为 `membership` 时允许访问的用户分组 ID。
 	 *
 	 * @return array<int,int>
 	 */
@@ -104,7 +104,7 @@ final class Config {
 	}
 
 	/**
-	 * Prefixed SaaS database table name ({prefix}lt_s_{name}).
+	 * 带表前缀的 SaaS 数据库表名（{prefix}lt_s_{name}）。
 	 */
 	public static function table( string $name ): string {
 		global $wpdb;
@@ -112,14 +112,14 @@ final class Config {
 	}
 
 	/**
-	 * Current UTC datetime in MySQL format.
+	 * 当前 UTC 日期时间，采用 MySQL 格式。
 	 */
 	public static function now(): string {
 		return current_time( 'mysql', true );
 	}
 
 	/**
-	 * Generate a RFC 4122 v4 UUID using CSPRNG.
+	 * 使用 CSPRNG 生成符合 RFC 4122 v4 的 UUID。
 	 */
 	public static function uuid(): string {
 		$bytes    = random_bytes( 16 );
@@ -129,14 +129,14 @@ final class Config {
 	}
 
 	/**
-	 * Whether WordPress pretty permalinks are enabled.
+	 * WordPress 是否启用了美化固定链接。
 	 */
 	public static function has_pretty_permalinks(): bool {
 		return '' !== (string) get_option( 'permalink_structure', '' );
 	}
 
 	/**
-	 * Standalone white-label SaaS workspace entry URL.
+	 * 独立白标 SaaS 工作空间的入口 URL。
 	 */
 	public static function app_url( string $hash_route = '' ): string {
 		$base = self::has_pretty_permalinks()
@@ -149,7 +149,7 @@ final class Config {
 	}
 
 	/**
-	 * Public URL for a landing page by slug.
+	 * 按 slug 获取落地页的公开 URL。
 	 */
 	public static function landing_url( string $slug ): string {
 		$slug = sanitize_title( $slug );
@@ -163,21 +163,21 @@ final class Config {
 	}
 
 	/**
-	 * Default per-workspace media storage quota in bytes (200 MB).
+	 * 每个工作空间默认的媒体存储配额，单位为字节（200 MB）。
 	 */
 	public static function default_storage_quota_bytes(): int {
 		return 200 * 1024 * 1024;
 	}
 
 	/**
-	 * Default per-workspace max landing pages before Slice 6 QuotaGuard overrides.
+	 * 第 6 阶段 QuotaGuard 覆盖前，每个工作空间默认的落地页数量上限。
 	 */
 	public static function default_max_landings(): int {
 		return 50;
 	}
 
 	/**
-	 * Default starter AI credits for newly created workspaces.
+	 * 新建工作空间默认赠送的初始 AI 点数。
 	 */
 	public static function default_ai_credits(): int {
 		return 20;

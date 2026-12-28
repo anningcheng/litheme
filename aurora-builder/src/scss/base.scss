@@ -540,7 +540,7 @@ img {
   padding-left: 16px;
 }
 
-/* Widgets: blocks bring their own headings and lists, classic ones .widget-title. */
+/* 小工具：区块自带标题和列表，传统小工具使用 .widget-title。 */
 .widget + .widget {
   margin-top: 36px;
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Comments template (Module style).
+ * 评论模板（模块风格）。
  *
  * @package Litheme
  */

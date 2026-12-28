@@ -1,14 +1,14 @@
 /**
- * Release archive verification gate.
+ * 发布压缩包校验关卡。
  *
- * Fails with a non-zero exit code if:
- *  - Theme versions across style.css, functions.php, studio package.json, and dist/update.json drift
- *  - Studio or front-end Vite builds are older than their source files
- *  - Required manifest entries or referenced assets are missing
- *  - dist/litheme-<version>.zip is missing, contains forbidden/legacy/stale files,
- *    or differs byte-for-byte (SHA-256) from current workspace theme files
- *  - Vulnerable swiper (<12.1.2) is pinned in lockfile
- *  - Any PHP file under aurora-builder/ has a syntax error
+ * 出现以下任一情况时，将以非零退出码失败：
+ *  - style.css、functions.php、studio package.json 与 dist/update.json 中的主题版本不一致
+ *  - Studio 或前台的 Vite 构建产物旧于其源文件
+ *  - 缺少必需的清单条目或被引用的静态资源
+ *  - dist/litheme-<version>.zip 缺失、包含禁止/遗留/过期文件，
+ *    或与当前工作空间的主题文件逐字节（SHA-256）不一致
+ *  - 锁文件中固定了存在漏洞的 swiper（<12.1.2）
+ *  - aurora-builder/ 下任意 PHP 文件存在语法错误
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -54,7 +54,7 @@ function compareSemver(a, b) {
   return 0
 }
 
-// 1. Version consistency
+// 1. 版本一致性
 const styleCss = readFileSync(resolve(themeDir, 'style.css'), 'utf-8')
 const styleVersion = styleCss.match(/^Version:\s*([0-9.]+)/im)?.[1]
 const functionsPhp = readFileSync(resolve(themeDir, 'functions.php'), 'utf-8')
@@ -84,7 +84,7 @@ if (!existsSync(updateJsonPath)) {
   }
 }
 
-// 2. Build freshness vs source files
+// 2. 构建产物相对源文件的新鲜度
 const studioManifestPath = resolve(themeDir, 'assets/build/.vite/manifest.json')
 const frontManifestPath = resolve(themeDir, 'assets/theme-manifest.json')
 
@@ -118,7 +118,7 @@ if (!existsSync(frontManifestPath)) {
   }
 }
 
-// 3. Manifest completeness & referenced files
+// 3. 清单完整性与被引用的文件
 const studioFiles = new Set(['.vite/manifest.json'])
 if (existsSync(studioManifestPath)) {
   const studioManifest = JSON.parse(readFileSync(studioManifestPath, 'utf-8'))
@@ -170,7 +170,7 @@ if (existsSync(frontManifestPath)) {
   }
 }
 
-// 4. Security check: swiper >= 12.1.2 (GHSA-hmx5-qpq5-p643)
+// 4. 安全检查：swiper >= 12.1.2（GHSA-hmx5-qpq5-p643）
 const frontLockPath = resolve(themeDir, 'src/package-lock.json')
 if (existsSync(frontLockPath)) {
   const lock = JSON.parse(readFileSync(frontLockPath, 'utf-8'))
@@ -180,7 +180,7 @@ if (existsSync(frontLockPath)) {
   }
 }
 
-// 5. Archive byte-for-byte SHA-256 parity & hygiene check
+// 5. 压缩包逐字节 SHA-256 一致性及清洁度检查
 if (!existsSync(zipPath)) {
   fail(`Missing release archive: ${zipPath} — run "npm run pack" in aurora-studio`)
 } else {
@@ -257,7 +257,7 @@ print(json.dumps({'count': len(seen), 'errors': errs}))
   }
 }
 
-// 6. PHP syntax lint across all theme PHP files (when php CLI is available)
+// 6. 对主题全部 PHP 文件做 PHP 语法检查（当 php CLI 可用时）
 const phpCheck = spawnSync('php', ['-v'], { stdio: 'ignore' })
 if (phpCheck.status === 0) {
   const phpFiles = []

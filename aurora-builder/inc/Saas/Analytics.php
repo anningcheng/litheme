@@ -1,9 +1,9 @@
 <?php
 /**
- * First-Party Privacy-Friendly Growth Analytics & A/B Attribution Service (Slice 5).
+ * 第一方隐私友好的增长分析与 A/B 归因服务（第 5 阶段）。
  *
- * Collects cookie-less daily-salted UV, PV, scroll depth funnel (25/50/75/100),
- * CTA clicks, UTM attribution and per-variant conversion rates.
+ * 采集无 Cookie 的每日加盐 UV、PV、滚动深度漏斗（25/50/75/100）、
+ * CTA 点击、UTM 归因及分变体转化率。
  *
  * @package Litheme\Saas
  */
@@ -24,7 +24,7 @@ final class Analytics {
 	}
 
 	/**
-	 * Prune analytics events older than retention window (default 180 days) once per day.
+	 * 每天清理一次超出保留期（默认 180 天）的分析事件。
 	 */
 	public static function maybe_prune_old_events(): void {
 		if ( ! Installer::ready() || get_transient( 'lt_saas_events_pruned' ) ) {
@@ -83,7 +83,7 @@ final class Analytics {
 	}
 
 	/**
-	 * Aggregated analytics dashboard DTO for a workspace or one landing page.
+	 * 针对一个工作空间或单个落地页的聚合分析看板 DTO。
 	 */
 	public static function summary( int $workspace_id, int $landing_id = 0, int $days = 30 ): array {
 		global $wpdb;
@@ -120,7 +120,7 @@ final class Analytics {
 			);
 		}
 
-		// Top CTA clicks
+		// CTA 点击排行
 		$click_rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT target_label, COUNT(*) AS cnt FROM {$tbl} WHERE {$where} AND event_type = 'click' AND target_label != '' GROUP BY target_label ORDER BY cnt DESC LIMIT 10",
@@ -137,7 +137,7 @@ final class Analytics {
 			$sources[] = array( 'source' => $r->utm_source ?: '直接访问', 'views' => (int) $r->pv ) + self::conversion_stats( $r );
 		}
 
-		// Daily trend
+		// 每日趋势
 		$daily_rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DATE(created_at) AS d,
@@ -174,7 +174,7 @@ final class Analytics {
 		);
 	}
 
-	/** Count all submissions, but each visitor only once and only if a pageview was recorded. */
+	/** 统计全部提交，但每位访客只计一次，且仅在其有页面浏览记录时才计入。 */
 	private static function visitor_stats( string $where, array $params, string $group ): array {
 		global $wpdb;
 		$table = Config::table( 'events' );

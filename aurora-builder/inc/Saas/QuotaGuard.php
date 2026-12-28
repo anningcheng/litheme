@@ -1,9 +1,9 @@
 <?php
 /**
- * SaaS Plan Tier Quotas & Feature Gate Enforcement (Slice 6).
+ * SaaS 套餐等级配额与功能门控（第 6 阶段）。
  *
- * Single source of truth for workspace limits across landings, custom domains,
- * media storage, team members and high-tier feature switches.
+ * 工作空间各项限制的统一事实来源，覆盖落地页、自定义域名、
+ * 媒体存储、团队成员及高阶功能开关。
  *
  * @package Litheme\Saas
  */
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class QuotaGuard {
 
 	public static function boot(): void {
-		// Quotas are resolved dynamically from site Memberships, Groups, and Settings.
+		// 配额根据站点的 Memberships、Groups 和 Settings 动态解析。
 	}
 
 	public static function has_vip_membership( int $user_id ): bool {
@@ -36,7 +36,7 @@ final class QuotaGuard {
 		return Memberships::active_for_user( $user_id )['plan'] ?? null;
 	}
 
-	/** Resolve each entitlement independently for both the pricing table and the workspace. */
+	/** 为定价表和具体工作空间分别独立解析每一项权益。 */
 	public static function vip_benefits( array $plan ): array {
 		$meta = $plan['saas_meta'] ?? [];
 		return [
@@ -68,7 +68,7 @@ final class QuotaGuard {
 	}
 
 	/**
-	 * Check whether a user satisfies the site's SaaS creation gate (`all` or `membership`).
+	 * 检查用户是否满足站点的 SaaS 创建门槛（`all` 或 `membership`）。
 	 *
 	 * @return true|WP_Error
 	 */
@@ -96,7 +96,7 @@ final class QuotaGuard {
 	}
 
 	/**
-	 * Effective platform commission rate (%) for a creator's landing page sales.
+	 * 创作者落地页销售适用的实际平台佣金费率（%）。
 	 */
 	public static function commission_rate_for_user( int $user_id ): int {
 		if ( $user_id > 0 && user_can( $user_id, 'manage_options' ) ) {
@@ -110,7 +110,7 @@ final class QuotaGuard {
 	}
 
 	/**
-	 * Workspace limits follow the owner even if an editor is performing the action.
+	 * 即使由编辑执行操作，工作空间限制仍以所有者为依据。
 	 */
 	public static function tier_for_workspace( int $workspace_id ): array {
 		global $wpdb;
@@ -210,7 +210,7 @@ final class QuotaGuard {
 	}
 
 	/**
-	 * Enforce numeric quota ceiling (-1 means unlimited).
+	 * 强制执行数值配额上限（-1 表示不限制）。
 	 *
 	 * @return true|WP_Error
 	 */

@@ -1,10 +1,10 @@
 <?php
 /**
- * One-time demo content installer.
+ * 一次性演示内容安装器。
  *
- * Creates a Module-style builder front page, an About page and the original
- * showcase media used by the page. Existing front-page configuration is never
- * overridden when a static page is already set.
+ * 创建 Module 风格的页面搭建首页、一个「关于」页面，以及该页面使用的
+ * 原始展示媒体。当站点已设置静态页面作为首页时，
+ * 绝不覆盖现有的首页配置。
  *
  * @package Litheme
  */
@@ -19,7 +19,7 @@ final class Installer {
 	private const DEMO_PAGE_OPTION = 'lt_demo_page_id';
 
 	/**
-	 * Register seeding hooks.
+	 * 注册预置演示内容的钩子。
 	 *
 	 * @return void
 	 */
@@ -29,7 +29,7 @@ final class Installer {
 	}
 
 	/**
-	 * Seed once for administrators after theme activation.
+	 * 主题激活后为管理员预置一次演示内容。
 	 *
 	 * @return void
 	 */
@@ -41,7 +41,7 @@ final class Installer {
 	}
 
 	/**
-	 * Create demo content.
+	 * 创建演示内容。
 	 *
 	 * @return void
 	 */
@@ -100,7 +100,7 @@ final class Installer {
 
 		update_option( self::DEMO_PAGE_OPTION, $page_id );
 
-		// Only make this page the front page when the site has no static front page.
+		// 仅当站点尚未设置静态首页时，才将该页面设为首页。
 		$current_front = (int) get_option( 'page_on_front' );
 		if ( ! $current_front ) {
 			update_option( 'show_on_front', 'page' );
@@ -111,11 +111,11 @@ final class Installer {
 	}
 
 	/**
-	 * Copy an image from the theme into uploads and create an attachment.
+	 * 将主题中的图片复制到上传目录并创建附件。
 	 *
-	 * @param string $filename File inside assets/images.
-	 * @param string $title    Attachment title.
-	 * @return int Attachment ID or 0 on failure.
+	 * @param string $filename assets/images 内的文件名。
+	 * @param string $title    附件标题。
+	 * @return int 附件 ID；失败时返回 0。
 	 */
 	private static function seed_attachment( string $filename, string $title ): int {
 		$source = LITHEME_DIR . '/assets/images/' . $filename;
@@ -123,7 +123,7 @@ final class Installer {
 			return 0;
 		}
 
-		$contents = file_get_contents( $source ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local theme image.
+		$contents = file_get_contents( $source ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- 本地主题图片。
 		if ( false === $contents ) {
 			return 0;
 		}

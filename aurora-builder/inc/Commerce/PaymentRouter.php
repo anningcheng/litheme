@@ -1,16 +1,15 @@
 <?php
 /**
- * Unified payment callback router: notify / return / status.
+ * 统一的支付回调路由器：notify / return / status。
  *
- * Security rules:
- * - Nothing is marked paid from an unverified parameter. Every gateway verifies
- *   signatures / queries the gateway / captures before returning a result, and
- *   this router re-checks: order exists, amount === order.payable_amount (CNY
- *   cents), then calls Orders::mark_paid() (idempotent for already-paid orders).
- * - notify only accepts POST by default (GET → 405). Classic Epay may deliver
- *   notifications via GET; a site may opt in per gateway with the filter
- *   `lt_payment_allow_get_notify` (default false).
- * - status requires the order access_key or the logged-in order owner.
+ * 安全规则：
+ * - 绝不会仅凭未校验的参数将订单标记为已支付。每个网关在返回结果前都会校验
+ *   签名、向网关查询或执行支付捕获，而本路由器还会再次检查：订单存在，
+ *   amount === order.payable_amount（人民币分），然后调用 Orders::mark_paid()
+ *   （对已支付订单幂等）。
+ * - notify 默认只接受 POST（GET → 405）。经典 Epay 可能通过 GET 投递通知；
+ *   站点可通过过滤器 `lt_payment_allow_get_notify`（默认 false）按网关选择启用。
+ * - status 需要订单的 access_key，或已登录的订单所属用户。
  *
  * @package Litheme\Commerce
  */
@@ -25,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
 final class PaymentRouter {
 	private static bool $booted = false;
 
-	/** Register the front-end route handler (idempotent). */
+	/** 注册前台路由处理器（幂等）。 */
 	public static function boot(): void {
 		if ( self::$booted ) {
 			return;
@@ -34,7 +33,7 @@ final class PaymentRouter {
 		add_action( 'template_redirect', [ self::class, 'handle' ], 0 );
 	}
 
-	/** template_redirect callback: dispatch and terminate the request. */
+	/** template_redirect 回调：分发并终止请求。 */
 	public static function handle(): void {
 		if ( ! isset( $_GET['lt_payment'] ) || ! is_string( $_GET['lt_payment'] ) ) {
 			return;
@@ -49,9 +48,9 @@ final class PaymentRouter {
 	}
 
 	/**
-	 * Route an action. Does not exit, so it can be exercised by tests/CLI.
+	 * 路由一个动作。不会退出，因此可由测试或 CLI 调用。
 	 *
-	 * @param string $action notify|return|status.
+	 * @param string $action notify|return|status。
 	 */
 	public static function dispatch( string $action ): void {
 		$action = strtolower( trim( $action ) );
@@ -69,12 +68,12 @@ final class PaymentRouter {
 	}
 
 	/**
-	 * Append a row to the payment log. Logging must never break payment flow.
+	 * 向支付日志追加一行记录。日志记录绝不能中断支付流程。
 	 *
-	 * @param string       $gateway    Gateway id.
-	 * @param string       $order_no   Order number ('' while unverified).
-	 * @param string       $event_type Short event name.
-	 * @param mixed        $payload    Array or string payload (never include secrets).
+	 * @param string       $gateway    支付网关 ID。
+	 * @param string       $order_no   订单号（未校验时为空字符串 ''）。
+	 * @param string       $event_type 简短事件名称。
+	 * @param mixed        $payload    数组或字符串载荷（绝不包含密钥等敏感信息）。
 	 */
 	public static function log( string $gateway, string $order_no, string $event_type, mixed $payload ): void {
 		global $wpdb;
@@ -97,7 +96,7 @@ final class PaymentRouter {
 				$json = substr( $json, 0, 60000 );
 			}
 			$suppress = $wpdb->suppress_errors( true );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Dedicated audit table, no caching wanted.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 专用审计表，不使用缓存。
 			$wpdb->insert(
 				$table,
 				[
@@ -111,11 +110,11 @@ final class PaymentRouter {
 			);
 			$wpdb->suppress_errors( $suppress );
 		} catch ( \Throwable $e ) {
-			// Never propagate logging failures.
+			// 日志记录失败绝不向外传播。
 		}
 	}
 
-	/** Handle asynchronous notify (POST only unless filtered). */
+	/** 处理异步通知（除非经过滤器放行，否则仅接受 POST）。 */
 	private static function handle_notify(): void {
 		$gateway_id = self::gateway_id_from_request();
 		$method     = self::request_method();
@@ -134,7 +133,7 @@ final class PaymentRouter {
 		if ( $gateway ) {
 			$gateway_id = $gateway->id();
 		}
-		// Raw request audit (before parsing, so malformed callbacks are visible).
+		// 原始请求审计（在解析前记录，便于发现格式错误的回调）。
 		$raw = [
 			'method' => $method,
 			'get'    => self::redact( $_GET ),
@@ -237,9 +236,9 @@ final class PaymentRouter {
 				'status'       => (string) ( $marked['status'] ?? 'paid' ),
 			]
 		);
-		// WordPress may already have flagged an unknown front-end query as a 404.
-		// A verified, fulfilled notification must always answer HTTP 200 so the
-		// provider stops retrying (some providers ignore the body on 404).
+		// WordPress 可能已将该未知的前台查询标记为 404。
+		// 通过校验并处理完成的通知必须始终返回 HTTP 200，使
+		// 支付服务商停止重试（部分服务商在 404 时会忽略响应体）。
 		if ( ! headers_sent() ) {
 			if ( function_exists( 'status_header' ) ) {
 				status_header( 200 );
@@ -249,7 +248,7 @@ final class PaymentRouter {
 		$gateway->notify_reply( true );
 	}
 
-	/** Handle synchronous browser return. */
+	/** 处理浏览器同步回跳。 */
 	private static function handle_return(): void {
 		$gateway_id = self::gateway_id_from_request();
 		$query      = $_GET;
@@ -285,7 +284,7 @@ final class PaymentRouter {
 						'message' => $verified->get_error_message(),
 					]
 				);
-				// Land on the order result page (it shows the waiting state) or home.
+				// 跳转到订单结果页（该页会显示等待状态）或首页。
 				$target = $hint_order ? Orders::success_url( $hint_order ) : home_url( '/' );
 				self::redirect_return( $target, 'pending', [ 'order_no' => $hint_no ] );
 				return;
@@ -399,8 +398,8 @@ final class PaymentRouter {
 	}
 
 	/**
-	 * Return payment state as JSON for checkout polling.
-	 * Requires the order access_key (or the logged-in order owner).
+	 * 以 JSON 返回支付状态，供收银台轮询。
+	 * 需要订单的 access_key（或已登录的订单所属用户）。
 	 */
 	private static function handle_status(): void {
 		$raw      = isset( $_GET['order'] ) && is_string( $_GET['order'] ) ? (string) ( function_exists( 'wp_unslash' ) ? wp_unslash( $_GET['order'] ) : $_GET['order'] ) : '';
@@ -461,9 +460,9 @@ final class PaymentRouter {
 	}
 
 	/**
-	 * Validate the unified verify result shape.
+	 * 校验统一的 verify 结果结构。
 	 *
-	 * @param mixed $verified Gateway verify_notify()/verify_return() return value.
+	 * @param mixed $verified 网关 verify_notify()/verify_return() 的返回值。
 	 * @return array{order_no:string,amount:int,txn_id:string,meta:array}|WP_Error
 	 */
 	private static function parse_verified( mixed $verified ): array|WP_Error {
@@ -489,12 +488,12 @@ final class PaymentRouter {
 	}
 
 	/**
-	 * Mark the order paid through Orders::mark_paid (idempotent).
+	 * 通过 Orders::mark_paid 将订单标记为已支付（幂等）。
 	 *
-	 * @param string $gateway_id Gateway id.
-	 * @param array  $order      Order row.
-	 * @param array  $parsed     Validated verify result.
-	 * @return array|WP_Error Updated order or error.
+	 * @param string $gateway_id 支付网关 ID。
+	 * @param array  $order      订单行数据。
+	 * @param array  $parsed     经校验的 verify 结果。
+	 * @return array|WP_Error 更新后的订单或错误。
 	 */
 	private static function settle( string $gateway_id, array $order, array $parsed ): array|WP_Error {
 		$meta    = $parsed['meta'];
@@ -529,7 +528,7 @@ final class PaymentRouter {
 		return is_array( $fresh ) ? $fresh : new WP_Error( 'mark_paid_failed', '订单状态更新失败，请稍后重试。' );
 	}
 
-	/** Look up an order without letting unexpected failures escape. */
+	/** 查找订单，且不让意外异常向外抛出。 */
 	private static function find_order( string $order_no ): ?array {
 		if ( '' === $order_no ) {
 			return null;
@@ -542,7 +541,7 @@ final class PaymentRouter {
 		}
 	}
 
-	/** Find the order referenced by a return query (for redirects / logs only). */
+	/** 查找回跳查询参数所引用的订单（仅用于重定向和日志）。 */
 	private static function order_from_return_query( array $query ): ?array {
 		foreach ( [ 'lt_order', 'out_trade_no' ] as $key ) {
 			if ( ! isset( $query[ $key ] ) || ! is_string( $query[ $key ] ) ) {
@@ -559,7 +558,7 @@ final class PaymentRouter {
 		return null;
 	}
 
-	/** Redirect after a browser return (filterable for tests / custom landing). */
+	/** 浏览器回跳后执行重定向（可通过过滤器定制，用于测试或自定义落地页）。 */
 	private static function redirect_return( string $url, string $context = 'success', array $extra = [] ): void {
 		$url  = (string) apply_filters( 'lt_payment_redirect_url', $url, $context, $extra );
 		$safe = wp_validate_redirect( $url, home_url( '/' ) );
@@ -568,27 +567,27 @@ final class PaymentRouter {
 		}
 	}
 
-	/** Gateway id from ?gateway= (sanitized, never trusted for state changes). */
+	/** 从 ?gateway= 获取支付网关 ID（已清理，绝不可信其用于状态变更）。 */
 	private static function gateway_id_from_request(): string {
 		$raw = isset( $_GET['gateway'] ) && is_string( $_GET['gateway'] ) ? (string) ( function_exists( 'wp_unslash' ) ? wp_unslash( $_GET['gateway'] ) : $_GET['gateway'] ) : '';
 		return substr( (string) preg_replace( '/[^a-z0-9_]/', '', strtolower( $raw ) ), 0, 32 );
 	}
 
-	/** Current HTTP method. */
+	/** 当前 HTTP 方法。 */
 	private static function request_method(): string {
 		return strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) );
 	}
 
-	/** Raw request body ('' when unavailable). */
+	/** 原始请求体（不可用时为空字符串 ''）。 */
 	private static function raw_body(): string {
-		$body = file_get_contents( 'php://input' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Raw JSON callback body for audit logging.
+		$body = file_get_contents( 'php://input' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- 用于审计日志的原始 JSON 回调请求体。
 		return is_string( $body ) ? $body : '';
 	}
 
 	/**
-	 * Replace sensitive values (order access key) before logging query params.
+	 * 替换敏感值（订单 access_key）后再记录查询参数日志。
 	 *
-	 * @param array $data Parameters.
+	 * @param array $data 参数。
 	 * @return array
 	 */
 	private static function redact( array $data ): array {
@@ -600,13 +599,13 @@ final class PaymentRouter {
 		return $data;
 	}
 
-	/** Trim a message for logs. */
+	/** 截断消息以供日志记录。 */
 	private static function snippet( string $text ): string {
 		$text = preg_replace( '/[\x00-\x1F\x7F]+/u', ' ', $text ) ?? $text;
 		return substr( $text, 0, 200 );
 	}
 
-	/** Output a JSON response with HTTP status + no-cache headers. */
+	/** 输出带有 HTTP 状态码和禁用缓存响应头的 JSON 响应。 */
 	private static function send_json( int $status, array $data ): void {
 		if ( function_exists( 'nocache_headers' ) ) {
 			nocache_headers();
@@ -623,7 +622,7 @@ final class PaymentRouter {
 		echo wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 	}
 
-	/** Output a plain text response. */
+	/** 输出纯文本响应。 */
 	private static function send_text( int $status, string $text, array $headers = [] ): void {
 		if ( ! headers_sent() ) {
 			if ( function_exists( 'status_header' ) ) {

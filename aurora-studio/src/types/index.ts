@@ -1,6 +1,6 @@
 /**
- * Shared contract with PHP: field schemas, module definitions, builder payloads
- * and REST responses. Keep this file free of framework imports.
+ * 与 PHP 共享的契约：字段结构、模块定义、搭建器载荷以及 REST 响应。
+ * 此文件不得引入框架依赖。
  */
 
 export type Condition =
@@ -38,7 +38,7 @@ export interface ModuleDefinition {
   isContainer: boolean
   fields: Record<string, FieldSchema>
   defaults: Record<string, unknown>
-  /** Optional tab groups used by ported Module definitions. */
+  /** 供移植后的模块定义使用的可选标签页分组。 */
   tabs?: Array<{ name: string; fields: Record<string, FieldSchema> }>
   source?: string
   canDelete?: boolean

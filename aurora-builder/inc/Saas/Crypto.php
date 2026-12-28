@@ -1,7 +1,7 @@
 <?php
 /**
- * Authenticated encryption at rest for tenant secrets (webhook secrets,
- * tenant merchant keys). Uses PHP libsodium secretbox with OpenSSL AES-256-GCM fallback.
+ * 用于租户密钥（Webhook 密钥、
+ * 租户商户密钥）的静态认证加密。使用 PHP libsodium secretbox，并以 OpenSSL AES-256-GCM 作为回退。
  *
  * @package Litheme\Saas
  */

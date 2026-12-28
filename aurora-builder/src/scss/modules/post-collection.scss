@@ -98,7 +98,7 @@ body.lt-showcase :is(.lt-posts-cards, .lt-posts-list, .lt-posts.lt-swiper) {
   }
 }
 
-// Place captions on their own scrim so they remain legible over bright photography.
+// 将说明文字放在单独的遮罩层上，确保其在明亮照片上依然清晰可读。
 .lt-posts-cover article,
 .lt-posts-magazine article:first-child {
   a {
@@ -240,7 +240,7 @@ body.lt-showcase .lt-posts-list a {
   }
 }
 
-// The two dynamic feeds share the same category navigation, including when a query is empty.
+// 两种动态信息流共用同一套分类导航，查询为空时也是如此。
 :is(.lt-node--post-collection, .lt-node--product-showcase) {
   scroll-margin-top: calc(var(--lt-header-total) + var(--wp-admin--admin-bar--height, 0px) + 16px);
   &[aria-busy='true'] {

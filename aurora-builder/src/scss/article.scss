@@ -1,10 +1,10 @@
-/* Posts, standard pages and post lists. */
+/* 文章、普通页面与文章列表。 */
 
-/* --------------------------------------------------------------- Layout */
+/* --------------------------------------------------------------- 布局 */
 .single .main {
   min-width: 0;
 }
-/* Without a sidebar, lines across the full container are too long to read. */
+/* 没有侧边栏时，横跨整个容器的文本行会过长，影响阅读。 */
 .single .lt-layout--sidebar-none > .main {
   width: min(840px, 100%);
   margin-inline: auto;
@@ -39,7 +39,7 @@
   border-bottom: 1px solid var(--lt-line);
 }
 
-/* ----------------------------------------------------- Table of contents */
+/* ----------------------------------------------------- 目录 */
 .lt-article-toc {
   margin-bottom: 24px;
   padding-inline: 18px;
@@ -83,7 +83,7 @@
   --lt-toc-offset: calc(var(--lt-header-offset) + var(--lt-header-fixed-height));
 }
 
-/* --------------------------------------------------------------- Content */
+/* --------------------------------------------------------------- 内容 */
 .entry-content {
   font-size: 16px;
   line-height: 1.9;
@@ -212,7 +212,7 @@
   cursor: zoom-in;
 }
 
-/* Tables scroll sideways on their own instead of squeezing every column. */
+/* 表格自行横向滚动，而不是挤压每一列。 */
 .entry-content > table {
   display: block;
   width: max-content;
@@ -296,7 +296,7 @@
   cursor: pointer;
 }
 
-/* ---------------------------------------------------------- Entry footer */
+/* ---------------------------------------------------------- 文章页脚 */
 .entry-footer {
   display: flex;
   flex-wrap: wrap;
@@ -409,7 +409,7 @@ a#lt-favorite,
   text-align: right;
 }
 
-/* --------------------------------------------------------------- Related */
+/* --------------------------------------------------------------- 相关内容 */
 .lt-related,
 .entry-comments {
   margin-top: 48px;
@@ -473,7 +473,7 @@ a#lt-favorite,
   line-height: 1.6;
 }
 
-/* -------------------------------------------------------------- Comments */
+/* -------------------------------------------------------------- 评论 */
 .comment-respond {
   padding: 26px;
   border-radius: var(--lt-radius);
@@ -569,7 +569,7 @@ a#lt-favorite,
   padding-left: 24px;
   border-left: 2px solid var(--lt-line);
 }
-/* Deeper replies stay at the same indent so text keeps a readable width. */
+/* 更深的回复保持相同缩进，使文本维持可读的宽度。 */
 .comments-list .children .children .children {
   margin-left: 0;
   padding-left: 0;
@@ -633,7 +633,7 @@ a#lt-favorite,
   color: var(--lt-muted);
 }
 
-/* ---------------------------------------------------------- Share dialog */
+/* ---------------------------------------------------------- 分享对话框 */
 .lt-share-dialog {
   width: min(320px, 100% - 40px);
   padding: 28px;
@@ -672,7 +672,7 @@ a#lt-favorite,
   line-height: 1;
 }
 
-/* ------------------------------------------------------------ Post lists */
+/* ------------------------------------------------------------ 文章列表 */
 .post-loop {
   padding: 0;
   list-style: none;

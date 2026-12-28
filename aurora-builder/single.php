@@ -1,7 +1,7 @@
 <?php
 /**
- * Single post template (banner, breadcrumb, content, tags/share, previous/next,
- * related posts, comments, sidebar).
+ * 单篇文章模板（横幅、面包屑、内容、标签/分享、上一篇/下一篇、
+ * 相关文章、评论、侧边栏）。
  *
  * @package Litheme
  */

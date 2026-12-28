@@ -3,7 +3,7 @@ namespace Litheme\Commerce;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Internal error wrapper used to roll back a transaction while preserving WP_Error. */
+/** 内部错误包装器，用于在保留 WP_Error 的同时回滚事务。 */
 final class PointsRollback extends \RuntimeException {
 	public \WP_Error $error;
 
@@ -13,7 +13,7 @@ final class PointsRollback extends \RuntimeException {
 	}
 }
 
-/** Reward points ledger and wallet exchange. */
+/** 奖励积分台账与钱包兑换。 */
 final class Points {
 	private const LABELS = [
 		'order_reward' => '消费奖励',
@@ -28,7 +28,7 @@ final class Points {
 	];
 
 	public static function boot(): void {
-		// No hooks required.
+		// 无需注册钩子。
 	}
 
 	public static function enabled(): bool {
@@ -45,9 +45,9 @@ final class Points {
 	}
 
 	/**
-	 * Award points. Repeated calls with the same idempotency key do not double-credit.
+	 * 发放积分。使用相同幂等键的重复调用不会重复入账。
 	 *
-	 * @return int|\WP_Error New points balance.
+	 * @return int|\WP_Error 新的积分余额。
 	 */
 	public static function credit( int $user_id, int $points, string $type, string $ref_type = '', int $ref_id = 0, string $note = '', ?string $idempotency = null ): int|\WP_Error {
 		global $wpdb;
@@ -143,9 +143,9 @@ final class Points {
 	}
 
 	/**
-	 * Deduct points atomically, rejecting insufficient balance.
+	 * 以原子方式扣减积分，余额不足时拒绝操作。
 	 *
-	 * @return int|\WP_Error New points balance.
+	 * @return int|\WP_Error 新的积分余额。
 	 */
 	public static function debit( int $user_id, int $points, string $type, string $ref_type = '', int $ref_id = 0, string $note = '', ?string $idempotency = null ): int|\WP_Error {
 		global $wpdb;
@@ -242,7 +242,7 @@ final class Points {
 	}
 
 	/**
-	 * Exchange points for wallet balance. Remainder cents are not credited.
+	 * 将积分兑换为钱包余额。除不尽的零头分不会入账。
 	 *
 	 * @return array{points:int,amount:int,balance:int,points_balance:int}|\WP_Error
 	 */

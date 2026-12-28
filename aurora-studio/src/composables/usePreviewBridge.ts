@@ -45,14 +45,14 @@ function abortError(): Error {
 }
 
 /**
- * Parent-side bridge between the Vue builder state and the iframe DOM layer.
+ * 位于父窗口一侧的桥接层，连接 Vue 搭建器状态与 iframe DOM 层。
  *
- * Performance & UX enhancements:
- *  - 0ms optimistic DOM swap on move-up / move-down (zero PHP round-trip)
- *  - 0ms optimistic DOM removal on delete (full preview only when page becomes empty)
- *  - Incremental single-node subtree insert on add / duplicate (avoids wiping sibling DOM)
- *  - Debounced 120ms single-subtree preview on inspector input with AbortController
- *  - Live style clipboard sync to canvas hover toolbars
+ * 性能与体验优化：
+ *  - 上移 / 下移时以 0ms 乐观更新交换 DOM（无需 PHP 往返）
+ *  - 删除时以 0ms 乐观更新移除 DOM（仅当页面变空时才做完整预览）
+ *  - 添加 / 复制时增量插入单个节点子树（避免清空兄弟节点的 DOM）
+ *  - 属性面板输入时，通过 AbortController 以 120ms 防抖刷新单个子树预览
+ *  - 将样式剪贴板状态实时同步到画布悬停工具栏
  */
 export function usePreviewBridge(
   iframe: Ref<HTMLIFrameElement | null>,
@@ -85,7 +85,7 @@ export function usePreviewBridge(
 
   let chromeAbort: AbortController | null = null
 
-  /** Re-render the header and footer with theme settings that aren't saved yet. */
+  /** 使用尚未保存的主题设置重新渲染页眉和页脚。 */
   async function previewChrome(values: Record<string, unknown>): Promise<void> {
     chromeAbort?.abort()
     const controller = new AbortController()
@@ -160,7 +160,7 @@ export function usePreviewBridge(
     })
   }
 
-  // Keep the undo stack and live model untouched until the iframe accepts the validated tree.
+  // 在 iframe 接受已校验的树结构之前，保持撤销栈和当前模型不变。
   async function importContent(nodes:ModuleNode[], mode:'append'|'replace'): Promise<void> {
     if (!ready.value || publishing.value) throw new Error('画布尚未就绪，请稍后重试。')
     cancelScheduled()
@@ -225,7 +225,7 @@ export function usePreviewBridge(
     }, delay)
   }
 
-  /** Fast incremental insert: validates & renders ONLY the new node when possible. */
+  /** 快速增量插入：在可行时仅校验并渲染新节点。 */
   async function insertAndPreviewNode(newId: string): Promise<void> {
     const loc = store.findNodeLocation(newId)
     if (loc && store.modules.length > 0) {
@@ -250,7 +250,7 @@ export function usePreviewBridge(
     return id
   }
 
-  /** Instant 0ms DOM removal with clean empty-page fallback. */
+  /** 即时以 0ms 移除 DOM；页面变空时回退为干净的空页面。 */
   async function deleteNode(nodeId: string): Promise<boolean> {
     store.finishEdit(true)
     if (!store.removeNode(nodeId)) return false
@@ -263,7 +263,7 @@ export function usePreviewBridge(
     return true
   }
 
-  /** Fast incremental duplicate: renders ONLY the newly cloned subtree. */
+  /** 快速增量复制：仅渲染新克隆出的子树。 */
   async function duplicateNode(nodeId: string): Promise<string | null> {
     store.finishEdit(true)
     const newId = store.duplicateNode(nodeId)
@@ -275,14 +275,14 @@ export function usePreviewBridge(
     return newId
   }
 
-  /** Instant 0ms sibling DOM swap (no PHP round-trip, no flash). */
+  /** 即时以 0ms 交换兄弟节点的 DOM（无需 PHP 往返，无闪烁）。 */
   async function moveNode(nodeId: string, direction: 'up' | 'down'): Promise<boolean> {
     if (!store.moveNode(nodeId, direction)) return false
     send({ type: 'lt:move-dom-node', nodeId, direction })
     return true
   }
 
-  /** Drop of a canvas drag: the iframe moves the DOM, then reports lt:sync-order. */
+  /** 画布拖拽放下：由 iframe 移动 DOM，随后上报 lt:sync-order。 */
   function relocateNode(nodeId: string, target: InsertTarget): void {
     send({ type: 'lt:relocate-node', nodeId, ...target })
   }

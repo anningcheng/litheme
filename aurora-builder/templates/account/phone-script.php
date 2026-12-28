@@ -1,8 +1,8 @@
 <?php
 /**
- * Progressive enhancement for phone-code forms. Without JavaScript the send
- * button still submits the form and the server re-renders the page with the
- * test code (when available) inside the feedback area, never in the URL.
+ * 手机验证码表单的渐进增强。即使没有 JavaScript，发送
+ * 按钮仍会提交表单，服务器会重新渲染页面，并将
+ * 测试验证码（如有）放在反馈区域内，绝不会放进 URL。
  */
 defined( 'ABSPATH' ) || exit;
 ?>

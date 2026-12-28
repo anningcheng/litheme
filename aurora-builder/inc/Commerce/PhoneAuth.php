@@ -9,10 +9,10 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Phone number verification codes plus phone based register / login / bind.
+ * 手机号验证码，以及基于手机号的注册 / 登录 / 绑定。
  *
- * Codes are stored hashed in transients (never in plain text) and are single use.
- * Rate limits: 1 per phone / 60s, 5 per phone / 10min, 20 per IP / hour.
+ * 验证码以哈希形式存储在临时缓存中（绝不存明文），且均为单次使用。
+ * 频率限制：每个手机号每 60 秒 1 次，每 10 分钟 5 次，每个 IP 每小时 20 次。
  */
 final class PhoneAuth {
 	private const CODE_TTL          = 300;
@@ -22,7 +22,7 @@ final class PhoneAuth {
 	private const PHONE_WINDOW      = 'lt_sms_phone_';
 	private const IP_WINDOW         = 'lt_sms_ip_';
 
-	/** Boot hook kept for a uniform service lifecycle; no hooks are needed. */
+	/** 保留启动钩子以统一服务生命周期；实际无需注册任何钩子。 */
 	public static function boot(): void {}
 
 	public static function enabled_login(): bool {
@@ -34,15 +34,15 @@ final class PhoneAuth {
 	}
 
 	/**
-	 * Normalize a mainland China mobile number to 11 digits without prefix.
-	 * Accepts +86 / 86 / 0086 prefixes, spaces (incl. full width) and hyphens.
+	 * 将中国大陆手机号规范化为不带区号的 11 位数字。
+	 * 接受 +86 / 86 / 0086 前缀、空格（含全角空格）以及连字符。
 	 */
 	public static function normalize_phone( string $phone ): string|WP_Error {
 		$raw = trim( $phone );
 		if ( $raw === '' ) {
 			return new WP_Error( 'invalid_phone', '请输入手机号。' );
 		}
-		// Full width digits / plus / hyphen are common when copying from chat apps.
+		// 从聊天应用复制时，常见全角数字、加号和连字符。
 		$raw = strtr(
 			$raw,
 			[
@@ -72,16 +72,16 @@ final class PhoneAuth {
 		return $clean;
 	}
 
-	/** Mask a normalized phone number for display in messages. */
+	/** 对规范化后的手机号做掩码，以便在消息中展示。 */
 	public static function mask_phone( string $phone ): string {
 		return strlen( $phone ) === 11 ? substr( $phone, 0, 3 ) . '****' . substr( $phone, -4 ) : '***';
 	}
 
 	/**
-	 * Send a verification code.
+	 * 发送验证码。
 	 *
-	 * @param string $phone Raw phone input.
-	 * @param string $scene register|login|bind.
+	 * @param string $phone 原始手机号输入。
+	 * @param string $scene register|login|bind。
 	 * @return array{sent:bool,expires:int,message:string,debug_code?:string}|WP_Error
 	 */
 	public static function send_code( string $phone, string $scene ): array|WP_Error {
@@ -141,9 +141,9 @@ final class PhoneAuth {
 	}
 
 	/**
-	 * Verify and consume a code. Success deletes the transient (single use).
+	 * 校验并消费验证码。校验成功后会删除临时缓存（单次使用）。
 	 *
-	 * @return bool|WP_Error True on success.
+	 * @return bool|WP_Error 成功时返回 true。
 	 */
 	public static function verify_code( string $phone, string $code, string $scene ): bool|WP_Error {
 		$scene = strtolower( trim( $scene ) );
@@ -177,7 +177,7 @@ final class PhoneAuth {
 		return true;
 	}
 
-	/** Find a user by the exact stored `lt_phone` profile field. */
+	/** 按精确存储的 `lt_phone` 用户资料字段查找用户。 */
 	public static function user_by_phone( string $phone ): int {
 		$phone = self::normalize_phone( $phone );
 		if ( is_wp_error( $phone ) ) {
@@ -193,7 +193,7 @@ final class PhoneAuth {
 		);
 	}
 
-	/** Log a user in and fire the standard wp_login action. */
+	/** 登录用户并触发标准的 wp_login 动作。 */
 	public static function login( int $user_id, bool $remember = true ): void {
 		$user = get_userdata( $user_id );
 		if ( ! $user instanceof \WP_User ) {
@@ -205,10 +205,10 @@ final class PhoneAuth {
 	}
 
 	/**
-	 * Register a subscriber with phone verification.
+	 * 注册一个通过手机号验证的订阅者账号。
 	 *
-	 * @param array $data username,password,phone,code,email?,invite?.
-	 * @return int|WP_Error New user id.
+	 * @param array $data username,password,phone,code,email?,invite?。
+	 * @return int|WP_Error 新用户 ID。
 	 */
 	public static function register( array $data ): int|WP_Error {
 		if ( ! self::enabled_register() ) {
@@ -266,11 +266,11 @@ final class PhoneAuth {
 			return $verified;
 		}
 
-		// Referrals reads $_POST['lt_invite'] from its user_register hook; pass it through.
+		// Referrals 会在其 user_register 钩子中读取 $_POST['lt_invite']，因此这里透传该值。
 		$had_invite     = array_key_exists( 'lt_invite', $_POST );
-		$previous_invite = $had_invite ? $_POST['lt_invite'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- restored below.
+		$previous_invite = $had_invite ? $_POST['lt_invite'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- 下方会恢复原值。
 		if ( $invite !== '' ) {
-			$_POST['lt_invite'] = $invite; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- internal hand-off to Referrals.
+			$_POST['lt_invite'] = $invite; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- 内部传递给 Referrals。
 		}
 		try {
 			$user_id = wp_insert_user(
@@ -286,9 +286,9 @@ final class PhoneAuth {
 		} finally {
 			if ( $invite !== '' ) {
 				if ( $had_invite ) {
-					$_POST['lt_invite'] = $previous_invite; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- restore previous value.
+					$_POST['lt_invite'] = $previous_invite; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- 恢复之前的值。
 				} else {
-					unset( $_POST['lt_invite'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- restore previous value.
+					unset( $_POST['lt_invite'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- 恢复之前的值。
 				}
 			}
 		}
@@ -303,12 +303,12 @@ final class PhoneAuth {
 			return new WP_Error( 'register_failed', '手机号绑定失败，请稍后重试。' );
 		}
 
-		// The user_register hook normally attributes already; this is a safe fallback (first attribution only).
+		// user_register 钩子通常已完成归因；这里提供安全兜底（仅首次归因）。
 		if ( $invite !== '' && class_exists( '\Litheme\Commerce\Referrals' ) && is_callable( [ '\Litheme\Commerce\Referrals', 'attribute' ] ) ) {
 			try {
 				\Litheme\Commerce\Referrals::attribute( $user_id, $invite );
 			} catch ( \Throwable $e ) {
-				// Referral attribution must never block account creation.
+				// 邀请归因绝不能阻止账号创建。
 				unset( $e );
 			}
 		}
@@ -318,9 +318,9 @@ final class PhoneAuth {
 	}
 
 	/**
-	 * Bind (or replace) the phone number of an existing account.
+	 * 为现有账号绑定（或替换）手机号。
 	 *
-	 * @return bool|WP_Error True on success.
+	 * @return bool|WP_Error 成功时返回 true。
 	 */
 	public static function bind( int $user_id, string $phone, string $code ): bool|WP_Error {
 		$user = get_userdata( $user_id );
@@ -361,14 +361,14 @@ final class PhoneAuth {
 		return hash_hmac( 'sha256', $scene . '|' . $phone . '|' . $code, wp_salt( 'auth' ) . '|lt_sms' );
 	}
 
-	/** The IP used for rate limiting. Empty (CLI) environments share an "unknown" bucket. */
+	/** 用于限流的 IP。空环境（如 CLI）共享同一个 "unknown" 计数桶。 */
 	private static function client_ip(): string {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : '';
 		$ip = apply_filters( 'lt_sms_client_ip', $ip );
 		return is_string( $ip ) && $ip !== '' ? $ip : 'unknown';
 	}
 
-	/** @return WP_Error|null Error when the sliding window is exhausted. */
+	/** @return WP_Error|null 滑动窗口配额耗尽时返回错误。 */
 	private static function window_check( string $prefix, string $subject, int $limit, int $window ): ?WP_Error {
 		$data = get_transient( $prefix . hash( 'sha256', $subject ) );
 		if ( ! is_array( $data ) || (int) ( $data['reset'] ?? 0 ) <= time() ) {

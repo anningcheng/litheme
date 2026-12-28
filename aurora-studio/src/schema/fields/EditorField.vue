@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * Thin wrapper around WordPress TinyMCE.
+ * WordPress TinyMCE 的轻量封装。
  *
- * The hidden textarea is initialized with wp.editor.initialize(); content is
- * synced through TinyMCE change events into defineModel. On unmount the editor
- * is destroyed so repeat rows / switching modules never leak instances.
- * If TinyMCE is unavailable, a plain HTML textarea remains as a safe fallback.
+ * 隐藏的 textarea 通过 wp.editor.initialize() 初始化；内容经由
+ * TinyMCE 的 change 事件同步到 defineModel。卸载时会销毁编辑器，
+ * 因此重复行或切换模块都不会泄漏实例。
+ * 若 TinyMCE 不可用，则保留普通 HTML textarea 作为安全的降级方案。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { FieldSchema } from '../../types'
@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
   try {
     window.wp?.editor?.remove(editorId)
   } catch {
-    // Editor may already be removed by TinyMCE.
+    // 编辑器可能已被 TinyMCE 移除。
   }
   const remaining = window.tinymce?.get(editorId)
   if (remaining) remaining.remove()

@@ -53,8 +53,8 @@ final class ModuleRegistry {
 	];
 
 	/**
-	 * Modules tightly coupled to the host WordPress site's posts, products, docs,
-	 * sidebars or account screens. Blocked in multi-tenant SaaS landing mode.
+	 * 与宿主 WordPress 站点的文章、商品、文档、侧边栏或账号页面紧密耦合的模块。
+	 * 在多租户 SaaS 落地页模式下会被禁用。
 	 */
 	private const SITE_ONLY = [
 		'sidebar-layout',

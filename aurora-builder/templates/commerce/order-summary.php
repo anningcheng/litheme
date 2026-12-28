@@ -1,6 +1,6 @@
 <?php
 /**
- * Order price summary used by the checkout and order result pages.
+ * 收银台和订单结果页共用的订单价格摘要。
  *
  * @package Litheme
  */

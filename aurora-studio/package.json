@@ -11,7 +11,9 @@
     "build:only": "vite build",
     "pack": "npm run build && npm --prefix ../aurora-builder/src run build && node scripts/pack-theme.mjs",
     "verify:pack": "node scripts/verify-pack.mjs",
-    "check:all": "node scripts/check-all.mjs"
+    "check:all": "node scripts/check-all.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "test:php": "php tests/php/run-tests.php"
   },
   "dependencies": {
     "naive-ui": "^2.45.3",

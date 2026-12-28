@@ -1,8 +1,8 @@
 <?php
 /**
- * SaaS Landing Page Platform database schema installer & tenant role manager.
+ * SaaS 落地页平台数据库结构安装器与租户角色管理器。
  *
- * Slice 1 installs the 5 core multi-tenant tables ({prefix}lt_s_*):
+ * 第 1 阶段安装 5 张核心多租户表（{prefix}lt_s_*）：
  *  - workspaces
  *  - workspace_members
  *  - landings
@@ -22,7 +22,7 @@ final class Installer {
 	private const OPTION = 'lt_saas_db_version';
 
 	public static function boot(): void {
-		// Always watch Theme Settings so enabling SaaS on a fresh site installs tables & flushes rewrites immediately.
+		// 始终监听主题设置，以便在全新站点启用 SaaS 时立即安装数据表并刷新重写规则。
 		add_action( 'lt_settings_updated', array( self::class, 'on_settings_updated' ), 10, 1 );
 		if ( ! Config::enabled() ) {
 			return;
@@ -48,7 +48,7 @@ final class Installer {
 	}
 
 	/**
-	 * Active SaaS tables (retired legacy domains/plan_quotas/workspace_subs/tenant_payments removed for fresh installs).
+	 * 当前生效的 SaaS 数据表（已退役的历史表 domains/plan_quotas/workspace_subs/tenant_payments 不再为全新安装创建）。
 	 *
 	 * @return array<int,string>
 	 */
@@ -373,7 +373,7 @@ final class Installer {
 			}
 		}
 
-		// A populated table can survive a failed ALTER. Do not mark that upgrade complete.
+		// 已有数据的表在 ALTER 失败后仍可能存在。不要因此将该升级标记为已完成。
 		foreach ( array(
 			'workspaces'  => array( 'ai_month', 'ai_month_quota', 'ai_pack_balance', 'page_bonus' ),
 			'landings'    => array( 'publish_at', 'expire_at' ),
@@ -391,7 +391,7 @@ final class Installer {
 	}
 
 	/**
-	 * Register the locked-down SaaS tenant role (no wp-admin, no unfiltered_html).
+	 * 注册受限的 SaaS 租户角色（无 wp-admin 访问权限，无 unfiltered_html 权限）。
 	 */
 	public static function ensure_role(): void {
 		if ( ! get_role( Config::ROLE_USER ) ) {

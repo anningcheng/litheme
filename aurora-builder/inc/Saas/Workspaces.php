@@ -1,8 +1,8 @@
 <?php
 /**
- * Multi-tenant Workspace & RBAC membership service.
+ * 多租户工作空间与 RBAC 成员服务。
  *
- * Role hierarchy: viewer (10) < editor (20) < admin (30) < owner (40).
+ * 角色层级：viewer（10）< editor（20）< admin（30）< owner（40）。
  *
  * @package Litheme\Saas
  */
@@ -10,6 +10,7 @@
 namespace Litheme\Saas;
 
 use Litheme\Commerce\Db;
+use Litheme\Saas\Workspaces\WorkspaceRepository;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,11 +25,11 @@ final class Workspaces {
 	);
 
 	public static function boot(): void {
-		// Workspaces are created lazily on first SaaS access or via REST.
+		// 工作空间在首次访问 SaaS 或通过 REST 调用时惰性创建。
 	}
 
 	/**
-	 * Compare role rank against minimum required role.
+	 * 将角色等级与所需的最低角色进行比较。
 	 */
 	public static function role_allows( ?string $actual, string $required ): bool {
 		if ( null === $actual || ! isset( self::ROLE_RANK[ $actual ], self::ROLE_RANK[ $required ] ) ) {
@@ -38,8 +39,8 @@ final class Workspaces {
 	}
 
 	/**
-	 * The first active workspace owned by this user is their personal workspace.
-	 * A team invitation must never redirect the user's purchases to another owner.
+	 * 该用户拥有的第一个有效工作空间即为其个人工作空间。
+	 * 团队邀请绝不能将用户的购买重定向到其他所有者。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -48,7 +49,7 @@ final class Workspaces {
 		if ( $user_id <= 0 ) {
 			return new WP_Error( 'lt_unauthorized', '请先登录账号。', array( 'status' => 401 ) );
 		}
-		$table = Config::table( 'workspaces' );
+		$table = WorkspaceRepository::table( 'workspaces' );
 		$sql   = $wpdb->prepare(
 			"SELECT * FROM {$table} WHERE owner_user_id = %d AND status = 'active' ORDER BY id LIMIT 1", $user_id
 		);
@@ -65,7 +66,7 @@ final class Workspaces {
 		try {
 			return Db::tx(
 				static function () use ( $wpdb, $user_id, $sql, $name ) {
-					// Serialize first access from the storefront and the workspace dashboard.
+					// 串行化来自商城前台和工作空间看板的首次访问。
 					if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE ID = %d FOR UPDATE", $user_id ) ) ) {
 						throw new \RuntimeException( '无法锁定工作空间所有者。' );
 					}
@@ -78,12 +79,12 @@ final class Workspaces {
 		}
 	}
 
-	/** Apply or reverse an order snapshot inside the caller's locked order transaction. */
+	/** 在调用方已锁定的订单事务内应用或撤销订单快照。 */
 	public static function apply_pack( array $order, bool $refund = false ): void {
 		global $wpdb;
 		$ws_id = (int) $order['meta']['workspace_id'];
 		$units = (int) $order['meta']['pack_units'];
-		$table = Config::table( 'workspaces' );
+		$table = WorkspaceRepository::table( 'workspaces' );
 		$row   = $wpdb->get_row( $wpdb->prepare(
 			"SELECT * FROM {$table} WHERE id = %d AND owner_user_id = %d FOR UPDATE", $ws_id, $order['user_id']
 		) );
@@ -96,10 +97,10 @@ final class Workspaces {
 		if ( 'ai_credits' === $order['item_key'] ) {
 			$fields = AiService::monthly_balance( $row, QuotaGuard::tier_for_workspace( $ws_id ) );
 			$fields['ai_credits_balance'] += $delta;
-			// A refund after consumption may leave a debt. Offset it once against available or future credits.
+			// 消费后发生退款可能留下欠款。用可用或后续获得的点数对其进行一次抵扣。
 			$fields['ai_pack_balance'] = max( $fields['ai_pack_balance'] + $delta, min( 0, $fields['ai_credits_balance'] ) );
 			$inserted = $wpdb->insert(
-				Config::table( 'ai_ledger' ),
+				WorkspaceRepository::table( 'ai_ledger' ),
 				array(
 					'workspace_id'  => $ws_id,
 					'user_id'       => $order['user_id'],
@@ -125,7 +126,7 @@ final class Workspaces {
 	}
 
 	/**
-	 * Create a new workspace and attach the creator as active owner.
+	 * 创建新工作空间，并将创作者添加为有效所有者。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -145,8 +146,8 @@ final class Workspaces {
 		$now    = Config::now();
 		$uuid   = Config::uuid();
 
-		$ws_table  = Config::table( 'workspaces' );
-		$mem_table = Config::table( 'workspace_members' );
+		$ws_table  = WorkspaceRepository::table( 'workspaces' );
+		$mem_table = WorkspaceRepository::table( 'workspace_members' );
 
 		$inserted = $wpdb->insert(
 			$ws_table,
@@ -196,15 +197,13 @@ final class Workspaces {
 	}
 
 	/**
-	 * Fetch one workspace by ID, optionally hydrated with the caller's role.
+	 * 按 ID 获取单个工作空间，可选附带调用者的角色信息。
 	 */
 	public static function get( int $workspace_id, int $for_user_id = 0 ): ?array {
-		global $wpdb;
 		if ( $workspace_id <= 0 ) {
 			return null;
 		}
-		$ws_table = Config::table( 'workspaces' );
-		$row      = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ws_table} WHERE id = %d", $workspace_id ) );
+		$row = WorkspaceRepository::find_row( $workspace_id );
 		if ( ! $row ) {
 			return null;
 		}
@@ -213,27 +212,15 @@ final class Workspaces {
 	}
 
 	/**
-	 * List all active workspaces a user belongs to.
+	 * 列出用户所属的全部有效工作空间。
 	 *
 	 * @return array<int,array>
 	 */
 	public static function for_user( int $user_id ): array {
-		global $wpdb;
 		if ( $user_id <= 0 ) {
 			return array();
 		}
-		$ws_table  = Config::table( 'workspaces' );
-		$mem_table = Config::table( 'workspace_members' );
-		$rows      = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT w.*, m.role AS member_role
-				 FROM {$ws_table} w
-				 INNER JOIN {$mem_table} m ON m.workspace_id = w.id
-				 WHERE m.user_id = %d AND m.status = 'active' AND w.status != 'deleted'
-				 ORDER BY FIELD(m.role, 'owner', 'admin', 'editor', 'viewer'), w.id ASC",
-				$user_id
-			)
-		);
+		$rows = WorkspaceRepository::for_user_rows( $user_id );
 		if ( ! $rows ) {
 			return array();
 		}
@@ -245,15 +232,15 @@ final class Workspaces {
 	}
 
 	/**
-	 * Get a user's active role in a workspace, or null if not an active member.
+	 * 获取用户在某个工作空间中的有效角色；若不是有效成员则返回 null。
 	 */
 	public static function member_role( int $workspace_id, int $user_id ): ?string {
 		global $wpdb;
 		if ( $workspace_id <= 0 || $user_id <= 0 ) {
 			return null;
 		}
-		$ws_table  = Config::table( 'workspaces' );
-		$mem_table = Config::table( 'workspace_members' );
+		$ws_table  = WorkspaceRepository::table( 'workspaces' );
+		$mem_table = WorkspaceRepository::table( 'workspace_members' );
 		$role      = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT m.role
@@ -269,14 +256,14 @@ final class Workspaces {
 	}
 
 	/**
-	 * Whether a user satisfies the minimum role for a workspace.
+	 * 判断用户是否满足某个工作空间的最低角色要求。
 	 */
 	public static function can( int $workspace_id, int $user_id, string $min_role = 'viewer' ): bool {
 		return self::role_allows( self::member_role( $workspace_id, $user_id ), $min_role );
 	}
 
 	/**
-	 * Update workspace metadata (name, defaultLocale, region, brand).
+	 * 更新工作空间元数据（name、defaultLocale、region、brand）。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -319,7 +306,7 @@ final class Workspaces {
 			$fields['updated_at'] = Config::now();
 			$formats[]            = '%s';
 			$wpdb->update(
-				Config::table( 'workspaces' ),
+				WorkspaceRepository::table( 'workspaces' ),
 				$fields,
 				array( 'id' => $workspace_id ),
 				$formats,
@@ -331,13 +318,13 @@ final class Workspaces {
 	}
 
 	/**
-	 * List members of a workspace.
+	 * 列出工作空间的成员。
 	 *
 	 * @return array<int,array>
 	 */
 	public static function members( int $workspace_id ): array {
 		global $wpdb;
-		$mem_table = Config::table( 'workspace_members' );
+		$mem_table = WorkspaceRepository::table( 'workspace_members' );
 		$rows      = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM {$mem_table} WHERE workspace_id = %d AND status != 'revoked' ORDER BY FIELD(role,'owner','admin','editor','viewer'), id ASC",
@@ -363,7 +350,7 @@ final class Workspaces {
 	}
 
 	/**
-	 * Add an existing registered user to a workspace by email, or record pending invite.
+	 * 通过邮箱将已有注册用户添加到工作空间，或记录一条待接受的邀请。
 	 *
 	 * @return array|WP_Error
 	 */
@@ -382,7 +369,7 @@ final class Workspaces {
 			return $quota_check;
 		}
 
-		$mem_table = Config::table( 'workspace_members' );
+		$mem_table = WorkspaceRepository::table( 'workspace_members' );
 		$user      = get_user_by( 'email', $email );
 		$user_id   = $user ? (int) $user->ID : 0;
 
@@ -439,13 +426,13 @@ final class Workspaces {
 	}
 
 	/**
-	 * Remove a non-owner member from a workspace.
+	 * 从工作空间移除一名非所有者成员。
 	 *
 	 * @return true|WP_Error
 	 */
 	public static function remove_member( int $workspace_id, int $member_id ): true|WP_Error {
 		global $wpdb;
-		$mem_table = Config::table( 'workspace_members' );
+		$mem_table = WorkspaceRepository::table( 'workspace_members' );
 		$row       = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT * FROM {$mem_table} WHERE id = %d AND workspace_id = %d LIMIT 1",
@@ -470,11 +457,11 @@ final class Workspaces {
 	}
 
 	/**
-	 * Atomically adjust workspace storage_used_bytes (never dropping below 0).
+	 * 以原子操作调整工作空间的 storage_used_bytes（绝不低于 0）。
 	 */
 	public static function adjust_storage( int $workspace_id, int $delta_bytes ): void {
 		global $wpdb;
-		$ws_table = Config::table( 'workspaces' );
+		$ws_table = WorkspaceRepository::table( 'workspaces' );
 		if ( $delta_bytes >= 0 ) {
 			$wpdb->query(
 				$wpdb->prepare(
@@ -500,7 +487,7 @@ final class Workspaces {
 	private static function format( object $row, ?string $role ): array {
 		global $wpdb;
 		$ws_id         = (int) $row->id;
-		$landings_tbl  = Config::table( 'landings' );
+		$landings_tbl  = WorkspaceRepository::table( 'landings' );
 		$landing_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$landings_tbl} WHERE workspace_id = %d", $ws_id ) );
 		$brand         = is_string( $row->brand_json ?? null ) && '' !== $row->brand_json
 			? json_decode( $row->brand_json, true )
@@ -545,7 +532,7 @@ final class Workspaces {
 			$base = 'ws-' . strtolower( substr( bin2hex( random_bytes( 4 ) ), 0, 6 ) );
 		}
 		$base     = substr( $base, 0, 64 );
-		$ws_table = Config::table( 'workspaces' );
+		$ws_table = WorkspaceRepository::table( 'workspaces' );
 		$slug     = $base;
 		$i        = 0;
 		while ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$ws_table} WHERE slug = %s LIMIT 1", $slug ) ) ) {

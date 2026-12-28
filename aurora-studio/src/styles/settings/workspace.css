@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Litheme Studio — Theme Settings Stylesheet (Minimalist Blue & White)
-   Pure white surfaces, soft ice backdrop (#f5f7fb), crisp blue accent (#2563eb).
+   Litheme Studio — 主题设置样式表（极简蓝白）
+   纯白表面、柔冰色背景（#f5f7fb）、利落的蓝色强调色（#2563eb）。
    ========================================================================== */
 
 .lt-studio-settings {
@@ -12,7 +12,7 @@
 	color: #1e293b;
 }
 
-/* Top Bar */
+/* 顶部栏 */
 .lt-st-topbar {
 	flex: 0 0 56px;
 	display: flex;
@@ -188,7 +188,7 @@
 	opacity: 0.9;
 }
 
-/* Loading / Error states */
+/* 加载 / 错误状态 */
 .lt-st-state {
 	flex: 1 1 auto;
 	display: flex;
@@ -210,7 +210,7 @@
 	max-width: 480px;
 }
 
-/* Two-column Workspace */
+/* 双栏工作空间 */
 .lt-st-workspace {
 	flex: 1 1 auto;
 	min-height: 0;
@@ -218,7 +218,7 @@
 	align-items: stretch;
 }
 
-/* Pure White Left Navigation Rail */
+/* 纯白左侧导航栏 */
 .lt-st-rail {
 	flex: 0 0 216px;
 	width: 216px;
@@ -341,7 +341,7 @@
 	background: #2563eb;
 }
 
-/* Main Content Area */
+/* 主内容区域 */
 .lt-st-canvas {
 	position: relative;
 	flex: 1 1 auto;
@@ -420,7 +420,7 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Clean White Section Cards */
+/* 干净的白色分区卡片 */
 .lt-st-card {
 	background: #ffffff;
 	border: 1px solid #e5eaf2;
@@ -555,7 +555,7 @@
 	padding-top: 4px;
 }
 
-/* Empty search result */
+/* 空搜索结果 */
 .lt-st-empty-card {
 	display: flex;
 	flex-direction: column;
@@ -574,7 +574,7 @@
 	font-size: 13.5px;
 }
 
-/* Clean White Floating Unsaved Bar */
+/* 干净的白色悬浮未保存提示栏 */
 .lt-st-floatbar {
 	position: sticky;
 	bottom: 16px;

@@ -1,32 +1,32 @@
 <?php
 /**
- * Hupijiao / XunhuPay (虎皮椒) personal WeChat & Alipay gateway.
+ * Hupijiao / XunhuPay（虎皮椒）个人微信与支付宝支付网关。
  *
- * API version: v1.1 (verified against the official documentation at
- * https://www.xunhupay.com/doc/api/pay.html and /doc/api/search.html and the
- * official PHP SDK / xunhuweb/xunhupay_skill reference, December 2026):
+ * API 版本：v1.1（已对照官方文档
+ * https://www.xunhupay.com/doc/api/pay.html 和 /doc/api/search.html，以及
+ * 官方 PHP SDK / xunhuweb/xunhupay_skill 参考，核对时间 2026 年 12 月）：
  *
- * - Create: POST JSON to `hupijiao_gateway` (default
- *   https://api.xunhupay.com/payment/do.html) with version, appid,
- *   trade_order_id, total_fee (yuan), title, time, notify_url, return_url,
- *   callback_url, nonce_str, hash. Response: errcode/errmsg/hash plus
- *   url (mobile pay page) and url_qrcode (PC QR image); some deployments nest
- *   these under `data`. MD5 signature = md5(ksort "k=v&..." non-empty, minus
- *   hash, + secret).
- * - IMPORTANT: current v1.1 has NO `type` / `payment` request parameter.
- *   The payment channel is bound to the APPID (WeChat and Alipay channels are
- *   separate APPIDs). Each gateway id therefore reads its own credentials
- *   first: hupijiao_wechat_appid / hupijiao_wechat_secret for the WeChat
- *   channel and hupijiao_alipay_appid / hupijiao_alipay_secret for the Alipay
- *   channel; an empty per-channel value falls back to the shared legacy keys
- *   hupijiao_appid / hupijiao_secret so existing configurations keep working.
- * - Notify: POST application/x-www-form-urlencoded; verify hash, appid,
- *   status=OD, trade_order_id, total_fee; reply `success`.
- * - Query: POST form-urlencoded to /payment/query.html with appid,
- *   out_trade_order, time, nonce_str, hash; response errcode=0 and
- *   data.status (OD=paid, WP=pending, CD=cancelled).
- * - verify_return(): verifies signed return params (when present) and always
- *   confirms with the authenticated query endpoint; never trusts raw GET.
+ * - 创建：向 `hupijiao_gateway`（默认
+ *   https://api.xunhupay.com/payment/do.html）POST JSON，包含 version、appid、
+ *   trade_order_id、total_fee（元）、title、time、notify_url、return_url、
+ *   callback_url、nonce_str、hash。响应包含 errcode/errmsg/hash，以及
+ *   url（移动端支付页）和 url_qrcode（PC 端二维码图片）；部分部署会将
+ *   它们嵌套在 `data` 下。MD5 签名 = md5(对非空参数按 ksort 排序后的 "k=v&..."，
+ *   排除 hash，再直接拼接 secret)。
+ * - 重要：当前 v1.1 没有 `type` / `payment` 请求参数。
+ *   支付渠道绑定在 APPID 上（微信与支付宝渠道使用
+ *   不同的 APPID）。因此每个网关 ID 会优先读取各自的凭据：
+ *   微信渠道使用 hupijiao_wechat_appid / hupijiao_wechat_secret，
+ *   支付宝渠道使用 hupijiao_alipay_appid / hupijiao_alipay_secret；
+ *   按渠道的值为空时回退到共享的旧配置键
+ *   hupijiao_appid / hupijiao_secret，确保现有配置继续可用。
+ * - 通知：POST application/x-www-form-urlencoded；校验 hash、appid、
+ *   status=OD、trade_order_id、total_fee；回复 `success`。
+ * - 查询：以表单编码 POST 到 /payment/query.html，携带 appid、
+ *   out_trade_order、time、nonce_str、hash；响应 errcode=0 且包含
+ *   data.status（OD=已支付，WP=待处理，CD=已取消）。
+ * - verify_return()：校验带签名的回跳参数（如有），并始终通过带认证的
+ *   查询接口确认；绝不信任原始 GET 参数。
  *
  * @package Litheme\Commerce
  */
@@ -78,8 +78,8 @@ final class HupijiaoGateway implements Gateway {
 		if ( ! preg_match( '#^[a-z][a-z0-9+.\-]*://#i', $gateway ) ) {
 			$gateway = 'https://' . ltrim( $gateway, '/' );
 		}
-		// Per-channel APPID/Secret (WeChat and Alipay channels are separate
-		// APPIDs at XunhuPay). Empty values fall back to the shared legacy keys.
+		// 按渠道配置的 APPID/Secret（在 XunhuPay 中，微信与支付宝渠道使用
+		// 独立的 APPID）。值为空时会回退到共享的旧配置键。
 		$appid  = GatewaySupport::setting( 'hupijiao_' . $this->channel . '_appid' );
 		$secret = GatewaySupport::setting( 'hupijiao_' . $this->channel . '_secret' );
 		if ( '' === $appid ) {
@@ -95,7 +95,7 @@ final class HupijiaoGateway implements Gateway {
 		];
 	}
 
-	/** Derive the query endpoint from the configured do.html URL. */
+	/** 根据配置的 do.html URL 推导查询接口地址。 */
 	private function query_url( string $gateway ): string {
 		if ( preg_match( '#^(https?://.+/)payment/do\.html$#i', $gateway, $m ) ) {
 			return $m[1] . 'payment/query.html';
@@ -107,11 +107,11 @@ final class HupijiaoGateway implements Gateway {
 	}
 
 	/**
-	 * XunhuPay hash: MD5 over ASCII-sorted non-empty "k=v" pairs joined by "&"
-	 * (excluding `hash`) with the secret appended without any separator.
+	 * XunhuPay 哈希：对非空 "k=v" 键值对按 ASCII 排序后用 "&" 拼接，
+	 * （排除 `hash`）计算 MD5，并在末尾不带分隔符地追加密钥。
 	 *
-	 * @param array  $params Parameters.
-	 * @param string $secret App secret.
+	 * @param array  $params 参数。
+	 * @param string $secret 应用密钥。
 	 */
 	public static function xh_hash( array $params, string $secret ): string {
 		$filtered = [];
@@ -132,7 +132,7 @@ final class HupijiaoGateway implements Gateway {
 		return md5( implode( '&', $parts ) . $secret );
 	}
 
-	/** Whether every value is scalar (so the payload itself is hashable). */
+	/** 判断是否所有值都是标量（因而整个载荷本身可计算哈希）。 */
 	private static function is_flat( array $params ): bool {
 		foreach ( $params as $value ) {
 			if ( is_array( $value ) || is_object( $value ) ) {
@@ -142,14 +142,14 @@ final class HupijiaoGateway implements Gateway {
 		return true;
 	}
 
-	/** Checkout/cancel URL helper (never throws). */
+	/** 收银台/取消 URL 辅助方法（绝不抛出异常）。 */
 	private function cancel_url( array $order ): string {
 		try {
 			if ( class_exists( '\Litheme\Commerce\Orders' ) && ! empty( $order['order_no'] ) ) {
 				return (string) \Litheme\Commerce\Orders::checkout_url( $order );
 			}
 		} catch ( \Throwable $e ) {
-			// Fall through to home URL.
+			// 回退到首页 URL。
 		}
 		return home_url( '/' );
 	}
@@ -210,7 +210,7 @@ final class HupijiaoGateway implements Gateway {
 			$detail = GatewaySupport::snippet( (string) ( $json['errmsg'] ?? '未知错误' ) );
 			return new WP_Error( 'hupijiao_error', '虎皮椒下单失败：' . ( '' !== $detail ? $detail : '未知错误' ) );
 		}
-		// Verify the response signature when the payload is flat (classic format).
+		// 当响应载荷为扁平结构（经典格式）时校验响应签名。
 		if ( self::is_flat( $json ) && isset( $json['hash'] ) && is_string( $json['hash'] ) && '' !== $json['hash'] ) {
 			if ( ! hash_equals( self::xh_hash( $json, $cfg['secret'] ), strtolower( $json['hash'] ) ) ) {
 				return new WP_Error( 'hupijiao_sign', '虎皮椒下单失败：网关响应签名校验未通过。' );
@@ -222,7 +222,7 @@ final class HupijiaoGateway implements Gateway {
 		if ( '' === $url && '' === $qrcode ) {
 			return new WP_Error( 'hupijiao_error', '虎皮椒下单失败：网关未返回支付地址。' );
 		}
-		// PC: url_qrcode is the QR image URL to display/scan; mobile: url is the cashier page.
+		// PC 端：url_qrcode 是用于展示/扫码的二维码图片 URL；移动端：url 是收银台页面。
 		$is_mobile = function_exists( 'wp_is_mobile' ) && wp_is_mobile();
 		$target    = $is_mobile ? ( '' !== $url ? $url : $qrcode ) : ( '' !== $qrcode ? $qrcode : $url );
 		if ( ! GatewaySupport::is_http_url( $target ) ) {
@@ -237,8 +237,8 @@ final class HupijiaoGateway implements Gateway {
 	public function verify_notify(): array|WP_Error {
 		$params = function_exists( 'wp_unslash' ) ? wp_unslash( $_POST ) : $_POST;
 		if ( ! is_array( $params ) || empty( $params ) ) {
-			// Tolerate gateways/panels that deliver callbacks as GET; the router
-			// blocks GET by default (see filter lt_payment_allow_get_notify).
+			// 兼容以 GET 方式投递回调的网关或面板；路由器
+			// 默认会拦截 GET（参见过滤器 lt_payment_allow_get_notify）。
 			$get = function_exists( 'wp_unslash' ) ? wp_unslash( $_GET ) : $_GET;
 			if ( is_array( $get ) && isset( $get['hash'], $get['trade_order_id'] ) ) {
 				foreach ( [ 'lt_payment', 'gateway', 'lt_order', 'key', 'lt_checkout', 'pay_error' ] as $key ) {
@@ -254,9 +254,9 @@ final class HupijiaoGateway implements Gateway {
 	}
 
 	/**
-	 * Verify a notification / signed return parameter set (testable without HTTP).
+	 * 校验通知 / 带签名的同步回跳参数集（无需发起 HTTP 请求即可测试）。
 	 *
-	 * @param array $params Unslashed parameters.
+	 * @param array $params 未去除反斜杠转义的参数。
 	 * @return array|WP_Error
 	 */
 	public function parse_notify_params( array $params ): array|WP_Error {
@@ -319,10 +319,10 @@ final class HupijiaoGateway implements Gateway {
 	}
 
 	/**
-	 * Query the order status via the authenticated query endpoint.
+	 * 通过带认证的查询接口查询订单状态。
 	 *
-	 * @param string $order_no Merchant order number.
-	 * @return array|WP_Error Decoded response with `data` array.
+	 * @param string $order_no 商户订单号。
+	 * @return array|WP_Error 解码后的响应，包含 `data` 数组。
 	 */
 	private function query_order( string $order_no ): array|WP_Error {
 		$cfg = $this->config();
@@ -336,7 +336,7 @@ final class HupijiaoGateway implements Gateway {
 			'nonce_str'       => Db::random( 8 ),
 		];
 		$params['hash'] = self::xh_hash( $params, $cfg['secret'] );
-		// Official SDK query.php posts form-urlencoded (not JSON) to query.html.
+		// 官方 SDK 的 query.php 以 form-urlencoded（而非 JSON）向 query.html 发送 POST 请求。
 		$res = GatewaySupport::http(
 			'POST',
 			$this->query_url( $cfg['gateway'] ),
@@ -358,9 +358,9 @@ final class HupijiaoGateway implements Gateway {
 		if ( (int) ( $json['errcode'] ?? -1 ) !== 0 ) {
 			return new WP_Error( 'hupijiao_query_failed', '虎皮椒查单失败：' . GatewaySupport::snippet( (string) ( $json['errmsg'] ?? '未知错误' ) ) );
 		}
-		// Flat responses can be hash-verified; nested `data` payloads rely on the
-		// authenticated TLS channel (hash canonicalisation of nested data is not
-		// documented by XunhuPay, so rejecting on it could break valid replies).
+		// 扁平响应可以进行哈希校验；嵌套的 `data` 载荷则依赖
+		// 带认证的 TLS 通道（XunhuPay 并未文档化嵌套数据的哈希规范化方式，
+		// 因此据此拒绝响应可能误伤合法回复）。
 		if ( self::is_flat( $json ) && isset( $json['hash'] ) && is_string( $json['hash'] ) && '' !== $json['hash'] ) {
 			if ( ! hash_equals( self::xh_hash( $json, $cfg['secret'] ), strtolower( $json['hash'] ) ) ) {
 				return new WP_Error( 'hupijiao_signature', '虎皮椒查单响应签名校验失败。' );
@@ -392,7 +392,7 @@ final class HupijiaoGateway implements Gateway {
 				if ( in_array( $code, [ 'hupijiao_signature', 'hupijiao_config', 'hupijiao_merchant', 'hupijiao_invalid' ], true ) ) {
 					return $parsed;
 				}
-				// Signature valid but status not OD yet: fall through to the query API.
+				// 签名有效但状态尚未变为 OD：继续走查询 API。
 				$order_no = isset( $return['trade_order_id'] ) ? trim( (string) $return['trade_order_id'] ) : '';
 				if ( '' === $order_no ) {
 					return new WP_Error( 'pending', '支付尚未完成，请稍候刷新。' );
@@ -403,8 +403,8 @@ final class HupijiaoGateway implements Gateway {
 				$txn_id   = $parsed['txn_id'];
 			}
 		} else {
-			// Unsigned parameters are only used as a lookup hint for the
-			// authenticated query API below; they never mark anything paid.
+			// 未签名的参数仅作为下方带认证的查询 API 的
+			// 查询提示；它们绝不会将任何订单标记为已支付。
 			$order_no = '';
 			if ( isset( $query['lt_order'] ) && is_string( $query['lt_order'] ) ) {
 				$order_no = trim( $query['lt_order'] );
@@ -424,8 +424,8 @@ final class HupijiaoGateway implements Gateway {
 				return $q;
 			}
 			if ( null !== $amount && $amount > 0 && '' !== $txn_id ) {
-				// Return parameters were signature-verified and say OD; the query
-				// endpoint being unreachable must not discard a valid confirmation.
+				// 回跳参数已通过签名校验且状态为 OD；查询
+				// 接口不可达时，绝不能丢弃这一有效确认。
 				return [
 					'order_no' => $order_no,
 					'amount'   => $amount,
@@ -453,9 +453,9 @@ final class HupijiaoGateway implements Gateway {
 			}
 		}
 		if ( null === $amount || $amount <= 0 ) {
-			// The query API only guarantees status/open_order_id in some
-			// deployments; fall back to the local payable amount (the router
-			// still compares it against the order row).
+			// 在部分部署环境中，查询 API 只保证返回 status/open_order_id；
+			// 此时回退到本地应付金额（路由器
+			// 仍会将其与订单行进行比对）。
 			try {
 				$order = \Litheme\Commerce\Orders::get_by_no( $order_no );
 			} catch ( \Throwable $e ) {
@@ -491,10 +491,10 @@ final class HupijiaoGateway implements Gateway {
 	}
 
 	/**
-	 * Remove our own routing / order-page query args that were merged into the
-	 * return_url by Hupijiao, so only gateway-signed fields remain.
+	 * 移除 Hupijiao 合并到 return_url 中的、我们自己的路由 / 订单页
+	 * 查询参数，从而仅保留网关签名过的字段。
 	 *
-	 * @param array $query Query parameters.
+	 * @param array $query 查询参数。
 	 * @return array
 	 */
 	private static function strip_framework_params( array $query ): array {

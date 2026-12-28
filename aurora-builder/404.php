@@ -1,6 +1,6 @@
 <?php
 /**
- * 404 template (Module style).
+ * 404 模板（模块风格）。
  *
  * @package Litheme
  */

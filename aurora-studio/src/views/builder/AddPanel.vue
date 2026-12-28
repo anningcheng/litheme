@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Litheme Studio — Light Module Library & Curated Section Presets Panel
+ * Litheme Studio — 轻量模块库与精选区块预设面板
  */
 import { computed, ref } from 'vue'
 import { NButton, NInput, NTabs, NTab, NEmpty } from 'naive-ui'
@@ -104,7 +104,7 @@ function confirmDeleteSaved(def: ModuleDefinition): void {
       </n-tabs>
     </div>
 
-    <!-- Modules tab -->
+    <!-- 模块标签页 -->
     <div v-if="mode === 'modules'" class="lt-add-panel__wrap">
       <template v-if="saved.length">
         <div class="lt-add-panel__section-row">
@@ -179,7 +179,7 @@ function confirmDeleteSaved(def: ModuleDefinition): void {
       <n-empty v-else description="没有找到匹配的模块"/>
     </div>
 
-    <!-- Curated Section Presets tab with mini wireframe previews -->
+    <!-- 精选区块预设标签页，带迷你线框预览 -->
     <div v-else class="lt-add-panel__wrap">
       <div class="lt-add-panel__section-row">
         <span class="lt-add-panel__section">精选成品区块</span>

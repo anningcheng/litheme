@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
- * Recursive schema field renderer.
+ * 递归的字段结构渲染器。
  *
- * Responsibilities:
- *  - evaluate field visibility conditions
- *  - render labels, descriptions and a clean native PC/mobile pill switch
- *  - flatten responsive objects into the current device value for leaf controls
- *  - render wrapper and collapsible, sortable repeat structures recursively
+ * 职责：
+ *  - 判断字段的可见性条件
+ *  - 渲染标签、描述，以及简洁的原生 PC/手机端胶囊切换按钮
+ *  - 为叶子控件将响应式对象展开为当前设备对应的值
+ *  - 递归渲染 wrapper，以及可折叠、可排序的重复结构
  *
- * Uses a non-reactive WeakMap for repeat-row keys instead of mutating `row.__uid`,
- * so opening the inspector never triggers spurious dirty/preview updates.
+ * 重复行的键使用非响应式的 WeakMap 保存，而不是修改 `row.__uid`，
+ * 因此打开属性面板不会误触发未保存修改状态或预览更新。
  */
 import { computed, reactive, toRaw, type Component } from 'vue'
 import { useBuilderStore } from '@/stores/builder'
@@ -149,7 +149,7 @@ function removeRow(index: number): void {
       'lt-field--horizontal': layout === 'horizontal',
     }"
   >
-    <!-- Wrapper: grouped fields share the same parent model object. -->
+    <!-- 包装器：分组字段共用同一个父级模型对象。 -->
     <template v-if="isWrapper">
       <div v-if="field.label" class="lt-field__head">
         <span class="lt-field__label">{{ field.label }}</span>
@@ -169,7 +169,7 @@ function removeRow(index: number): void {
       </div>
     </template>
 
-    <!-- Repeat: each row is collapsible & draggable by its grip handle. -->
+    <!-- 重复项：每一行都可折叠，并可通过拖拽手柄拖动排序。 -->
     <template v-else-if="isRepeat">
       <div class="lt-field__head">
         <span class="lt-field__label">{{ field.label }}</span>
@@ -179,7 +179,7 @@ function removeRow(index: number): void {
         </span>
       </div>
       <p v-if="field.description" class="lt-field__desc">{{ field.description }}</p>
-      <!-- force-fallback: native dragging blocks wheel scrolling of the panel. -->
+      <!-- force-fallback：原生拖拽会阻塞面板的滚轮滚动。 -->
       <VueDraggable v-model="rows" :animation="150" handle=".lt-repeat-handle" class="lt-repeat-list"
         :force-fallback="true" :fallback-tolerance="4" :scroll-sensitivity="70" :scroll-speed="14"
         ghost-class="lt-repeat-row--placeholder" fallback-class="lt-repeat-row--floating">
@@ -232,7 +232,7 @@ function removeRow(index: number): void {
       </n-button>
     </template>
 
-    <!-- Leaf field with label, description, compact PC/mobile switch and control. -->
+    <!-- 叶子字段：包含标签、描述、紧凑的 PC/手机切换按钮和控件。 -->
     <template v-else>
       <div class="lt-field__head">
         <span class="lt-field__label">{{ field.label }}</span>

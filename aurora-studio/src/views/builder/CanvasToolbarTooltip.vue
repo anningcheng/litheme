@@ -24,7 +24,7 @@ function enter(event: PointerEvent | FocusEvent) {
     if (!button.isConnected || button.closest('.is-popconfirm-open, .lt-is-sorting')) return
     const text = button.getAttribute('aria-description') || button.getAttribute('aria-label')
     if (!text) return
-    // Naive UI positions the tooltip in the workbench viewport, outside the iframe.
+    // Naive UI 将提示框定位在工作台视口内、iframe 之外。
     const frame = props.iframe.getBoundingClientRect()
     const rect = button.getBoundingClientRect()
     const above = rect.top >= 60
@@ -41,7 +41,7 @@ function leave(event: Event) {
   if (event.target === active) hide()
 }
 
-// Capture non-bubbling pointer events on the button, including disabled buttons.
+// 在按钮上捕获不冒泡的指针事件，包括已禁用的按钮。
 const controller = new AbortController()
 const options = { capture: true, signal: controller.signal }
 const doc = props.iframe.contentDocument!

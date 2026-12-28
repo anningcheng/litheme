@@ -1,5 +1,5 @@
 /**
- * One-command workspace verification script (PHP syntax + TS typechecks + npm audit).
+ * 一键式工作空间校验脚本（PHP 语法检查 + TS 类型检查 + npm 审计）。
  */
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
@@ -22,7 +22,7 @@ function run(label, cmd, args, cwd) {
   }
 }
 
-// 1. PHP lint
+// 1. PHP 语法检查
 console.log('\n==> PHP syntax check')
 const phpCheck = spawnSync('php', ['-v'], { stdio: 'ignore' })
 if (phpCheck.status !== 0) {
@@ -55,11 +55,21 @@ if (phpCheck.status !== 0) {
   }
 }
 
-// 2. TypeScript checks
+// 2. PHP 自动化测试
+if (phpCheck.status === 0) {
+  run('PHP tests', 'php', [join(__dirname, '..', 'tests', 'php', 'run-tests.php')], studioRoot)
+} else {
+  console.warn('WARN: php binary not found in PATH, skipping PHP tests')
+}
+
+// 3. TypeScript 检查
 run('Typecheck aurora-studio', 'npm', ['run', 'typecheck'], studioRoot)
 run('Typecheck aurora-builder/src', 'npm', ['run', 'typecheck'], frontRoot)
 
-// 3. Production dependency audits
+// 4. 架构护栏
+run('Architecture guard', process.execPath, [join(__dirname, 'check-architecture.mjs')], studioRoot)
+
+// 5. 生产依赖审计
 run('Audit aurora-studio (prod)', 'npm', ['audit', '--omit=dev'], studioRoot)
 run('Audit aurora-builder/src (prod)', 'npm', ['audit', '--omit=dev'], frontRoot)
 

@@ -33,7 +33,7 @@ trait PostQuery {
 		$terms = get_categories([
 			'taxonomy'=>$products ? Products::TAXONOMY : 'category',
 			'include'=>$categories,'hide_empty'=>!$categories,
-			// Product tax_query includes children, whereas category__in matches direct assignments.
+			// 商品的 tax_query 会包含子分类，而 category__in 只匹配直接指定的分类。
 			'hierarchical'=>$products,
 		]);
 		$options = array_column($terms,'name','term_id');
@@ -68,7 +68,7 @@ trait PostQuery {
 			'posts_per_page'=>$s['number'],'paged'=>$page,'no_found_rows'=>!$s['pagination'] && !$filter,
 		];
 		$query = new \WP_Query($args);
-		// An old page link can fall outside a category after content is unpublished.
+		// 内容取消发布后，旧的分页链接可能落在该分类的结果范围之外。
 		if ($page > 1 && !$query->posts) {
 			$args['paged'] = $page = 1;
 			$query = new \WP_Query($args);

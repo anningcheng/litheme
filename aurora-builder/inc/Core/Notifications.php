@@ -3,7 +3,7 @@ namespace Litheme\Core;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Site-local inbox. Each row belongs to one recipient. */
+/** 站点本地收件箱。每一行只属于一个收件人。 */
 final class Notifications {
 	private const VERSION = '1';
 	private const OPTION = 'lt_notifications_schema';
@@ -48,7 +48,7 @@ final class Notifications {
 			KEY inbox (user_id,id),
 			KEY unread (user_id,read_at)
 		) $charset;" );
-		// dbDelta reports planned changes, including statements that may have failed.
+		// dbDelta 报告的是计划的变更，其中也包括可能执行失败的语句。
 		$columns = $wpdb->get_col( "SHOW COLUMNS FROM $table" );
 		if ( ! array_diff( [ 'id', 'user_id', 'title', 'message', 'created_at', 'read_at' ], $columns ) ) {
 			update_option( self::OPTION, self::VERSION, false );
@@ -110,7 +110,7 @@ final class Notifications {
 		) );
 	}
 
-	/** An explicit all action is required. A malformed id must never mark every row. */
+	/** 必须显式使用 all 操作。格式错误的 id 绝不能把每一行都标记为已读。 */
 	public static function mark_read( string $target ): bool {
 		if ( ! self::enabled() || ! self::ready() || ! is_user_logged_in() ) return false;
 		$where = [ 'user_id' => get_current_user_id(), 'read_at' => null ];
