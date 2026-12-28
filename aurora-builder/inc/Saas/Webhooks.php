@@ -1,6 +1,6 @@
 <?php
 /**
- * 加密的多渠道通知与 Webhook 分发器（第 5 阶段）。
+ * 加密的多渠道通知与 Webhook 分发器。
  *
  * 渠道：webhook（HMAC-SHA256）、wecom（企业微信）、feishu（飞书）、
  * dingtalk（钉钉）、slack、email。

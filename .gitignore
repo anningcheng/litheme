@@ -3,6 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/UPGRADE-TODO.md
+!/README.md
 !/aurora-builder/
 !/aurora-studio/
 

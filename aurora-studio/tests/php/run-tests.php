@@ -61,6 +61,7 @@ require $inc . '/Saas/Landings/LandingRepository.php';
 require $inc . '/Saas/Settlements/SettlementRepository.php';
 require $inc . '/Commerce/Content/Parser.php';
 require $inc . '/Core/Settings.php';
+require $inc . '/Core/ModuleRegistry.php';
 require $inc . '/Commerce/Orders.php';
 
 echo "Money\n";
@@ -120,6 +121,16 @@ lt_test( 'Orders status_label / fulfillment_label', function (): void {
 	lt_assert_same( '已退款', \Litheme\Commerce\Orders::status_label( 'refunded' ) );
 	lt_assert_same( '已履约', \Litheme\Commerce\Orders::fulfillment_label( 'done' ) );
 	lt_assert_same( '未知状态', \Litheme\Commerce\Orders::status_label( 'nope' ) );
+} );
+
+echo "ModuleRegistry scope\n";
+lt_test( 'ModuleRegistry::ids 区分 site 与 landing 作用域', function (): void {
+	$site    = \Litheme\Core\ModuleRegistry::ids( 'site' );
+	$landing = \Litheme\Core\ModuleRegistry::ids( 'landing' );
+	lt_assert_same( 47, count( $site ) );
+	lt_assert_same( 40, count( $landing ) );
+	lt_assert_true( in_array( 'post-collection', $site, true ) );
+	lt_assert_true( ! in_array( 'post-collection', $landing, true ) );
 } );
 
 echo "Repository table names\n";

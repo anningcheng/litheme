@@ -53,7 +53,7 @@ final class StarterData {
 	}
 
 	/**
-	 * 第 1 阶段用于快速创建落地页的内置起始模块树。
+	 * 用于快速创建落地页的内置起始模块树。
 	 *
 	 * @return array<int,array>
 	 */

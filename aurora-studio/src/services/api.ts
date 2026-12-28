@@ -108,6 +108,26 @@ export const builderApi = {
     return api<BuilderPayload>(`/pages/${pageId}/builder`)
   },
 
+  aiGenerate(
+    pageId: number,
+    payload: { prompt: string; industry?: string; locale?: string; tone?: string },
+  ): Promise<{ engine: string; model: string; title: string; modules: ModuleNode[]; tokens?: Record<string, any>; chrome?: Record<string, any>; creditsRemaining?: number }> {
+    return api(`/pages/${pageId}/ai/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  aiRewrite(
+    pageId: number,
+    payload: { node: ModuleNode; goal: string; locale?: string },
+  ): Promise<{ engine: string; model: string; node: ModuleNode; creditsRemaining?: number }> {
+    return api(`/pages/${pageId}/ai/rewrite`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   preview(pageId: number, modules: ModuleNode[], targetId: string | null, signal?: AbortSignal, includeTree = false): Promise<PreviewResult> {
     return api<PreviewResult>(`/pages/${pageId}/preview`, {
       method: 'POST',

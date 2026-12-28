@@ -3,14 +3,15 @@ import { computed, reactive, ref } from 'vue'
 import { NTabs, NTabPane, NTag, useMessage } from 'naive-ui'
 import StudioDrawer from './StudioDrawer.vue'
 import LtIcon from '@/components/LtIcon.vue'
-import { saasApi } from '@/services/api'
+import { builderApi, saasApi } from '@/services/api'
 import type { ModuleNode, SaasLanding } from '@/types'
 
 const show = defineModel<boolean>('show', { required: true })
 
 const props = defineProps<{
-  workspaceId: number
-  landing: SaasLanding
+  workspaceId?: number
+  landing?: SaasLanding | null
+  pageId?: number
   selectedNode: ModuleNode | null
 }>()
 
@@ -44,6 +45,7 @@ const targetLocale = ref('en-US')
 const selectedLabel = computed(() =>
   props.selectedNode ? `${props.selectedNode.type} (#${props.selectedNode.id})` : '未选中画布模块',
 )
+const isSiteMode = computed(() => !props.workspaceId || !props.landing)
 
 async function runGenerate(): Promise<void> {
   if (genForm.prompt.trim().length < 4) {
@@ -52,20 +54,29 @@ async function runGenerate(): Promise<void> {
   }
   busy.value = true
   try {
-    const res = await saasApi.aiGenerate(props.workspaceId, {
-      prompt: genForm.prompt.trim(),
-      industry: genForm.industry,
-      locale: genForm.locale,
-      tone: genForm.tone,
-      landingId: props.landing.id,
-    })
+    const res = isSiteMode.value
+      ? await builderApi.aiGenerate(props.pageId || 0, {
+          prompt: genForm.prompt.trim(),
+          industry: genForm.industry,
+          locale: genForm.locale,
+          tone: genForm.tone,
+        })
+      : await saasApi.aiGenerate(props.workspaceId!, {
+          prompt: genForm.prompt.trim(),
+          industry: genForm.industry,
+          locale: genForm.locale,
+          tone: genForm.tone,
+          landingId: props.landing!.id,
+        })
     emit('apply-generated', {
       modules: res.modules,
-      tokens: res.tokens,
-      chrome: res.chrome,
+      tokens: res.tokens ?? {},
+      chrome: res.chrome ?? {},
       title: res.title,
     })
-    message.success(`AI 已生成 ${res.modules.length} 屏原生可编辑落地页（剩余 ${res.creditsRemaining} Credits）`)
+    message.success(isSiteMode.value
+      ? `AI 已生成 ${res.modules.length} 个原生可编辑模块`
+      : `AI 已生成 ${res.modules.length} 屏原生可编辑落地页（剩余 ${res.creditsRemaining} Credits）`)
     show.value = false
   } catch (error) {
     message.error((error as Error).message || 'AI 生页失败')
@@ -81,14 +92,22 @@ async function runRewrite(): Promise<void> {
   }
   busy.value = true
   try {
-    const res = await saasApi.aiRewrite(props.workspaceId, {
-      node: props.selectedNode,
-      goal: rewriteGoal.value,
-      locale: props.landing.defaultLocale || 'zh-CN',
-      landingId: props.landing.id,
-    })
+    const res = isSiteMode.value
+      ? await builderApi.aiRewrite(props.pageId || 0, {
+          node: props.selectedNode,
+          goal: rewriteGoal.value,
+          locale: genForm.locale,
+        })
+      : await saasApi.aiRewrite(props.workspaceId!, {
+          node: props.selectedNode,
+          goal: rewriteGoal.value,
+          locale: props.landing!.defaultLocale || 'zh-CN',
+          landingId: props.landing!.id,
+        })
     emit('apply-rewritten', res.node)
-    message.success(`已完成 AI 区块改写，支持 Ctrl+Z 撤销（剩余 ${res.creditsRemaining} Credits）`)
+    message.success(isSiteMode.value
+      ? '已完成 AI 区块改写，支持 Ctrl+Z 撤销'
+      : `已完成 AI 区块改写，支持 Ctrl+Z 撤销（剩余 ${res.creditsRemaining} Credits）`)
   } catch (error) {
     message.error((error as Error).message || 'AI 改写失败')
   } finally {
@@ -97,16 +116,17 @@ async function runRewrite(): Promise<void> {
 }
 
 async function runTokens(): Promise<void> {
+  if (isSiteMode.value || !props.workspaceId || !props.landing) return
   if (!tokenForm.brandDesc.trim() && !tokenForm.baseColor) {
     message.warning('请输入品牌风格描述或选择一个基准色')
     return
   }
   busy.value = true
   try {
-    const res = await saasApi.aiTokens(props.workspaceId, {
+    const res = await saasApi.aiTokens(props.workspaceId!, {
       brandDesc: tokenForm.brandDesc.trim() || '现代科技品牌',
       baseColor: tokenForm.baseColor || undefined,
-      landingId: props.landing.id,
+      landingId: props.landing!.id,
     })
     emit('apply-tokens', { tokens: res.tokens, css: res.css })
     message.success(`已生成 WCAG 高对比度品牌色板并同步画布（剩余 ${res.creditsRemaining} Credits）`)
@@ -118,10 +138,11 @@ async function runTokens(): Promise<void> {
 }
 
 async function runTranslate(): Promise<void> {
+  if (isSiteMode.value || !props.workspaceId || !props.landing) return
   busy.value = true
   try {
-    const res = await saasApi.aiTranslate(props.workspaceId, {
-      landingId: props.landing.id,
+    const res = await saasApi.aiTranslate(props.workspaceId!, {
+      landingId: props.landing!.id,
       targetLocale: targetLocale.value,
     })
     emit('translated', { landing: res.landing, locale: res.locale })
@@ -183,7 +204,7 @@ async function runTranslate(): Promise<void> {
           </n-form-item>
           <n-button type="primary" block :loading="busy" @click="runGenerate">
             <template #icon><LtIcon name="wand-sparkles" :size="15" /></template>
-            立即生成原生落地页（消耗 3 Credits）
+            {{ isSiteMode ? '立即生成原生页面' : '立即生成原生落地页（消耗 3 Credits）' }}
           </n-button>
           <p style="font-size: 12px; color: #64748b; margin-top: 8px; line-height: 1.5">
             生成的每个模块都经过服务端 Schema 严格校验，可直接继续可视化拖拽与微调。
@@ -211,12 +232,12 @@ async function runTranslate(): Promise<void> {
           </n-form>
           <n-button type="primary" block :disabled="!selectedNode" :loading="busy" @click="runRewrite">
             <template #icon><LtIcon name="sparkles" :size="15" /></template>
-            AI 优化此区块文案（消耗 1 Credit）
+            {{ isSiteMode ? 'AI 优化此区块文案' : 'AI 优化此区块文案（消耗 1 Credit）' }}
           </n-button>
         </div>
       </n-tab-pane>
 
-      <n-tab-pane name="tokens" tab="AI 换肤">
+      <n-tab-pane v-if="!isSiteMode" name="tokens" tab="AI 换肤">
         <n-form label-placement="top" size="small" style="margin-top: 10px">
           <n-form-item label="描述品牌调性">
             <n-input
@@ -236,7 +257,7 @@ async function runTranslate(): Promise<void> {
         </n-form>
       </n-tab-pane>
 
-      <n-tab-pane name="translate" tab="多语言翻译">
+      <n-tab-pane v-if="!isSiteMode" name="translate" tab="多语言翻译">
         <n-form label-placement="top" size="small" style="margin-top: 10px">
           <n-form-item label="目标语言版本">
             <n-select

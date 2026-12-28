@@ -80,8 +80,13 @@ final class ModuleRegistry {
 	}
 
 	public static function definitions(string $scope = 'site'): array {
-		$ids = array_values(array_filter(array_keys(self::MAP), fn($id)=>self::allowed_in_scope($id, $scope)));
+		$ids = self::ids( $scope );
 		return array_map(fn($id)=>self::get($id)->to_array(),$ids);
+	}
+
+	/** 返回指定作用域可用的模块 ID。 */
+	public static function ids( string $scope = 'site' ): array {
+		return array_values( array_filter( array_keys( self::MAP ), fn( $id ) => self::allowed_in_scope( $id, $scope ) ) );
 	}
 
 	public static function count(string $scope = 'site'): int {

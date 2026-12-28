@@ -170,13 +170,6 @@ final class Config {
 	}
 
 	/**
-	 * 第 6 阶段 QuotaGuard 覆盖前，每个工作空间默认的落地页数量上限。
-	 */
-	public static function default_max_landings(): int {
-		return 50;
-	}
-
-	/**
 	 * 新建工作空间默认赠送的初始 AI 点数。
 	 */
 	public static function default_ai_credits(): int {

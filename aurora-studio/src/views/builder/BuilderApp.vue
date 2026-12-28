@@ -844,6 +844,10 @@ onBeforeUnmount(() => {
           </n-popover>
         </template>
         <template v-else>
+          <n-button secondary type="primary" aria-label="AI 助手" @click="openAiDrawer">
+            <template #icon><LtIcon name="wand" :size="15"/></template>
+            <span class="lt-wide-label">AI 助手</span>
+          </n-button>
           <ToolButton label="历史版本" icon="history" @click="showHistory=true"/>
           <n-button quaternary aria-label="导入导出" class="lt-transfer-trigger" @click="showImportExport=true">
             <template #icon><LtIcon name="download" :size="16"/></template><span class="lt-wide-label">导入导出</span>
@@ -950,10 +954,11 @@ onBeforeUnmount(() => {
       />
 
       <AiAssistantDrawer
-        v-if="isLandingMode && activeLanding && workspaceId"
+        v-if="isLandingMode ? !!(activeLanding && workspaceId) : !!resolvedPageId"
         v-model:show="showAiDrawer"
         :workspace-id="workspaceId"
         :landing="activeLanding"
+        :page-id="resolvedPageId"
         :selected-node="store.selectedNode"
         @apply-generated="onAiGenerated"
         @apply-rewritten="onAiRewritten"

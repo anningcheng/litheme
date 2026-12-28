@@ -60,6 +60,26 @@ final class Rest {
 
 		register_rest_route(
 			self::NS,
+			'/pages/(?P<id>\d+)/ai/generate',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( self::class, 'can_edit_page' ),
+				'callback'            => array( self::class, 'ai_generate_page' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/pages/(?P<id>\d+)/ai/rewrite',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => array( self::class, 'can_edit_page' ),
+				'callback'            => array( self::class, 'ai_rewrite_page' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/pages/(?P<id>\d+)/publish',
 			array(
 				'methods'             => 'POST',
@@ -366,6 +386,48 @@ final class Rest {
 			),
 			200
 		);
+	}
+
+	/**
+	 * POST /pages/{id}/ai/generate — 为普通页面搭建器生成一份可编辑的模块树。
+	 *
+	 * @param WP_REST_Request $request 请求对象。
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function ai_generate_page( WP_REST_Request $request ) {
+		$post_id = (int) $request['id'];
+		$params  = $request->get_json_params();
+		$params  = is_array( $params ) ? $params : array();
+		$res     = \Litheme\Saas\AiService::generate_site_page(
+			$post_id,
+			get_current_user_id(),
+			(string) ( $params['prompt'] ?? '' ),
+			(string) ( $params['industry'] ?? 'website' ),
+			(string) ( $params['locale'] ?? 'zh-CN' ),
+			(string) ( $params['tone'] ?? 'professional' )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	/**
+	 * POST /pages/{id}/ai/rewrite — 改写普通页面中的一个模块文案。
+	 *
+	 * @param WP_REST_Request $request 请求对象。
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function ai_rewrite_page( WP_REST_Request $request ) {
+		$post_id = (int) $request['id'];
+		$params  = $request->get_json_params();
+		$params  = is_array( $params ) ? $params : array();
+		$node    = is_array( $params['node'] ?? null ) ? $params['node'] : array();
+		$res     = \Litheme\Saas\AiService::rewrite_site_node(
+			$post_id,
+			get_current_user_id(),
+			$node,
+			(string) ( $params['goal'] ?? 'more_conversion' ),
+			(string) ( $params['locale'] ?? 'zh-CN' )
+		);
+		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
 	}
 
 	/**

@@ -13,7 +13,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * AI 原生落地页生成器、区块文案改写器、设计令牌设计器与翻译器（第 4 阶段）。
+ * AI 原生页面生成器、区块文案改写器、设计令牌设计器与翻译器。
  *
  * 配置环境变量/选项后使用兼容 OpenAI 的结构化 JSON 接口
  * （支持 OpenAI、DeepSeek、Gemini 的 OpenAI 兼容接口、OpenRouter、Claude 代理），
@@ -60,11 +60,12 @@ final class AiService {
 		// 通过 SaaS REST 路由调用。
 	}
 
-	public static function compact_catalog(): array {
+	public static function compact_catalog( string $scope = 'landing' ): array {
 		$out = array();
-		foreach ( self::CORE_AI_MODULES as $id ) {
+		$ids = 'site' === $scope ? ModuleRegistry::ids( 'site' ) : self::CORE_AI_MODULES;
+		foreach ( $ids as $id ) {
 			$mod = ModuleRegistry::get( $id );
-			if ( ! $mod || ! ModuleRegistry::allowed_in_scope( $id, 'landing' ) ) {
+			if ( ! $mod || ! ModuleRegistry::allowed_in_scope( $id, $scope ) ) {
 				continue;
 			}
 			$fields = array();
@@ -419,8 +420,82 @@ final class AiService {
 		return Client::call_llm_json( $system, $user );
 	}
 
-	private static function call_llm_generate( string $prompt, string $industry, string $locale, string $tone ): array|WP_Error {
-		$system = 'You are a flagship landing page architect. Return strictly valid JSON with keys: '
+	public static function generate_site_page( int $post_id, int $user_id, string $prompt, string $industry = 'website', string $locale = 'zh-CN', string $tone = 'professional' ): array|WP_Error {
+		$prompt = trim( sanitize_textarea_field( $prompt ) );
+		if ( mb_strlen( $prompt ) < 4 ) {
+			return new WP_Error( 'lt_invalid_prompt', '请至少输入 4 个字的产品或活动描述。', array( 'status' => 400 ) );
+		}
+		$engine = 'heuristic-demo';
+		$model  = 'litheme-structured-v1';
+		$usage  = array( 'prompt' => 0, 'completion' => 0 );
+		$draft  = null;
+		if ( '' !== Credits::api_key() ) {
+			$llm = self::call_llm_generate( $prompt, $industry, $locale, $tone, 'site' );
+			if ( ! is_wp_error( $llm ) ) {
+				$draft  = $llm['data'];
+				$engine = 'llm';
+				$model  = $llm['model'];
+				$usage  = $llm['usage'];
+			}
+		}
+		if ( ! is_array( $draft ) || empty( $draft['modules'] ) ) {
+			$draft = Fallback::synthesize_landing( $prompt, $industry, $locale, $tone );
+		}
+		try {
+			$tree = Context::run( 0, false, static fn(): array => Tree::validate( $draft['modules'], false ) );
+		} catch ( InvalidArgumentException $e ) {
+			$fallback = Fallback::synthesize_landing( $prompt, $industry, $locale, $tone );
+			try {
+				$tree = Context::run( 0, false, static fn(): array => Tree::validate( $fallback['modules'], false ) );
+			} catch ( InvalidArgumentException $error ) {
+				return new WP_Error( 'lt_ai_generate_failed', $error->getMessage(), array( 'status' => 422 ) );
+			}
+			$draft  = $fallback;
+			$engine = 'heuristic-fallback';
+		}
+		$title = mb_substr( sanitize_text_field( (string) ( $draft['title'] ?? $prompt ) ), 0, 80 );
+		return array( 'engine' => $engine, 'model' => $model, 'title' => $title, 'modules' => $tree );
+	}
+
+	public static function rewrite_site_node( int $post_id, int $user_id, array $node, string $goal = 'more_conversion', string $locale = 'zh-CN' ): array|WP_Error {
+		if ( empty( $node['id'] ) || empty( $node['type'] ) || ! is_array( $node['settings'] ?? null ) ) {
+			return new WP_Error( 'lt_invalid_node', '无效的目标模块节点。', array( 'status' => 400 ) );
+		}
+		$engine    = 'heuristic-demo';
+		$model     = 'litheme-rewriter-v1';
+		$usage     = array( 'prompt' => 0, 'completion' => 0 );
+		$rewritten = null;
+		if ( '' !== Credits::api_key() ) {
+			$llm = Client::call_llm_json(
+				'You are an expert conversion copywriter. Rewrite ONLY the human-readable text strings inside the given Litheme ModuleNode JSON to match the goal (' . $goal . ') in locale ' . $locale . '. Keep exact node id, type, structure, icons, links and styles unchanged. Return the updated ModuleNode JSON.',
+				wp_json_encode( $node, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+			);
+			if ( ! is_wp_error( $llm ) && ! empty( $llm['data']['type'] ) ) {
+				$rewritten = $llm['data'];
+				$engine    = 'llm';
+				$model     = $llm['model'];
+				$usage     = $llm['usage'];
+			}
+		}
+		if ( ! is_array( $rewritten ) ) {
+			$rewritten = Fallback::heuristic_rewrite( $node, $goal, $locale );
+		}
+		try {
+			$validated = Context::run( 0, false, static fn(): array => Tree::validate( array( $rewritten ), false ) );
+			$final_node = $validated[0];
+		} catch ( InvalidArgumentException $e ) {
+			try {
+				$final_node = Context::run( 0, false, static fn(): array => Tree::validate( array( Fallback::heuristic_rewrite( $node, $goal, $locale ) ), false ) )[0];
+			} catch ( InvalidArgumentException $error ) {
+				return new WP_Error( 'lt_ai_rewrite_failed', $error->getMessage(), array( 'status' => 422 ) );
+			}
+		}
+		return array( 'engine' => $engine, 'model' => $model, 'node' => $final_node );
+	}
+
+	private static function call_llm_generate( string $prompt, string $industry, string $locale, string $tone, string $scope = 'landing' ): array|WP_Error {
+		$architect = 'site' === $scope ? 'corporate website page' : 'flagship landing page';
+		$system = 'You are a ' . $architect . ' architect. Return strictly valid JSON with keys: '
 			. 'title (string), tokens (primary, primaryHover, accent, colorMode, fontStyle), '
 			. 'chrome (headerMode, brandName, ctaLabel, ctaUrl, stickyCtaEnabled, stickyCtaText, stickyCtaLabel), '
 			. 'and modules (array of valid Litheme ModuleNode objects using ONLY types in the catalog).';
@@ -430,7 +505,7 @@ final class AiService {
 				'industry' => $industry,
 				'locale'   => $locale,
 				'tone'     => $tone,
-				'catalog'  => self::compact_catalog(),
+				'catalog'  => self::compact_catalog( $scope ),
 			),
 			JSON_UNESCAPED_UNICODE
 		);

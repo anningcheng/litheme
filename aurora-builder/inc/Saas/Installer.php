@@ -2,12 +2,8 @@
 /**
  * SaaS 落地页平台数据库结构安装器与租户角色管理器。
  *
- * 第 1 阶段安装 5 张核心多租户表（{prefix}lt_s_*）：
- *  - workspaces
- *  - workspace_members
- *  - landings
- *  - variants
- *  - media
+ * 安装并升级 SaaS 多租户数据表（{prefix}lt_s_*），包括工作空间、
+ * 落地页、模板、媒体、线索、审核、结算与增长分析等表。
  *
  * @package Litheme\Saas
  */
