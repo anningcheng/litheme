@@ -80,7 +80,7 @@ final class Admin {
 	 */
 	public static function admin_body_class( string $classes ): string {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( in_array( $page, array( 'lt-builder', 'lt-settings' ), true ) ) {
+		if ( in_array( $page, array( 'lt-builder', 'lt-settings' ), true ) || str_starts_with( $page, 'lt-commerce' ) ) {
 			$classes .= ' lt-admin-shell';
 		}
 		return $classes;

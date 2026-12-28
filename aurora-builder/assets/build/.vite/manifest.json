@@ -1,4 +1,19 @@
 {
+  "_StatCard-By-ojmMH.js": {
+    "file": "js/StatCard-By-ojmMH.js",
+    "name": "StatCard",
+    "imports": [
+      "_studio-panels-B3PoVMO1.js"
+    ]
+  },
+  "__plugin-vue_export-helper-BDNMzG2s.js": {
+    "file": "js/_plugin-vue_export-helper-BDNMzG2s.js",
+    "name": "_plugin-vue_export-helper"
+  },
+  "_commerceUi-BYC1OOlY.js": {
+    "file": "js/commerceUi-BYC1OOlY.js",
+    "name": "commerceUi"
+  },
   "_file-picker-DuXIc5OW.js": {
     "file": "js/file-picker-DuXIc5OW.js",
     "name": "file-picker",
@@ -6,8 +21,8 @@
       "_studio-panels-B3PoVMO1.js"
     ]
   },
-  "_naive-ui-DEIe5nOA.js": {
-    "file": "js/naive-ui-DEIe5nOA.js",
+  "_naive-ui-20Kzzbih.js": {
+    "file": "js/naive-ui-20Kzzbih.js",
     "name": "naive-ui",
     "imports": [
       "_studio-panels-B3PoVMO1.js",
@@ -18,28 +33,29 @@
     "file": "js/preload-helper-DVGy2Y_0.js",
     "name": "preload-helper"
   },
-  "_settings-DG6rte8y.css": {
-    "file": "css/settings-DG6rte8y.css",
-    "src": "_settings-DG6rte8y.css"
-  },
-  "_settings-_2ZLLq7G.js": {
-    "file": "js/settings-_2ZLLq7G.js",
+  "_settings-D2KkS_Nl.js": {
+    "file": "js/settings-D2KkS_Nl.js",
     "name": "settings",
     "imports": [
       "_studio-panels-B3PoVMO1.js",
       "_vue-core-CwxojnSX.js",
-      "_useMediaPicker-7pFmSkJt.js"
+      "_useMediaPicker-DTI9sc3r.js",
+      "__plugin-vue_export-helper-BDNMzG2s.js"
     ],
     "css": [
       "css/settings-DG6rte8y.css"
     ]
   },
+  "_settings-DG6rte8y.css": {
+    "file": "css/settings-DG6rte8y.css",
+    "src": "_settings-DG6rte8y.css"
+  },
   "_studio-panels-B3PoVMO1.js": {
     "file": "js/studio-panels-B3PoVMO1.js",
     "name": "studio-panels"
   },
-  "_useMediaPicker-7pFmSkJt.js": {
-    "file": "js/useMediaPicker-7pFmSkJt.js",
+  "_useMediaPicker-DTI9sc3r.js": {
+    "file": "js/useMediaPicker-DTI9sc3r.js",
     "name": "useMediaPicker",
     "imports": [
       "_studio-panels-B3PoVMO1.js"
@@ -53,35 +69,36 @@
     ]
   },
   "src/main.ts": {
-    "file": "js/main-DJZC071I.js",
+    "file": "js/main-DiCed6BX.js",
     "name": "main",
     "src": "src/main.ts",
     "isEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
       "_vue-core-CwxojnSX.js",
-      "_naive-ui-DEIe5nOA.js",
+      "_naive-ui-20Kzzbih.js",
       "_preload-helper-DVGy2Y_0.js"
     ],
     "dynamicImports": [
       "src/views/builder/BuilderApp.vue",
       "src/views/settings/SettingsApp.vue",
-      "src/views/saas/SaasApp.vue"
+      "src/views/saas/SaasApp.vue",
+      "src/views/commerce/CommerceApp.vue"
     ],
     "css": [
       "css/main-Cq19JCv7.css"
     ]
   },
   "src/views/builder/BuilderApp.vue": {
-    "file": "js/BuilderApp-_jmXQ0YF.js",
+    "file": "js/BuilderApp-B3czDOny.js",
     "name": "BuilderApp",
     "src": "src/views/builder/BuilderApp.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
-      "_naive-ui-DEIe5nOA.js",
-      "_useMediaPicker-7pFmSkJt.js",
-      "_settings-_2ZLLq7G.js",
+      "_naive-ui-20Kzzbih.js",
+      "_useMediaPicker-DTI9sc3r.js",
+      "_settings-D2KkS_Nl.js",
       "_preload-helper-DVGy2Y_0.js"
     ],
     "dynamicImports": [
@@ -93,41 +110,151 @@
     ]
   },
   "src/views/builder/HistoryModal.vue": {
-    "file": "js/HistoryModal-C8JBDUMr.js",
+    "file": "js/HistoryModal-YEG2IKdm.js",
     "name": "HistoryModal",
     "src": "src/views/builder/HistoryModal.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
-      "_naive-ui-DEIe5nOA.js",
-      "_useMediaPicker-7pFmSkJt.js"
+      "_naive-ui-20Kzzbih.js",
+      "_useMediaPicker-DTI9sc3r.js"
     ]
   },
   "src/views/builder/ImportExportModal.vue": {
-    "file": "js/ImportExportModal-BGDMHmTe.js",
+    "file": "js/ImportExportModal-D9RkeHCk.js",
     "name": "ImportExportModal",
     "src": "src/views/builder/ImportExportModal.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
-      "_naive-ui-DEIe5nOA.js",
+      "_naive-ui-20Kzzbih.js",
       "_file-picker-DuXIc5OW.js",
-      "_useMediaPicker-7pFmSkJt.js",
-      "_settings-_2ZLLq7G.js"
+      "_useMediaPicker-DTI9sc3r.js",
+      "_settings-D2KkS_Nl.js"
     ],
     "css": [
       "css/ImportExportModal-BBc2klzF.css"
     ]
   },
+  "src/views/commerce/AffiliatesView.vue": {
+    "file": "js/AffiliatesView-CWpKpV7p.js",
+    "name": "AffiliatesView",
+    "src": "src/views/commerce/AffiliatesView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js"
+    ]
+  },
+  "src/views/commerce/CommerceApp.vue": {
+    "file": "js/CommerceApp-BMPSMX7f.js",
+    "name": "CommerceApp",
+    "src": "src/views/commerce/CommerceApp.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_preload-helper-DVGy2Y_0.js"
+    ],
+    "dynamicImports": [
+      "src/views/commerce/OverviewView.vue",
+      "src/views/commerce/OrdersView.vue",
+      "src/views/commerce/ProductsView.vue",
+      "src/views/commerce/PlansView.vue",
+      "src/views/commerce/VouchersView.vue",
+      "src/views/commerce/AffiliatesView.vue",
+      "src/views/commerce/GroupsView.vue"
+    ],
+    "css": [
+      "css/CommerceApp-C27eQMQq.css"
+    ]
+  },
+  "src/views/commerce/GroupsView.vue": {
+    "file": "js/GroupsView-JugyFEca.js",
+    "name": "GroupsView",
+    "src": "src/views/commerce/GroupsView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js"
+    ]
+  },
+  "src/views/commerce/OrdersView.vue": {
+    "file": "js/OrdersView-PM3yW77-.js",
+    "name": "OrdersView",
+    "src": "src/views/commerce/OrdersView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js",
+      "__plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    "css": [
+      "css/OrdersView-BnVajEc6.css"
+    ]
+  },
+  "src/views/commerce/OverviewView.vue": {
+    "file": "js/OverviewView-BbhqdTmy.js",
+    "name": "OverviewView",
+    "src": "src/views/commerce/OverviewView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js",
+      "_StatCard-By-ojmMH.js"
+    ]
+  },
+  "src/views/commerce/PlansView.vue": {
+    "file": "js/PlansView-DpeFVOhn.js",
+    "name": "PlansView",
+    "src": "src/views/commerce/PlansView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js"
+    ]
+  },
+  "src/views/commerce/ProductsView.vue": {
+    "file": "js/ProductsView-CjEUIB8B.js",
+    "name": "ProductsView",
+    "src": "src/views/commerce/ProductsView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js",
+      "_StatCard-By-ojmMH.js",
+      "__plugin-vue_export-helper-BDNMzG2s.js"
+    ],
+    "css": [
+      "css/ProductsView-DXo_1NCF.css"
+    ]
+  },
+  "src/views/commerce/VouchersView.vue": {
+    "file": "js/VouchersView-zHyM7J-F.js",
+    "name": "VouchersView",
+    "src": "src/views/commerce/VouchersView.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_studio-panels-B3PoVMO1.js",
+      "_naive-ui-20Kzzbih.js",
+      "_commerceUi-BYC1OOlY.js"
+    ]
+  },
   "src/views/saas/SaasApp.vue": {
-    "file": "js/SaasApp-BCnpxDgv.js",
+    "file": "js/SaasApp-CHeReHPG.js",
     "name": "SaasApp",
     "src": "src/views/saas/SaasApp.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
-      "_naive-ui-DEIe5nOA.js",
-      "_useMediaPicker-7pFmSkJt.js",
+      "_naive-ui-20Kzzbih.js",
+      "_useMediaPicker-DTI9sc3r.js",
+      "__plugin-vue_export-helper-BDNMzG2s.js",
       "_preload-helper-DVGy2Y_0.js"
     ],
     "dynamicImports": [
@@ -138,15 +265,15 @@
     ]
   },
   "src/views/settings/SettingsApp.vue": {
-    "file": "js/SettingsApp-ChVG__4W.js",
+    "file": "js/SettingsApp-BOZoIpio.js",
     "name": "SettingsApp",
     "src": "src/views/settings/SettingsApp.vue",
     "isDynamicEntry": true,
     "imports": [
       "_studio-panels-B3PoVMO1.js",
-      "_naive-ui-DEIe5nOA.js",
-      "_useMediaPicker-7pFmSkJt.js",
-      "_settings-_2ZLLq7G.js"
+      "_naive-ui-20Kzzbih.js",
+      "_useMediaPicker-DTI9sc3r.js",
+      "_settings-D2KkS_Nl.js"
     ],
     "css": [
       "css/SettingsApp-BihrN2NN.css"

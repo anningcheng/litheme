@@ -504,7 +504,10 @@ export interface AppConfig {
   icons: Record<string,string>
   palette: string[]
   userId: number
-  screen: 'builder' | 'settings' | 'saas'
+  screen: 'builder' | 'settings' | 'saas' | 'commerce'
+  commerceView?: 'overview' | 'orders' | 'products' | 'plans' | 'vouchers' | 'affiliates' | 'groups'
+  productAdminUrl?: string
+  productNewUrl?: string
   mode?: 'site' | 'landing'
   restUrl: string
   nonce: string

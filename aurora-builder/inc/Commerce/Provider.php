@@ -11,6 +11,7 @@ final class Provider {
 		'Wallet',
 		'Payouts\\PayoutQueue',
 		'Shop',
+		'Products\\ProductPostType',
 		'Memberships',
 		'Points',
 		'Referrals',

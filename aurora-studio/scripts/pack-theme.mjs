@@ -41,10 +41,8 @@ for (const entry of Object.values(studioManifest)) {
 
 const entries = JSON.parse(readFileSync(resolve(themeDir, 'assets/theme-manifest.json'), 'utf8'))
 const staticFrontAssets = [
-  'css/admin-commerce.css',
   'css/content-paywall.css',
   'css/qr-login.css',
-  'js/admin-commerce.js',
   'js/content-guard.js',
   'js/qr-login.js',
 ]

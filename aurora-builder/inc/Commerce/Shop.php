@@ -1,32 +1,17 @@
 <?php
 namespace Litheme\Commerce;
 
+use Litheme\Commerce\Products\ProductRepository;
+
 defined( 'ABSPATH' ) || exit;
 
-/** 数字商品与卡密库存。 */
+/** 数字商品与卡密库存。商品主体存于 WordPress 自定义文章类型 lt_commerce_product。 */
 final class Shop {
 	public const PACK_TYPES = [
 		'ai_credits' => 'AI 点数加油包',
 		'page_bonus' => '落地页扩容包',
 	];
 	public const DELIVERY_TYPES = [ 'cards', 'content', 'ai_credits', 'page_bonus' ];
-
-	private const PRODUCT_FORMATS = [
-		'title'            => '%s',
-		'subtitle'         => '%s',
-		'description'      => '%s',
-		'cover'            => '%s',
-		'price'            => '%d',
-		'original_price'   => '%d',
-		'delivery_type'    => '%s',
-		'delivery_content' => '%s',
-		'stock_limit'      => '%d',
-		'max_per_order'    => '%d',
-		'status'           => '%s',
-		'sort_order'       => '%d',
-		'created_at'       => '%s',
-		'updated_at'       => '%s',
-	];
 
 	public static function boot(): void {
 		add_action( 'lt_order_paid', [ Orders::class, 'deliver_pack' ], 10, 2 );
@@ -36,25 +21,15 @@ final class Shop {
 	 * @return array<int,array>
 	 */
 	public static function products( bool $active_only = true ): array {
-		global $wpdb;
-		$table = Db::table( 'products' );
-		$sql   = "SELECT * FROM {$table}";
-		if ( $active_only ) {
-			$sql .= " WHERE status = 'active'";
-		}
-		$sql .= ' ORDER BY sort_order ASC, id ASC';
-		$rows = $wpdb->get_results( $sql );
-		return array_map( [ self::class, 'format_product' ], $rows ?: [] );
+		return ProductRepository::all( $active_only );
 	}
 
 	public static function product( int $id ): ?array {
-		global $wpdb;
-		if ( $id <= 0 ) {
-			return null;
-		}
-		$table = Db::table( 'products' );
-		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) );
-		return $row ? self::format_product( $row ) : null;
+		return ProductRepository::find( $id );
+	}
+
+	public static function count_products( bool $active_only = false ): int {
+		return ProductRepository::count( $active_only );
 	}
 
 	/**
@@ -99,111 +74,12 @@ final class Shop {
 	 * @return int|\WP_Error
 	 */
 	public static function save_product( array $data ): int|\WP_Error {
-		global $wpdb;
-		$table = Db::table( 'products' );
-		$id    = isset( $data['id'] ) ? max( 0, (int) $data['id'] ) : 0;
-		$current = $id > 0 ? self::product( $id ) : null;
-		if ( $id > 0 && ! $current ) {
-			return new \WP_Error( 'not_found', '商品不存在。' );
-		}
-		$now    = Db::now();
-		$fields = [];
+		return ProductRepository::save( $data );
+	}
 
-		if ( 0 === $id || array_key_exists( 'title', $data ) ) {
-			$title = isset( $data['title'] ) && is_scalar( $data['title'] ) ? sanitize_text_field( (string) $data['title'] ) : '';
-			if ( trim( $title ) === '' ) {
-				return new \WP_Error( 'invalid_title', '请填写商品标题。' );
-			}
-			$fields['title'] = mb_substr( $title, 0, 190 );
-		}
-		if ( 0 === $id || array_key_exists( 'subtitle', $data ) ) {
-			$subtitle           = isset( $data['subtitle'] ) && is_scalar( $data['subtitle'] ) ? sanitize_text_field( (string) $data['subtitle'] ) : '';
-			$fields['subtitle'] = mb_substr( $subtitle, 0, 190 );
-		}
-		if ( 0 === $id || array_key_exists( 'description', $data ) ) {
-			$fields['description'] = isset( $data['description'] ) && is_scalar( $data['description'] ) ? wp_kses_post( (string) $data['description'] ) : '';
-		}
-		if ( 0 === $id || array_key_exists( 'cover', $data ) ) {
-			$cover           = isset( $data['cover'] ) && is_scalar( $data['cover'] ) ? esc_url_raw( trim( (string) $data['cover'] ) ) : '';
-			$fields['cover'] = mb_substr( $cover, 0, 500 );
-		}
-		if ( 0 === $id || array_key_exists( 'price', $data ) ) {
-			$price = self::to_cents( $data['price'] ?? 0 );
-			if ( null === $price || $price < 0 ) {
-				return new \WP_Error( 'invalid_price', '商品价格无效。' );
-			}
-			$fields['price'] = $price;
-		}
-		if ( 0 === $id || array_key_exists( 'original_price', $data ) ) {
-			$original = self::to_cents( $data['original_price'] ?? 0 );
-			if ( null === $original || $original < 0 ) {
-				return new \WP_Error( 'invalid_price', '商品原价无效。' );
-			}
-			$fields['original_price'] = $original;
-		}
-		if ( 0 === $id || array_key_exists( 'delivery_type', $data ) ) {
-			$delivery = isset( $data['delivery_type'] ) && is_scalar( $data['delivery_type'] ) ? strtolower( trim( (string) $data['delivery_type'] ) ) : 'cards';
-			if ( ! in_array( $delivery, self::DELIVERY_TYPES, true ) ) {
-				return new \WP_Error( 'invalid_delivery_type', '商品交付方式无效。' );
-			}
-			$fields['delivery_type'] = $delivery;
-		}
-		if ( 0 === $id || array_key_exists( 'delivery_content', $data ) ) {
-			$fields['delivery_content'] = isset( $data['delivery_content'] ) && is_scalar( $data['delivery_content'] ) ? (string) $data['delivery_content'] : '';
-		}
-		$delivery = $fields['delivery_type'] ?? $current['delivery_type'];
-		if ( isset( self::PACK_TYPES[ $delivery ] ) ) {
-			$units = $fields['delivery_content'] ?? $current['delivery_content'] ?? '';
-			if ( ! preg_match( '/^[1-9][0-9]{0,5}$/D', $units ) ) {
-				return new \WP_Error( 'invalid_pack_units', '每份权益数量须为 1 到 999999 的整数。' );
-			}
-		}
-		if ( 0 === $id || array_key_exists( 'stock_limit', $data ) ) {
-			$stock_limit = isset( $data['stock_limit'] ) && is_numeric( $data['stock_limit'] ) ? (int) $data['stock_limit'] : -1;
-			if ( $stock_limit < -1 ) {
-				return new \WP_Error( 'invalid_stock', '商品库存限制无效。' );
-			}
-			$fields['stock_limit'] = $stock_limit;
-		}
-		if ( 0 === $id || array_key_exists( 'max_per_order', $data ) ) {
-			$max = isset( $data['max_per_order'] ) && is_numeric( $data['max_per_order'] ) ? (int) $data['max_per_order'] : 10;
-			if ( $max < 1 ) {
-				return new \WP_Error( 'invalid_max_per_order', '每单限购数量至少为 1。' );
-			}
-			$fields['max_per_order'] = $max;
-		}
-		if ( 0 === $id || array_key_exists( 'status', $data ) ) {
-			$status = isset( $data['status'] ) && is_scalar( $data['status'] ) ? strtolower( trim( (string) $data['status'] ) ) : 'active';
-			if ( ! in_array( $status, [ 'active', 'inactive' ], true ) ) {
-				return new \WP_Error( 'invalid_status', '商品状态无效。' );
-			}
-			$fields['status'] = $status;
-		}
-		if ( 0 === $id || array_key_exists( 'sort_order', $data ) ) {
-			$fields['sort_order'] = isset( $data['sort_order'] ) && is_numeric( $data['sort_order'] ) ? (int) $data['sort_order'] : 0;
-		}
-
-		if ( 0 === $id ) {
-			$fields['created_at'] = $now;
-			$fields['updated_at'] = $now;
-			$formats              = self::formats( $fields );
-			$inserted             = $wpdb->insert( $table, $fields, $formats );
-			if ( false === $inserted ) {
-				return new \WP_Error( 'db_error', '保存商品失败，请稍后重试。' );
-			}
-			return (int) $wpdb->insert_id;
-		}
-
-		if ( empty( $fields ) ) {
-			return $id;
-		}
-		$fields['updated_at'] = $now;
-		$formats              = self::formats( $fields );
-		$updated              = $wpdb->update( $table, $fields, [ 'id' => $id ], $formats, [ '%d' ] );
-		if ( false === $updated ) {
-			return new \WP_Error( 'db_error', '保存商品失败，请稍后重试。' );
-		}
-		return $id;
+	/** 原子累计商品销量。 */
+	public static function add_sales( int $product_id, int $quantity ): bool {
+		return ProductRepository::bump_sales( $product_id, $quantity );
 	}
 
 	/**
@@ -214,13 +90,11 @@ final class Shop {
 		if ( $id <= 0 ) {
 			return false;
 		}
-		$products = Db::table( 'products' );
-		$cards    = Db::table( 'cards' );
+		$cards = Db::table( 'cards' );
 		try {
 			return (bool) Db::tx(
-				function () use ( $wpdb, $products, $cards, $id ) {
-					$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$products} WHERE id = %d FOR UPDATE", $id ) );
-					if ( ! $exists ) {
+				function () use ( $wpdb, $cards, $id ) {
+					if ( ! ProductRepository::find( $id ) ) {
 						return false;
 					}
 					$deleted_cards = $wpdb->query(
@@ -229,8 +103,8 @@ final class Shop {
 					if ( false === $deleted_cards ) {
 						throw new \RuntimeException( '删除卡密失败。' );
 					}
-					$deleted = $wpdb->delete( $products, [ 'id' => $id ], [ '%d' ] );
-					if ( false === $deleted ) {
+					$deleted = wp_delete_post( $id, true );
+					if ( ! $deleted ) {
 						throw new \RuntimeException( '删除商品失败。' );
 					}
 					return true;
@@ -400,45 +274,5 @@ final class Shop {
 		return (int) $wpdb->get_var(
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$cards} WHERE product_id = %d", $product_id )
 		);
-	}
-
-	private static function format_product( $row ): array {
-		$product = is_object( $row ) ? get_object_vars( $row ) : (array) $row;
-		foreach ( [ 'id', 'price', 'original_price', 'stock_limit', 'max_per_order', 'sort_order', 'sales' ] as $key ) {
-			$product[ $key ] = (int) ( $product[ $key ] ?? 0 );
-		}
-		$product['title']            = (string) ( $product['title'] ?? '' );
-		$product['subtitle']         = (string) ( $product['subtitle'] ?? '' );
-		$product['description']      = (string) ( $product['description'] ?? '' );
-		$product['cover']            = (string) ( $product['cover'] ?? '' );
-		$product['delivery_type']    = (string) ( $product['delivery_type'] ?? 'cards' );
-		$product['delivery_content'] = (string) ( $product['delivery_content'] ?? '' );
-		$product['status']           = (string) ( $product['status'] ?? 'active' );
-		return $product;
-	}
-
-	private static function formats( array $fields ): array {
-		$formats = [];
-		foreach ( array_keys( $fields ) as $key ) {
-			$formats[] = self::PRODUCT_FORMATS[ $key ] ?? '%s';
-		}
-		return $formats;
-	}
-
-	private static function to_cents( mixed $value ): ?int {
-		if ( is_int( $value ) ) {
-			return $value;
-		}
-		if ( is_float( $value ) ) {
-			return (int) round( $value );
-		}
-		if ( is_string( $value ) ) {
-			$value = trim( $value );
-			if ( preg_match( '/^-?\d+$/', $value ) ) {
-				return (int) $value;
-			}
-			return Money::parse_signed( $value );
-		}
-		return null;
 	}
 }

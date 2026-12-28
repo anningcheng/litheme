@@ -9,11 +9,13 @@ import { zhCN, dateZhCN, type GlobalThemeOverrides } from 'naive-ui'
 const BuilderApp = defineAsyncComponent(() => import('@/views/builder/BuilderApp.vue'))
 const SettingsApp = defineAsyncComponent(() => import('@/views/settings/SettingsApp.vue'))
 const SaasApp = defineAsyncComponent(() => import('@/views/saas/SaasApp.vue'))
+const CommerceApp = defineAsyncComponent(() => import('@/views/commerce/CommerceApp.vue'))
 
 const root = computed(() => {
   const screen = window.LithemeStudio?.screen
   if (screen === 'settings') return SettingsApp
   if (screen === 'saas') return SaasApp
+  if (screen === 'commerce') return CommerceApp
   return BuilderApp
 })
 

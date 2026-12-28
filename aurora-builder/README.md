@@ -94,6 +94,7 @@
 ### 订单、钱包与代金券
 
 - 订单支持卡密商品（`cards` 自动发卡 / `content` 购买后展示交付内容）、会员订阅与文章权益（全文阅读、复制、付费内容区块、付费下载）。待支付订单默认 30 分钟过期（「商城与社交 → 交易与订单」可调 5–1440 分钟）；创建时即预留卡密库存，取消或过期自动释放，避免超卖。
+- 商城商品为 WordPress 自定义文章类型 `lt_commerce_product`，在「商城运营 → 商城商品」按 WordPress 原生列表/编辑器维护（标题、描述、封面与商城设置），原 `lt_c_products` 数据升级后自动迁移。商城运营其余页面使用 Vue 3 + Naive UI 后台应用。
 - 匿名下单默认开启。访客购买卡密或文章权益时需填写邮箱，下单后跳转收银台；已购权益通过安全 Cookie 与订单密钥记住，访客也可凭订单号与邮箱在「订单查询」找回订单。会员订阅仅支持登录用户。关闭「允许匿名下单」后只保留登录购买。
 - 登录用户可在「用户中心 → 我的钱包」输入代金券码充值余额，余额可在收银台直接支付订单；余额明细记录每一笔充值、支付、佣金、兑换与提现冻结。代金券在「商城运营 → 代金券」按批次生成（1–200 张）、禁用或导出 CSV，每张只能兑换一次，可设置到期日。
 - 会员方案在「商城运营 → 会员方案」维护，支持时长、权益列表、专属用户组、徽章与购物折扣。付款后立即生效；续费从当前最晚有效到期日顺延。有效会员及所属用户组可享商城商品折扣，折扣在服务端计算。
@@ -208,7 +209,7 @@
 - `templates/account.php` 输出首屏表单、挂载位置和当前栏目数据。`inc/Core/Assets.php` 仅在账号页额外加载 `account.css`。`main.ts` 检测到挂载位置后动态导入 `src/vue/account.ts`，由 Vue 3 和 Naive UI 接管页面。用户选图后才加载 `AvatarCropper.vue`。未启用 JavaScript 时，登录、资料修改、改密和通知仍可通过表单操作。
 - 新增模块时，在 `inc/Modules` 对应分组实现 `Core/AbstractModule` 并注册到 `Core/ModuleRegistry`。将同名样式写入 `src/scss/modules`，在 `src/scss/main.scss` 中用 `@use` 引入。轻量脚本放在 `src/ts/modules` 并导入 `src/main.ts`。单页功能和较大的依赖用动态 `import()`，需随画布刷新初始化或清理的模块监听 `lt:mount` 和 `lt:unmount`。
 - 商城与社交领域代码位于 `inc/Commerce`（`Orders / Wallet / Shop / Memberships / Points / Referrals / Entitlements`、`Gateways`、`PaymentRouter`、`Storefront`、`Content`、`Admin` 及登录社交服务），由 `inc/bootstrap.php` 自动加载并调用 `boot()`。新业务表在版本变化时自动建表。
-- `src/ts/commerce-public.ts` 与 `src/scss/commerce-public.scss` 已并入公共入口，提供懒加载二维码、支付轮询、复制按钮与数量步进；`templates/qr-login-panel.php`、`author.php` 使用独立的 `assets/js/qr-login.js` 与 `assets/css/qr-login.css`；文章付费区块脚本 `assets/blocks/commerce-blocks.js`、复制保护 `assets/js/content-guard.js`、后台 `assets/{js,css}/admin-commerce.*` 为无需打包的静态资源，已由打包脚本纳入安装包。
+- `src/ts/commerce-public.ts` 与 `src/scss/commerce-public.scss` 已并入公共入口，提供懒加载二维码、支付轮询、复制按钮与数量步进；`templates/qr-login-panel.php`、`author.php` 使用独立的 `assets/js/qr-login.js` 与 `assets/css/qr-login.css`；文章付费区块脚本 `assets/blocks/commerce-blocks.js`、复制保护 `assets/js/content-guard.js` 为无需打包的静态资源，已由打包脚本纳入安装包。商城运营后台由 `aurora-studio/src/views/commerce/CommerceApp.vue`（Vue 3 + Naive UI）渲染，经 `litheme/v1/commerce-admin/data|action` 读写；商城商品使用 `lt_commerce_product` 自定义文章类型，数据访问统一在 `inc/Commerce/Products/ProductRepository.php`。
 
 ### 工作台与发布
 

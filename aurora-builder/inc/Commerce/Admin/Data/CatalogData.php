@@ -51,34 +51,31 @@ final class CatalogData {
 		}
 		$paged = max( 1, Support::query_absint( 'paged' ) );
 		$per   = 20;
-		global $wpdb;
-		$table  = Db::table( 'products' );
-		$where  = array( '1=1' );
-		$params = array();
-		if ( '' !== $status ) {
-			$where[]  = 'status = %s';
-			$params[] = $status;
-		}
-		if ( '' !== $type ) {
-			$where[]  = 'delivery_type = %s';
-			$params[] = $type;
-		}
-		if ( '' !== $search ) {
-			$like     = '%' . $wpdb->esc_like( $search ) . '%';
-			$where[]  = '(title LIKE %s OR subtitle LIKE %s)';
-			$params[] = $like;
-			$params[] = $like;
-		}
-		$where_sql = implode( ' AND ', $where );
-		$total     = Support::db_var( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}", $params );
-		$pages     = max( 1, (int) ceil( $total / $per ) );
+
+		$all = Shop::products( false );
+		$filtered = array_values(
+			array_filter(
+				$all,
+				static function ( $product ) use ( $status, $type, $search ) {
+					if ( '' !== $status && (string) ( $product['status'] ?? '' ) !== $status ) {
+						return false;
+					}
+					if ( '' !== $type && (string) ( $product['delivery_type'] ?? '' ) !== $type ) {
+						return false;
+					}
+					if ( '' !== $search && false === mb_stripos( (string) ( $product['title'] ?? '' ) . ' ' . (string) ( $product['subtitle'] ?? '' ), $search ) ) {
+						return false;
+					}
+					return true;
+				}
+			)
+		);
+		$total = count( $filtered );
+		$pages = max( 1, (int) ceil( $total / $per ) );
 		if ( $paged > $pages ) {
 			$paged = $pages;
 		}
-		$rows = Support::db_rows(
-			"SELECT * FROM {$table} WHERE {$where_sql} ORDER BY sort_order ASC, id DESC LIMIT %d OFFSET %d",
-			array_merge( $params, array( $per, ( $paged - 1 ) * $per ) )
-		);
+		$rows = array_slice( $filtered, ( $paged - 1 ) * $per, $per );
 
 		$shop_ready = class_exists( Shop::class );
 		foreach ( $rows as &$row ) {

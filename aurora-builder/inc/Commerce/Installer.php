@@ -1,11 +1,13 @@
 <?php
 namespace Litheme\Commerce;
 
+use Litheme\Commerce\Products\ProductRepository;
+
 defined( 'ABSPATH' ) || exit;
 
 /** 创建并升级商城数据表。 */
 final class Installer {
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.2.0';
 	private const OPTION = 'lt_commerce_db_version';
 
 	public static function boot(): void {
@@ -343,7 +345,10 @@ final class Installer {
 			}
 		}
 		if ( $wpdb->get_var( "SHOW INDEX FROM {$t('withdrawals')} WHERE Key_name = 'payout_no' AND Non_unique = 0" ) ) {
-			update_option( self::OPTION, self::VERSION, false );
+			// 1.2.0：把旧 lt_c_products 表中的商品迁入 lt_commerce_product 自定义文章类型。
+			if ( ProductRepository::migrate_legacy() ) {
+				update_option( self::OPTION, self::VERSION, false );
+			}
 		}
 	}
 }

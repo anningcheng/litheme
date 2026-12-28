@@ -72,6 +72,13 @@ npm run check:all       # 完整校验
 
 环境要求：WordPress 6.4+、PHP 8.1+、Node.js 20+。
 
+### 6. 商城后台 Vue 3 重写与商品 CPT 化
+
+- 商城运营后台（概览、订单、商品与卡密、会员方案、代金券、推广与提现、用户分组）由 `aurora-studio/src/views/commerce/CommerceApp.vue` 的 Vue 3 + Naive UI 应用统一渲染；入口仍沿用 `lt-commerce*` 页面，`aurora-builder/inc/Commerce/Admin.php` 只输出挂载点并加载 Vite 构建产物。
+- 新增 `litheme/v1/commerce-admin/data` 与 `litheme/v1/commerce-admin/action` REST 接口（`aurora-builder/inc/Commerce/Admin/Rest.php`），复用 `Commerce\Admin\Data` / `Actions` 的既有数据与校验，由 `manage_options` 权限保护。
+- 商城商品迁移为 WordPress 自定义文章类型 `lt_commerce_product`（`Commerce\Products\ProductPostType`），字段以 `_lt_shop_*` post meta 保存，列表/搜索/编辑均复用 WordPress 原生后台；数据访问统一走 `Commerce\Products\ProductRepository`，`Shop`、订单创建、履约、销量累计等全部改为读取 CPT。
+- `Commerce\Installer` 数据库版本升至 `1.2.0`，会把旧 `lt_c_products` 表数据迁入 CPT（尽量沿用原 ID，必要时改写订单/卡密引用）；旧表仅作为迁移来源保留。
+
 ## 维护备注
 
 - `Saas\Config::enabled()` 保留 `lt_saas_enabled` 旧选项与 `lt_saas_db_version` 回退，用于兼容升级站点，不要删除。

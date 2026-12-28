@@ -2,6 +2,7 @@
 namespace Litheme\Commerce\Orders;
 
 use Litheme\Commerce\Money;
+use Litheme\Commerce\Products\ProductRepository;
 use Litheme\Commerce\Shop;
 use Litheme\Commerce\Memberships;
 use Litheme\Commerce\Entitlements;
@@ -81,23 +82,17 @@ final class Creation {
 		$discount      = max( 0, $amount - $payable );
 		$gateway       = mb_substr( sanitize_key( $gateway ), 0, 32 );
 		$expires_at    = Support::order_expiry();
-		$products_table = Db::table( 'products' );
 
 		try {
 			$order_id = Db::tx(
-				function () use ( $wpdb, $product, $product_id, $quantity, $resolved, $gateway, $expires_at, $unit_amount, $amount, $discount, $payable, $pack, $products_table ) {
+				function () use ( $wpdb, $product, $product_id, $quantity, $resolved, $gateway, $expires_at, $unit_amount, $amount, $discount, $payable, $pack ) {
 					if ( $pack || ( 'content' === $product['delivery_type'] && (int) $product['stock_limit'] >= 0 ) ) {
-						$fresh = $wpdb->get_row(
-							$wpdb->prepare(
-								"SELECT id, status, delivery_type, sales, stock_limit FROM {$products_table} WHERE id = %d FOR UPDATE",
-								$product_id
-							)
-						);
-						if ( ! $fresh || 'active' !== $fresh->status || $fresh->delivery_type !== $product['delivery_type'] ) {
+						$fresh = ProductRepository::lock( $product_id );
+						if ( ! $fresh || 'active' !== $fresh['status'] || $fresh['delivery_type'] !== $product['delivery_type'] ) {
 							throw new OrdersRollback( new \WP_Error( 'invalid_item', '商品不存在或已下架。' ) );
 						}
-						$reserved = $pack && (int) $fresh->stock_limit >= 0 ? Shop::reserved_packs( $product_id ) : 0;
-						if ( (int) $fresh->stock_limit >= 0 && (int) $fresh->sales + $reserved + $quantity > (int) $fresh->stock_limit ) {
+						$reserved = $pack && (int) $fresh['stock_limit'] >= 0 ? Shop::reserved_packs( $product_id ) : 0;
+						if ( (int) $fresh['stock_limit'] >= 0 && (int) $fresh['sales'] + $reserved + $quantity > (int) $fresh['stock_limit'] ) {
 							throw new OrdersRollback( new \WP_Error( 'out_of_stock', '商品库存不足，请减少购买数量或稍后再试。' ) );
 						}
 					}
@@ -284,12 +279,8 @@ final class Creation {
 					self::check_landing_stock( $landing_id, $item_key, $quantity, $meta );
 					$card_id = (int) ( $meta['card_product_id'] ?? 0 );
 					if ( $card_id > 0 ) {
-						$products = Db::table( 'products' );
-						$pool = $wpdb->get_row( $wpdb->prepare(
-							"SELECT status, delivery_type, max_per_order FROM {$products} WHERE id = %d FOR UPDATE",
-							$card_id
-						) );
-						if ( ! $pool || 'active' !== $pool->status || 'cards' !== $pool->delivery_type || $quantity > (int) $pool->max_per_order ) {
+						$pool = ProductRepository::lock( $card_id );
+						if ( ! $pool || 'active' !== $pool['status'] || 'cards' !== $pool['delivery_type'] || $quantity > (int) $pool['max_per_order'] ) {
 							throw new OrdersRollback( new \WP_Error( 'invalid_card_pool', '该卡密商品不可用或数量超出限制。', [ 'status' => 409 ] ) );
 						}
 					}

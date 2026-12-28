@@ -63,6 +63,7 @@ require $inc . '/Commerce/Content/Parser.php';
 require $inc . '/Core/Settings.php';
 require $inc . '/Core/ModuleRegistry.php';
 require $inc . '/Commerce/Orders.php';
+require $inc . '/Commerce/Products/ProductRepository.php';
 
 echo "Money\n";
 lt_test( 'parse 元金额为分，兼容逗号与人民币符号', function (): void {
@@ -180,6 +181,14 @@ lt_test( 'OrderRepository::expired_pending_ids 返回整数 ID 数组', function
 		public function get_col( string $query ): array { return array( '3', '8' ); }
 	};
 	lt_assert_same( array( 3, 8 ), \Litheme\Commerce\Orders\OrderRepository::expired_pending_ids( '2026-01-01 00:00:00' ) );
+} );
+
+echo "商城商品自定义文章类型\n";
+lt_test( 'ProductRepository 常量与元数据键固定', function (): void {
+	lt_assert_same( 'lt_commerce_product', \Litheme\Commerce\Products\ProductRepository::TYPE );
+	lt_assert_same( '_lt_shop_price', \Litheme\Commerce\Products\ProductRepository::META['price'] );
+	lt_assert_same( '_lt_shop_delivery_type', \Litheme\Commerce\Products\ProductRepository::META['delivery_type'] );
+	lt_assert_same( '_lt_shop_legacy_id', \Litheme\Commerce\Products\ProductRepository::META['legacy_id'] );
 } );
 
 echo "\n";

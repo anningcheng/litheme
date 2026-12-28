@@ -2,6 +2,7 @@
 namespace Litheme\Commerce\Orders;
 
 use Litheme\Commerce\Money;
+use Litheme\Commerce\Products\ProductRepository;
 use Litheme\Commerce\Shop;
 use Litheme\Commerce\Memberships;
 use Litheme\Commerce\Entitlements;
@@ -355,17 +356,12 @@ final class Fulfillment {
 
 	public static function fulfill( array $order ): bool|\WP_Error {
 		global $wpdb;
-		$products = Db::table( 'products' );
 		$cards    = Db::table( 'cards' );
 		$type     = (string) $order['item_type'];
 
 		if ( 'workspace_pack' === $type ) {
 			Workspaces::apply_pack( $order );
-			$sales = $wpdb->query( $wpdb->prepare(
-				"UPDATE {$products} SET sales = sales + %d, updated_at = %s WHERE id = %d",
-				$order['quantity'], Db::now(), $order['item_id']
-			) );
-			if ( false === $sales ) {
+			if ( ! ProductRepository::bump_sales( (int) $order['item_id'], (int) $order['quantity'] ) ) {
 				throw new \RuntimeException( '权益包销量更新失败。' );
 			}
 			return true;
@@ -374,21 +370,13 @@ final class Fulfillment {
 		$landing_card_id = 'landing' === $type ? (int) ( $order['meta']['card_product_id'] ?? 0 ) : 0;
 		if ( 'card' === $type || $landing_card_id > 0 ) {
 			$product_id = $landing_card_id ?: (int) $order['item_id'];
-			$product    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$products} WHERE id = %d", $product_id ) );
-			$mode       = $product && ! $landing_card_id ? (string) $product->delivery_type : 'cards';
+			$product    = ProductRepository::find( $product_id );
+			$mode       = $product && ! $landing_card_id ? (string) $product['delivery_type'] : 'cards';
 			if ( 'content' === $mode ) {
 				if ( ! $product ) {
 					return new \WP_Error( 'fulfill_failed', '商品不存在，无法交付内容。' );
 				}
-				$updated = $wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$products} SET sales = sales + %d, updated_at = %s WHERE id = %d",
-						(int) $order['quantity'],
-						Db::now(),
-						$product_id
-					)
-				);
-				if ( false === $updated ) {
+				if ( ! ProductRepository::bump_sales( $product_id, (int) $order['quantity'] ) ) {
 					throw new \RuntimeException( '商品销量更新失败。' );
 				}
 				return true;
@@ -447,15 +435,7 @@ final class Fulfillment {
 				}
 			}
 			if ( $product ) {
-				$sales = $wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$products} SET sales = sales + %d, updated_at = %s WHERE id = %d",
-						$qty,
-						Db::now(),
-						$product_id
-					)
-				);
-				if ( false === $sales ) {
+				if ( ! ProductRepository::bump_sales( $product_id, $qty ) ) {
 					throw new \RuntimeException( '商品销量更新失败。' );
 				}
 			}

@@ -15,7 +15,9 @@ let failed = false
 
 function run(label, cmd, args, cwd) {
   console.log(`\n==> ${label}`)
-  const res = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' })
+  // npm 在 Windows 上是 .cmd 批处理，需要 shell；node 可执行文件带空格路径时不能被 shell 拆分。
+  const useShell = process.platform === 'win32' && (cmd === 'npm' || cmd === 'npx')
+  const res = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: useShell })
   if (res.status !== 0) {
     console.error(`FAILED: ${label}`)
     failed = true

@@ -24,7 +24,6 @@ final class OverviewData {
 	private static function overview_stats(): array {
 		global $wpdb;
 		$orders_t    = Db::table( 'orders' );
-		$products_t  = Db::table( 'products' );
 		$plans_t     = Db::table( 'plans' );
 		$vouchers_t  = Db::table( 'vouchers' );
 		$withdrawals = Db::table( 'withdrawals' );
@@ -53,8 +52,8 @@ final class OverviewData {
 				'revenue'                  => Support::db_var( "SELECT COALESCE(SUM(paid_amount), 0) FROM {$orders_t} WHERE status = 'paid'" ),
 				'today_revenue'            => Support::db_var( "SELECT COALESCE(SUM(paid_amount), 0) FROM {$orders_t} WHERE status = 'paid' AND paid_at >= %s", array( $today_utc ) ),
 				'today_orders'             => Support::db_var( "SELECT COUNT(*) FROM {$orders_t} WHERE status = 'paid' AND paid_at >= %s", array( $today_utc ) ),
-				'products_total'           => Support::db_var( "SELECT COUNT(*) FROM {$products_t}" ),
-				'products_active'          => Support::db_var( "SELECT COUNT(*) FROM {$products_t} WHERE status = 'active'" ),
+				'products_total'           => Shop::count_products(),
+				'products_active'          => Shop::count_products( true ),
 				'plans_total'              => Support::db_var( "SELECT COUNT(*) FROM {$plans_t}" ),
 				'plans_active'             => Support::db_var( "SELECT COUNT(*) FROM {$plans_t} WHERE status = 'active'" ),
 				'vouchers_available_count' => Support::db_var( "SELECT COUNT(*) FROM {$vouchers_t} WHERE status = 'available'" ),

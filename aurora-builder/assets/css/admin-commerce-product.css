@@ -1,0 +1,21 @@
+/* 商城商品（lt_commerce_product）WordPress 后台编辑页的少量补充样式。 */
+.lt-shop-product-form th {
+	width: 160px;
+	padding-top: 14px;
+}
+
+.lt-shop-product-form td {
+	padding-top: 10px;
+}
+
+.lt-shop-product-form input[type="text"],
+.lt-shop-product-form input[type="url"],
+.lt-shop-product-form input[type="number"],
+.lt-shop-product-form select,
+.lt-shop-product-form textarea {
+	max-width: 520px;
+}
+
+.lt-shop-product-form .description {
+	color: #64748b;
+}

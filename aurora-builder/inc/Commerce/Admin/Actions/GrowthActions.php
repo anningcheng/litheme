@@ -120,13 +120,12 @@ final class GrowthActions {
 		}
 		$groups_t   = Db::table( 'groups' );
 		$plans_t    = Db::table( 'plans' );
-		$products_t = Db::table( 'products' );
 		$cards_t    = Db::table( 'cards' );
 		$vouchers_t = Db::table( 'vouchers' );
 
 		try {
 			$added = Db::tx(
-				static function () use ( $wpdb, $groups_t, $plans_t, $products_t, $cards_t, $vouchers_t ) {
+				static function () use ( $wpdb, $groups_t, $plans_t, $cards_t, $vouchers_t ) {
 					$added = array(
 						'groups'   => 0,
 						'plans'    => 0,
@@ -136,7 +135,7 @@ final class GrowthActions {
 					);
 					$groups_empty   = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$groups_t}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部表名。
 					$plans_empty    = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$plans_t}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部表名。
-					$products_empty = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$products_t}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部表名。
+					$products_empty = 0 === Shop::count_products( false );
 					$cards_empty    = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$cards_t}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部表名。
 					$vouchers_empty = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$vouchers_t}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- 内部表名。
 
@@ -292,7 +291,7 @@ final class GrowthActions {
 		$total = array_sum( array_map( 'intval', $added ) );
 		if ( 0 === $total ) {
 			return array(
-				'page'  => self::MENU,
+				'page'  => 'lt-commerce',
 				'args'  => array(),
 				'flash' => array( 'type' => 'info', 'message' => '所有示例数据表均已有内容，没有需要补齐的数据，未做任何更改。' ),
 			);
@@ -314,7 +313,7 @@ final class GrowthActions {
 			$parts[] = '代金券 ' . (int) $added['vouchers'] . ' 张';
 		}
 		return array(
-			'page'  => self::MENU,
+			'page'  => 'lt-commerce',
 			'args'  => array(),
 			'flash' => array(
 				'type'    => 'success',

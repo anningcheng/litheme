@@ -9,6 +9,7 @@ namespace Litheme\Commerce;
 
 use Litheme\Commerce\Admin\Actions;
 use Litheme\Commerce\Admin\Data;
+use Litheme\Commerce\Admin\Rest as AdminRest;
 use Litheme\Commerce\Admin\Support;
 use Litheme\Commerce\Admin\UserProfile;
 
@@ -39,6 +40,7 @@ final class Admin {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'admin_post_lt_commerce_action', array( self::class, 'handle_post' ) );
 		add_action( 'admin_notices', array( self::class, 'render_notices' ) );
+		add_action( 'rest_api_init', array( AdminRest::class, 'register_routes' ) );
 
 		add_action( 'show_user_profile', array( self::class, 'profile_group_field' ) );
 		add_action( 'edit_user_profile', array( self::class, 'profile_group_field' ) );
@@ -77,26 +79,61 @@ final class Admin {
 			return;
 		}
 
-		$css = LITHEME_DIR . '/assets/css/admin-commerce.css';
-		if ( is_file( $css ) ) {
-			wp_enqueue_style( 'dashicons' );
-			wp_enqueue_style( 'lt-commerce-admin', LITHEME_URI . 'assets/css/admin-commerce.css', array( 'dashicons' ), (string) filemtime( $css ) );
+		$entry = \Litheme\Core\Assets::manifest_entry( 'src/main.ts' );
+		if ( ! $entry || empty( $entry['file'] ) ) {
+			add_action(
+				'admin_notices',
+				static function (): void {
+					echo '<div class="notice notice-error"><p>Litheme 商城后台资源尚未构建。请在 <code>aurora-studio</code> 目录执行 <code>npm run build</code>。</p></div>';
+				}
+			);
+			return;
+		}
+		wp_enqueue_script( 'lt-admin', LITHEME_URI . 'assets/build/' . $entry['file'], array(), LITHEME_VERSION, true );
+		$css_files = isset( $entry['css'] ) && is_array( $entry['css'] ) ? $entry['css'] : array();
+		$screen_entry = \Litheme\Core\Assets::manifest_entry( 'src/views/commerce/CommerceApp.vue' );
+		if ( $screen_entry && ! empty( $screen_entry['css'] ) && is_array( $screen_entry['css'] ) ) {
+			$css_files = array_values( array_unique( array_merge( $css_files, $screen_entry['css'] ) ) );
+		}
+		foreach ( $css_files as $index => $css ) {
+			wp_enqueue_style( 'lt-admin-' . $index, LITHEME_URI . 'assets/build/' . $css, array(), LITHEME_VERSION );
 		}
 
-		$js = LITHEME_DIR . '/assets/js/admin-commerce.js';
-		if ( is_file( $js ) ) {
-			wp_enqueue_script( 'lt-commerce-admin', LITHEME_URI . 'assets/js/admin-commerce.js', array(), (string) filemtime( $js ), true );
-			$strings = array(
-				'copy'       => '复制',
-				'copied'     => '已复制',
-				'copyFailed' => '复制失败',
-			);
-			wp_add_inline_script(
-				'lt-commerce-admin',
-				'window.LtCommerceAdmin = ' . wp_json_encode( $strings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
-				'before'
-			);
-		}
+		$views = array(
+			'lt-commerce'            => 'overview',
+			'lt-commerce-orders'     => 'orders',
+			'lt-commerce-products'   => 'products',
+			'lt-commerce-plans'      => 'plans',
+			'lt-commerce-vouchers'   => 'vouchers',
+			'lt-commerce-affiliates' => 'affiliates',
+			'lt-commerce-groups'     => 'groups',
+		);
+		$config = array(
+			'icons'        => array(),
+			'palette'      => array(),
+			'userId'       => get_current_user_id(),
+			'screen'       => 'commerce',
+			'commerceView' => $views[ $page ] ?? 'overview',
+			'restUrl'      => esc_url_raw( rest_url( \Litheme\Core\Rest::NS . '/' ) ),
+			'nonce'        => wp_create_nonce( 'wp_rest' ),
+			'pageId'       => 0,
+			'previewUrl'   => '',
+			'siteUrl'      => esc_url_raw( home_url( '/' ) ),
+			'settingsUrl'  => esc_url_raw( admin_url( 'admin.php?page=lt-settings' ) ),
+			'builderUrl'   => esc_url_raw( admin_url( 'edit.php?post_type=page&page=lt-builder' ) ),
+			'pagesUrl'     => esc_url_raw( admin_url( 'edit.php?post_type=page' ) ),
+			'menusUrl'     => esc_url_raw( admin_url( 'nav-menus.php' ) ),
+			'canEditTheme' => current_user_can( 'edit_theme_options' ),
+			'editUrl'      => '',
+			'version'      => LITHEME_VERSION,
+			'productAdminUrl' => esc_url_raw( admin_url( 'edit.php?post_type=' . \Litheme\Commerce\Products\ProductRepository::TYPE ) ),
+			'productNewUrl'   => esc_url_raw( admin_url( 'post-new.php?post_type=' . \Litheme\Commerce\Products\ProductRepository::TYPE ) ),
+		);
+		wp_add_inline_script(
+			'lt-admin',
+			'window.LithemeStudio = ' . wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
+			'before'
+		);
 	}
 
 	public static function render_overview(): void {
@@ -134,24 +171,10 @@ final class Admin {
 
 		$data = array(
 			'view'        => $view,
-			'installed'   => false,
+			'installed'   => self::ensure_installed(),
 			'page_title'  => self::view_title( $view ),
 			'fatal_error' => '',
 		);
-
-		if ( self::ensure_installed() ) {
-			$data['installed'] = true;
-			try {
-				$data = array_merge( $data, Data::build( $view ) );
-			} catch ( \Throwable $e ) {
-				error_log( 'Litheme commerce admin render: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-				$message = '加载页面数据时发生错误，请稍后重试。';
-				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-					$message .= ' ' . $e->getMessage();
-				}
-				$data['fatal_error'] = $message;
-			}
-		}
 
 		require LITHEME_DIR . '/templates/admin-commerce.php';
 	}
@@ -256,6 +279,15 @@ final class Admin {
 			'group_saved'        => array( 'success', '用户分组已保存。' ),
 			'group_deleted'      => array( 'success', '用户分组已删除，相关用户的显式分组与方案关联已同步清理。' ),
 		);
+	}
+
+	/** 把通知码转换为面向用户的文字，供 REST 响应使用。 */
+	public static function notice_message( string $code, int $a = 0, int $b = 0 ): string {
+		$definitions = self::notice_definitions();
+		if ( ! isset( $definitions[ $code ] ) ) {
+			return '';
+		}
+		return str_replace( array( '{a}', '{b}' ), array( (string) $a, (string) $b ), (string) $definitions[ $code ][1] );
 	}
 
 	public static function render_notices(): void {

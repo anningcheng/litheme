@@ -122,7 +122,7 @@ if (!existsSync(frontManifestPath)) {
 const studioFiles = new Set(['.vite/manifest.json'])
 if (existsSync(studioManifestPath)) {
   const studioManifest = JSON.parse(readFileSync(studioManifestPath, 'utf-8'))
-  for (const key of ['src/main.ts', 'src/views/builder/BuilderApp.vue', 'src/views/settings/SettingsApp.vue', 'src/views/saas/SaasApp.vue']) {
+  for (const key of ['src/main.ts', 'src/views/builder/BuilderApp.vue', 'src/views/settings/SettingsApp.vue', 'src/views/saas/SaasApp.vue', 'src/views/commerce/CommerceApp.vue']) {
     if (!studioManifest[key]?.file) {
       fail(`Missing Studio manifest entry: ${key}`)
     }
@@ -139,10 +139,8 @@ if (existsSync(studioManifestPath)) {
 }
 
 const staticFrontAssets = [
-  'css/admin-commerce.css',
   'css/content-paywall.css',
   'css/qr-login.css',
-  'js/admin-commerce.js',
   'js/content-guard.js',
   'js/qr-login.js',
 ]
